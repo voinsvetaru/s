@@ -7,7 +7,7 @@ const readJson = path => JSON.parse(readText(path));
 
 const required = [
   "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/favicon.svg",
-  "data/products.json", "data/pricing-options.json", "data/schedule-groups.json",
+  "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
   "assets/media-gallery.json", "package.json"
@@ -40,9 +40,9 @@ for (const row of content) assert.ok(productIds.has(row.product_id), "Orphan con
 const app = readText("assets/js/app.js");
 for (const token of [
   "function renderHome", "function renderClasses", "function renderChina", "function renderCamp",
-  "function renderGallery", "function renderWorkspace", "function openRecordEditor",
+  "function renderGallery", "function renderMaster", "function renderWorkspace", "function renderPortal", "function openRecordEditor",
   "function submitLead", "function exportBackup", "function importBackup", "localStorage",
-  "workspace/","/api/leads","data-action=\\"delete-record\\""
+  'workspace/','/api/leads','data-action="delete-record"'
 ]) assert.ok(app.includes(token), "Application feature missing: " + token);
 
 const html = readText("index.html");
