@@ -235,7 +235,7 @@ function renderHome() {
 function renderMaster() {
   const facts = [
     ["2002", "Путешествия с труппой по миру"],
-    ["2009", "Начал обучение шести учеников из родной деревни"],
+    ["2009", "Стал Шифу для шести мальчиков из родной деревни"],
     ["2011", "Мастер и учитель в собственной школе"],
     ["2019", "Старший монах-воин; переезд школы к храму Байтусы"],
     ["2020", "Переезд в город Жучжоу"]
@@ -641,7 +641,7 @@ function renderDashboard() {
     metricCard("Активные абонементы", activeMemberships, "Текущие записи") +
     '</div><div class="workspace-section-heading"><h2>Быстрые действия</h2><span>Перейти к операциям</span></div>' +
     '<div class="quick-actions">' +
-    modules.filter(m => ["leads","students","schedule","attendance","memberships","china","camp","merch"].includes(m[0])).map(m =>
+    modules.filter(m => ["leads","bookings","students","schedule","attendance","memberships","china","camp","merch"].includes(m[0])).map(m =>
       '<a class="quick-action" href="#/workspace/' + m[0] + '"><span>' + m[2] + '</span><b>' + m[1] + '</b><small>Открыть модуль →</small></a>'
     ).join("") +
     '</div><div class="workspace-section-heading"><h2>Последние обращения</h2><a href="#/workspace/leads">Все обращения →</a></div>' +
@@ -912,7 +912,7 @@ async function submitLead(form) {
     "Имя: " + payload.name + "\nТелефон: " + payload.phone + "\nНаправление: " + payload.product_id +
     "\nДля кого: " + payload.audience + "\nКомментарий: " + payload.message
   );
-  location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
+  location.href = "mailto:" + state.settings.email + "?subject=" + subject + "&body=" + body;
   form.reset();
 }
 

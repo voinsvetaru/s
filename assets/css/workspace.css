@@ -243,3 +243,14 @@
  .gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-button,.gallery-button img{min-height:125px}
  .page-hero{padding:65px 0 55px}.page-hero h1{font-size:42px}
 }
+
+/* Role portal and master timeline */
+.timeline-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin:24px 0 35px}
+.timeline-grid article{background:#fffdf8;border:1px solid #ded7c9;border-radius:14px;padding:17px;display:grid;align-content:start;gap:9px}
+.timeline-grid b{font:700 24px "Playfair Display",Georgia,serif;color:#a98248}
+.timeline-grid span{font-size:10px;line-height:1.55;color:#62695e}
+.reading-copy{max-width:850px;font-size:14px;line-height:1.9;color:#686f64;margin-bottom:28px}
+.portal-picker{display:grid;gap:8px;max-width:440px;font-size:11px;font-weight:800;color:#626b5e}
+.portal-picker select{border:1px solid #dfe5dc;border-radius:9px;padding:11px 12px;background:#fff;font:400 11px Manrope,Arial,sans-serif;color:#242922}
+@media(max-width:900px){.timeline-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.timeline-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
