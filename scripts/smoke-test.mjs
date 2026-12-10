@@ -6,7 +6,7 @@ const readText = path => readFileSync(new URL(path, root), "utf8");
 const readJson = path => JSON.parse(readText(path));
 
 const required = [
-  "index.html", "assets/css/site.css", "assets/js/app.js", "assets/favicon.svg",
+  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/favicon.svg",
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
@@ -30,6 +30,7 @@ assert.ok(prices.some(row => row.price_id === "p2-14d-current" && row.amount ===
 assert.equal(schedules.length, 2);
 assert.equal(faq.length, 11);
 assert.ok(programs.length >= 5 && seo.length >= 10 && content.length >= 10 && events.length >= 10);
+assert.ok(readText("assets/js/app.js").includes("e7234933-0480-488a-aa7a-039065d6c4b2.jpg"), "The duilian card must point to the source image");
 
 const productIds = new Set(products.map(row => row.product_id));
 for (const row of prices) assert.ok(productIds.has(row.product_id), "Orphan price: " + row.price_id);

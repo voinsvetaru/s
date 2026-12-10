@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node scripts/smoke-test.mjs"
+    "check": "node --check assets/js/app.js && node scripts/smoke-test.mjs"
   }
 }
