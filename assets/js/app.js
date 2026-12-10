@@ -1,34 +1,936 @@
-const IMAGE_BASE="https://274418.selcdn.ru/cv08300-33250f0d-0664-43fc-9dbf-9d89738d114e/uploads/690152/";
-const STORE_KEY="voinsvetaru-school-app-v1";
-const SOURCES={products:"./data/products.json",prices:"./data/pricing-options.json",schedule:"./data/schedule-groups.json",trainers:"./data/trainers.json",faq:"./data/faq.json",programs:"./data/training-programs.json",seo:"./data/seo-pages.json",content:"./data/content-plan.json",events:"./data/analytics-event-catalog.json"};
-const DEMO={leads:[],students:[],memberships:[],attendance:[],chinaRequests:[],campApplications:[],merchandise:[{id:"merch-demo-01",name:"Футболка «Воин Света» — макет",sku:"VOIN-TEE-DEMO",price:0,currency:"RUB",quantity:0,status:"concept",note:"Демонстрационная карточка для каталога."},{id:"merch-demo-02",name:"Тренировочная сумка — макет",sku:"VOIN-BAG-DEMO",price:0,currency:"RUB",quantity:0,status:"concept",note:"Демонстрационная карточка для каталога."}],individualRequests:[],mediaAssets:[],settings:{apiBaseUrl:"",email:"lubov.mir@mail.ru",phoneMain:"+79636700640",phoneBooking:"+79105353240",schoolName:"Школа ушу «Воин Света»",workspaceRole:"owner"}};
-const app=document.querySelector("#app"),modal=document.querySelector("#modal");
-let state=null,seed=null;
-const fmt=(n,c="RUB")=>new Intl.NumberFormat("ru-RU",{style:"currency",currency:c,maximumFractionDigits:0}).format(Number(n)||0);
-const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const img=id=>IMAGE_BASE+id;
-const makeId=p=>p+"-"+Math.random().toString(36).slice(2,9);
-const route=()=>decodeURIComponent((location.hash||"#/home").replace(/^#\/?/,"").split("?")[0]||"home");
-const routeParams=()=>new URLSearchParams((location.hash||"").split("?")[1]||"");
-const statusLabel=s=>({current_site:"На текущем сайте",proposed:"Предложение",historical:"Архив",confirmed:"Подтверждено",needs_confirmation:"Уточнить",source_fact:"Факт источника",owner_review:"На согласовании",draft:"Черновик",published:"Опубликовано",active:"Активно",concept:"Концепция",paid:"Оплачено",lost:"Не продолжено",closed:"Закрыто"}[s]||s||"—");
-function badge(s){return `<span class="pill">${esc(statusLabel(s))}</span>`}
-async function loadSeeds(){const pairs=await Promise.all(Object.entries(SOURCES).map(async([k,u])=>{try{const r=await fetch(u);if(!r.ok)throw Error(u);return[k,await r.json()]}catch{return[k,[]]}}));return Object.fromEntries(pairs)}
-function bootState(){let saved={};try{saved=JSON.parse(localStorage.getItem(STORE_KEY)||"{}")}catch{}return{products:structuredClone(seed.products||[]),pricingOptions:structuredClone(seed.prices||[]),scheduleGroups:structuredClone(seed.schedule||[]),trainers:structuredClone(seed.trainers||[]),faq:structuredClone(seed.faq||[]),trainingPrograms:structuredClone(seed.programs||[]),seoPages:structuredClone(seed.seo||[]),contentPlan:structuredClone(seed.content||[]),analyticsEvents:structuredClone(seed.events||[]),...structuredClone(DEMO),...saved,settings:{...DEMO.settings,...(saved.settings||{})}}}
-function persist(){localStorage.setItem(STORE_KEY,JSON.stringify(state))}
-function toast(m){const e=document.createElement("div");e.className="toast";e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),3200)}
-function header(active="home"){const links=[["home","Главная"],["classes","Занятия"],["china","Китай"],["camp","Зарница"],["gallery","Галерея"],["merch","Мерч"],["individual","Индивидуально"],["faq","FAQ"],["contacts","Контакты"]];return `<div class="topbar"><div class="container nav"><a class="brand" href="#/home"><span class="brand-mark">武</span><span class="brand-copy"><strong>ВОИН СВЕТА</strong><span>традиционное ушу</span></span></a><button class="menu-toggle" data-action="menu">☰</button><nav class="nav-links" id="public-nav">${links.map(([r,l])=>`<a class="${active===r?"active":""}" href="#/${r}">${l}</a>`).join("")}</nav><div class="nav-actions"><a class="phone-link" href="tel:+79636700640">+7 963 670‑06‑40</a><a class="btn btn-primary btn-small" href="#/contacts?product=P1">Бесплатное пробное</a></div></div></div>`}
-function footer(){return `<footer class="footer"><div class="container"><div class="footer-main"><div><a class="brand" href="#/home"><span class="brand-mark">武</span><span class="brand-copy"><strong>ВОИН СВЕТА</strong><span>традиционное ушу</span></span></a><p style="margin-top:18px">Школа традиционного ушу и шаолиньского кунг-фу. Техника, движение и культура практики для детей и взрослых.</p><a class="btn btn-gold btn-small" href="#/contacts?product=P1">Записаться на пробное</a></div><div><h4>Разделы</h4><div class="footer-links"><a href="#/classes">Очные занятия</a><a href="#/china">Обучение в Китае</a><a href="#/camp">«Зарница»</a><a href="#/gallery">Фото и видео</a></div></div><div><h4>Связаться</h4><div class="footer-links"><a href="tel:+79636700640">+7 963 670‑06‑40</a><a href="tel:+79105353240">Запись / +7 910 535‑32‑40</a><a href="mailto:lubov.mir@mail.ru">lubov.mir@mail.ru</a><a href="https://yanchenwuguan.com/book/" target="_blank" rel="noopener">Внешняя форма записи</a></div></div></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} «Воин Света»</span><span>Новый сайт школы · GitHub Pages /s</span></div></div></footer>`}
-function pageHero(k,t,d,cls=""){return `<section class="page-hero ${cls}"><div class="container"><div class="eyebrow">${k}</div><h1>${t}</h1><p>${d}</p></div></section>`}
-function contactForm(product="P1"){return `<form class="contact-form" id="public-contact-form"><div class="form-grid"><div class="field"><label for="contact-name">Как к вам обращаться</label><input id="contact-name" name="name" autocomplete="name" placeholder="Ваше имя" required></div><div class="field"><label for="contact-phone">Телефон</label><input id="contact-phone" name="phone" type="tel" autocomplete="tel" placeholder="+7 ___ ___‑__‑__" required></div><div class="field"><label for="contact-product">Что вас интересует</label><select id="contact-product" name="product"><option value="P1" ${product==="P1"?"selected":""}>Очные занятия</option><option value="P2" ${product==="P2"?"selected":""}>Обучение в Китае</option><option value="P3" ${product==="P3"?"selected":""}>«Зарница»</option><option value="P4" ${product==="P4"?"selected":""}>Мерч</option><option value="P5" ${product==="P5"?"selected":""}>Индивидуальная тренировка</option></select></div><div class="field"><label for="contact-format">Для кого</label><select id="contact-format" name="audience"><option>Для себя</option><option>Для ребёнка</option><option>Для семьи</option></select></div><div class="field full"><label for="contact-message">Комментарий</label><textarea id="contact-message" name="message" placeholder="Удобная площадка, направление или желаемый период поездки"></textarea></div><div class="field full"><button class="btn btn-primary btn-block" type="submit">Подготовить обращение →</button></div><p class="form-note">Откроется почтовое приложение для отправки на lubov.mir@mail.ru. Для автоматической обработки подключите API в рабочем пространстве.</p></div></form>`}
-function pricesFor(id,status="current_site"){return state.pricingOptions.filter(p=>p.product_id===id&&p.status===status)}
-function p1Card(title,priceId,imageId,desc){const p=state.pricingOptions.find(x=>x.price_id===priceId);return `<article class="card"><img class="card-img" src="${img(imageId)}" alt="${esc(title)}" loading="lazy"><div class="card-body"><div class="eyebrow">Очные занятия</div><h3>${title}</h3><p>${desc}</p><div class="card-foot"><div class="price">${fmt(p?.amount||4500)}<small> / месяц</small></div><a class="btn btn-primary btn-small" href="#/contacts?product=P1">Записаться</a></div></div></article>`}
-function videoCards(limit=7){const v=[["Школа мастера Ши Янчена","adc8174fbc5d00a27058382121992b83"],["Шаолиньская практика","07bd430be2154cb21b98b1c2c4d99b70"],["Тренировки в школе","a37065c122605a3c4e4e82e5c980b867"],["Тайна Зачарованного Леса","47846951c6580253070b6e5449fd1679"],["Тайна пропавшей бабочки","f863959e7faec3e38a18b83624339ab9"],["Дружки","9d14afccdd781da3fce03be592edd473"],["«Немцы» — Ералаш","fb7e2c8a885331338d2eda835035e4af"]];return v.slice(0,limit).map(([title,id])=>`<div class="video-card"><iframe loading="lazy" src="https://rutube.ru/play/embed/${id}?&autoplay=0&mute=0&loop=1&controls=1&playlist=${id}" title="${esc(title)}" allow="clipboard-write; autoplay" allowfullscreen></iframe><h3>${esc(title)}</h3></div>`).join("")}
-function homePage(){return `<section class="hero"><div class="container hero-inner"><div class="hero-copy"><div class="eyebrow">Традиционная школа шаолиньского кунг-фу</div><h1>Традиция<br><span style="color:var(--gold2)">в движении.</span></h1><p class="lead">Школа ушу «Воин Света». Техника с оружием и без оружия, дуйлянь, элементы акробатики и цигун. Занятия для детей и взрослых, новичков и продолжающих.</p><div class="hero-actions"><a class="btn btn-gold" href="#/contacts?product=P1">Бесплатная пробная тренировка ↗</a><a class="btn btn-outline" href="#/classes">Изучить направления</a></div><div class="hero-meta"><span><i></i> 6 ступеней обучения</span><span><i></i> Солнечногорск · Голубое</span><span><i></i> С 2018 — летняя «Зарница»</span></div></div><div class="hero-art"><img class="hero-photo" src="${img("05428da3-ab98-4528-98f8-6f9e730280b0.jpg")}" alt="Тренировочная атмосфера школы ушу" fetchpriority="high"><div class="hero-stamp"><b>Воин Света</b><small>осваивай технику шаг за шагом</small></div></div></div></section>
-<section class="section"><div class="container"><div class="section-head"><div><div class="eyebrow section-kicker">Практика и направления</div><h2>Найди свой путь<br>в ушу</h2></div><p>В школе описаны три направления очных занятий. Можно познакомиться с форматом на бесплатной пробной тренировке.</p></div><div class="cards">${p1Card("Техника с оружием","p1-weapons-monthly-current","3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg","Традиционные виды оружия и работа над точностью движений.")}${p1Card("Техника без оружия","p1-unarmed-monthly-current","9ac66680-13d0-4ee1-9c17-771208e5689c.jpg","Стойки, перемещения, формы и последовательности шаолиньского ушу.")}${p1Card("Дуйлянь — парная работа","p1-duilian-monthly-current","e7234933-0480-488a-aa7a-039065d6c4b2.jpg","Парная практика и согласованность действий.")}</div><div style="margin-top:18px"><a class="btn btn-dark" href="#/classes">Все направления и тарифы →</a></div></div></section>
-<section class="section" style="background:var(--paper2)"><div class="container split"><div class="photo-panel"><img src="${img("cbd414a4-a9c6-4af9-a6f0-1d9724e4768a.jpg")}" alt="Школа мастера Ши Янчена" loading="lazy"><div class="photo-note"><strong>5 дней — 10 месяцев</strong><small>Варианты обучения в Китае по текущему сайту</small></div></div><div><div class="eyebrow section-kicker">Китай · школа мастера Ши Янчена</div><h2>Погружение<br>в практику</h2><p class="muted">Краткосрочные и длительные программы обучения в Китае. На сайте школы представлены сроки от пяти дней до десяти месяцев и стоимость в юанях.</p><div class="feature-list"><div class="feature"><div class="feature-icon">01</div><div><b>Выбрать длительность</b><span>5, 7, 14, 21 день или несколько месяцев.</span></div></div><div class="feature"><div class="feature-icon">02</div><div><b>Сравнить программы</b><span>Тренировки, размещение, питание и дополнительные опции.</span></div></div><div class="feature"><div class="feature-icon">03</div><div><b>Получить консультацию</b><span>Подготовим индивидуальное сравнение вариантов.</span></div></div></div><a class="btn btn-primary" href="#/china">Программы в Китае →</a></div></div></section>
-<section class="stats-band"><div class="container stats"><div class="stat"><strong>6</strong><span>внутренних ступеней обучения</span></div><div class="stat"><strong>3</strong><span>направления очных занятий</span></div><div class="stat"><strong>2018</strong><span>год начала смен в Конаково</span></div><div class="stat"><strong>98</strong><span>фото в реестре базы сайта</span></div></div></section>
-<section class="section"><div class="container"><div class="section-head"><div><div class="eyebrow section-kicker">Путь ученика</div><h2>Ступень за ступенью</h2></div><p>На текущем сайте описаны шесть ступеней. На каждой изучается вид традиционного оружия и техника шаолиньского ушу.</p></div><div class="stage-grid">${[1,2,3,4,5,6].map(n=>`<div class="stage"><strong>0${n}</strong><span>Ступень обучения</span><small>Техника · форма · практика</small></div>`).join("")}</div><p class="muted small" style="margin-top:18px">После прохождения ступени на сайте описана внутренняя аттестация с выдачей аттестата на данную ступень.</p></div></section>
-<section class="section" style="background:var(--paper2)"><div class="container"><div class="section-head"><div><div class="eyebrow section-kicker">Летняя программа</div><h2>«Зарница»</h2></div><p>Ушу, кино, ремёсла, природа и командные активности. Проект развивается на основе опыта летних смен в Конаково.</p></div><div class="china-banner"><div class="china-banner-copy"><div class="eyebrow">Ушу · кино · ремёсла</div><h2>Собрать команду.<br>Создать историю.</h2><p style="color:#cbcfc5">В описании прошлых смен были тренировки, съёмка фильмов, мастер-классы, прогулки в Сосновом бору и совместные события.</p><a class="btn btn-gold" href="#/camp">О программе «Зарница» →</a></div><div class="china-banner-photo" style="background-image:url('${img("0fc55937-5f6a-4236-96f5-40de1c1423eb.jpg")}')"></div></div></div></section>
-<section class="section"><div class="container"><div class="section-head"><div><div class="eyebrow section-kicker">Наши тренеры</div><h2>Люди школы</h2></div><p>В базе текущего сайта указаны два тренера. Дополнительные биографии и квалификации в исходном материале не представлены.</p></div><div class="cards">${state.trainers.map((t,i)=>`<article class="card"><div class="card-body" style="display:flex;gap:18px;align-items:center"><img src="${img(i===0?"3778e305-c9a6-4634-991a-6d4fc01791e5.jpg":"8983f5d9-2d2b-42e2-b72f-7be9754719e1.jpg")}" alt="${esc(t.display_name)}" style="width:112px;height:112px;border-radius:50%;object-fit:cover"><div><div class="eyebrow">Тренер</div><h3>${esc(t.display_name)}</h3><p style="margin:0">${esc(t.role)}</p></div></div></article>`).join("")}</div></div></section>
-<section class="section"><div class="container"><div class="section-head"><div><div class="eyebrow section-kicker">Видеоматериалы</div><h2>Школа в движении</h2></div><a class="btn btn-light" href="#/gallery">Открыть галерею →</a></div><div class="video-grid">${videoCards(2)}</div></div></section>
-<section class="section" style="padding-top:20px"><div class="container"><div class="contact-box"><div><div class="eyebrow">Первый шаг</div><h2>Попробуй<br>бесплатно.</h2><p class="muted">Запишись на пробную тренировку — познакомься со школой, тренером и направлениями занятий.</p><a class="btn btn-dark" href="tel:+79636700640">Позвонить в школу</a></div><div>${contactForm("P1")}</div></div></div></section>`}
+const IMAGE_BASE = "https://274418.selcdn.ru/cv08300-33250f0d-0664-43fc-9dbf-9d89738d114e/uploads/690152/";
+const STORAGE_KEY = "voinsvetaru-app-v2";
+const DATA_FILES = {
+  products: "./data/products.json",
+  pricingOptions: "./data/pricing-options.json",
+  scheduleGroups: "./data/schedule-groups.json",
+  trainers: "./data/trainers.json",
+  faq: "./data/faq.json",
+  trainingPrograms: "./data/training-programs.json",
+  seoPages: "./data/seo-pages.json",
+  contentPlan: "./data/content-plan.json",
+  analyticsEvents: "./data/analytics-event-catalog.json"
+};
+
+const defaults = {
+  leads: [], students: [], memberships: [], attendance: [],
+  chinaRequests: [], campApplications: [], individualRequests: [],
+  mediaAssets: [],
+  merchandise: [
+    { item_id: "merch-concept-shirt", name: "Футболка «Воин Света» — макет", sku: "VOIN-TEE-CONCEPT", price: 0, currency: "RUB", quantity: 0, status: "concept", notes: "Демонстрационная карточка для заполнения владельцем." },
+    { item_id: "merch-concept-bag", name: "Тренировочная сумка — макет", sku: "VOIN-BAG-CONCEPT", price: 0, currency: "RUB", quantity: 0, status: "concept", notes: "Демонстрационная карточка для заполнения владельцем." }
+  ],
+  settings: {
+    schoolName: "Школа ушу «Воин Света»",
+    email: "lubov.mir@mail.ru",
+    phoneMain: "+79636700640",
+    phoneBooking: "+79105353240",
+    apiBaseUrl: "",
+    role: "owner"
+  }
+};
+
+let seed = {};
+let state = {};
+let toastTimer = null;
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const escapeHtml = value => String(value == null ? "" : value).replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[char]));
+const image = id => IMAGE_BASE + id;
+const currency = (value, code = "RUB") => {
+  try { return new Intl.NumberFormat("ru-RU", { style: "currency", currency: code, maximumFractionDigits: 0 }).format(Number(value) || 0); }
+  catch { return String(value || 0) + " " + code; }
+};
+const uid = prefix => prefix + "-" + Math.random().toString(36).slice(2, 10);
+const currentRoute = () => {
+  const raw = (location.hash || "#/home").replace(/^#\/?/, "");
+  return decodeURIComponent(raw.split("?")[0] || "home");
+};
+const routeQuery = () => new URLSearchParams((location.hash || "").split("?")[1] || "");
+const labelStatus = value => ({
+  current_site: "Цена текущего сайта", proposed: "Предложение", historical: "Историческая цена",
+  confirmed: "Подтверждено", needs_confirmation: "Уточнить", source_fact: "Факт источника",
+  owner_review: "На согласовании", owner_approved: "Одобрено владельцем", trainer_review: "На проверке тренера",
+  draft: "Черновик", published: "Опубликовано", archived: "Архив", active: "Активно",
+  inactive: "Неактивно", concept: "Концепция", paid: "Оплачено", new: "Новое",
+  contacted: "Связались", trial_booked: "Пробное назначено", consultation_booked: "Консультация назначена",
+  offer_sent: "Предложение отправлено", lost: "Не продолжено", paused: "Приостановлено",
+  expired: "Истёк", present: "Присутствовал", absent: "Отсутствовал", trial: "Пробное занятие",
+  rescheduled: "Перенос", idea: "Идея", review: "Проверка", approved: "Одобрено",
+  scheduled: "Запланировано", retired: "Снято", owner_confirmation_required: "Нужно подтверждение",
+  proposed_status: "Предложение", noindex: "Не индексировать", index: "Индексировать"
+}[value] || value || "—");
+const statusPill = value => '<span class="ws-status">' + escapeHtml(labelStatus(value)) + "</span>";
+const safeJson = value => JSON.stringify(value, null, 2);
+
+async function loadSeedData() {
+  const pairs = await Promise.all(Object.entries(DATA_FILES).map(async ([key, url]) => {
+    try {
+      const response = await fetch(url, { cache: "no-cache" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return [key, await response.json()];
+    } catch (error) {
+      console.warn("Seed data not loaded:", url, error);
+      return [key, []];
+    }
+  }));
+  return Object.fromEntries(pairs);
+}
+
+function loadState() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+  catch (error) { console.warn("Local data reset because JSON is invalid", error); }
+  return {
+    products: structuredClone(seed.products || []),
+    pricingOptions: structuredClone(seed.pricingOptions || []),
+    scheduleGroups: structuredClone(seed.scheduleGroups || []),
+    trainers: structuredClone(seed.trainers || []),
+    faq: structuredClone(seed.faq || []),
+    trainingPrograms: structuredClone(seed.trainingPrograms || []),
+    seoPages: structuredClone(seed.seoPages || []),
+    contentPlan: structuredClone(seed.contentPlan || []),
+    analyticsEvents: structuredClone(seed.analyticsEvents || []),
+    ...structuredClone(defaults),
+    ...saved,
+    settings: { ...defaults.settings, ...(saved.settings || {}) }
+  };
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch (error) {
+    showToast("Не удалось сохранить данные в браузере. Возможно, заполнено локальное хранилище.");
+    return false;
+  }
+}
+
+function showToast(message) {
+  let box = $(".ws-toast");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "ws-toast";
+    document.body.append(box);
+  }
+  box.textContent = message;
+  box.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.classList.remove("visible"), 3200);
+}
+
+function publicHeader(active) {
+  const links = [
+    ["home", "Главная"], ["about", "О школе"], ["classes", "Занятия"],
+    ["schedule", "Расписание"], ["china", "Китай"], ["camp", "Зарница"],
+    ["merch", "Мерч"], ["individual", "Индивидуально"], ["gallery", "Галерея"],
+    ["faq", "FAQ"], ["contacts", "Контакты"]
+  ];
+  return '<header class="site-header"><div class="container site-nav">' +
+    '<a class="site-brand" href="#/home"><span class="site-seal">武</span><span><b>ВОИН СВЕТА</b><small>традиционная школа ушу</small></span></a>' +
+    '<button class="site-menu-toggle" data-action="menu" aria-label="Меню">☰</button>' +
+    '<nav class="site-links" id="site-links">' + links.map(item =>
+      '<a class="' + (active === item[0] ? "active" : "") + '" href="#/' + item[0] + '">' + item[1] + "</a>"
+    ).join("") + "</nav>" +
+    '<div class="site-nav-cta"><a class="site-phone" href="tel:' + escapeHtml(state.settings.phoneMain) + '">' + escapeHtml(state.settings.phoneMain) + '</a>' +
+    '<a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=P1">Бесплатное пробное</a></div></div></header>';
+}
+
+function publicFooter() {
+  return '<footer class="site-footer"><div class="container footer-columns">' +
+    '<div><a class="site-brand footer-brand" href="#/home"><span class="site-seal">武</span><span><b>ВОИН СВЕТА</b><small>традиционная школа ушу</small></span></a>' +
+    '<p>Традиционное шаолиньское кунг-фу, ушу и практики движения для детей и взрослых.</p></div>' +
+    '<div><h4>Разделы</h4><a href="#/classes">Очные занятия</a><a href="#/china">Программы в Китае</a><a href="#/camp">«Зарница»</a><a href="#/gallery">Фото и видео</a></div>' +
+    '<div><h4>Контакты</h4><a href="tel:' + escapeHtml(state.settings.phoneMain) + '">' + escapeHtml(state.settings.phoneMain) + '</a><a href="tel:' + escapeHtml(state.settings.phoneBooking) + '">' + escapeHtml(state.settings.phoneBooking) + '</a><a href="mailto:' + escapeHtml(state.settings.email) + '">' + escapeHtml(state.settings.email) + '</a></div>' +
+    '</div><div class="container footer-bottom"><span>© ' + new Date().getFullYear() + ' «Воин Света»</span><span>Сайт и рабочее пространство школы</span></div></footer>';
+}
+
+function pageHero(kicker, title, description, extraClass = "") {
+  return '<section class="page-hero ' + extraClass + '"><div class="container"><div class="eyebrow">' +
+    escapeHtml(kicker) + '</div><h1>' + title + '</h1><p>' + description + "</p></div></section>";
+}
+
+function leadForm(productId = "P1") {
+  return '<form class="public-lead-form" data-product="' + escapeHtml(productId) + '">' +
+    '<div class="site-form-grid">' +
+    '<label>Ваше имя<input name="name" autocomplete="name" required placeholder="Как к вам обращаться"></label>' +
+    '<label>Телефон<input name="phone" type="tel" autocomplete="tel" required placeholder="+7 ___ ___-__-__"></label>' +
+    '<label>Направление<select name="product_id">' +
+    '<option value="P1" ' + (productId === "P1" ? "selected" : "") + '>Очные занятия</option>' +
+    '<option value="P2" ' + (productId === "P2" ? "selected" : "") + '>Обучение в Китае</option>' +
+    '<option value="P3" ' + (productId === "P3" ? "selected" : "") + '>«Зарница»</option>' +
+    '<option value="P4" ' + (productId === "P4" ? "selected" : "") + '>Мерч</option>' +
+    '<option value="P5" ' + (productId === "P5" ? "selected" : "") + '>Индивидуальные занятия</option></select></label>' +
+    '<label>Для кого<select name="audience"><option>Для себя</option><option>Для ребёнка</option><option>Для семьи</option></select></label>' +
+    '<label class="full-field">Комментарий<textarea name="message" rows="3" placeholder="Удобное время, площадка или желаемые даты"></textarea></label>' +
+    '<div class="full-field"><button class="site-btn site-btn-primary site-btn-wide" type="submit">Отправить обращение →</button></div>' +
+    '</div><p class="form-hint">Обращение будет сохранено в этом браузере. Для общей CRM подключите серверный API в рабочем пространстве. Можно также отправить письмо на ' +
+    escapeHtml(state.settings.email) + ".</p></form>";
+}
+
+function currentPrices(productId) {
+  return state.pricingOptions.filter(item => item.product_id === productId && item.status === "current_site");
+}
+
+function productCard(title, description, price, imageId, productId = "P1") {
+  return '<article class="site-card"><img src="' + image(imageId) + '" alt="' + escapeHtml(title) + '" loading="lazy"><div class="site-card-body">' +
+    '<span class="eyebrow">НАПРАВЛЕНИЕ</span><h3>' + escapeHtml(title) + '</h3><p>' + escapeHtml(description) + '</p>' +
+    '<div class="site-card-foot"><strong>' + price + '</strong><a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=' + productId + '">Записаться</a></div></div></article>';
+}
+
+function renderVideoCards(limit = 7) {
+  const videos = [
+    ["Школа мастера Ши Янчена", "adc8174fbc5d00a27058382121992b83"],
+    ["Шаолиньская практика", "07bd430be2154cb21b98b1c2c4d99b70"],
+    ["Тренировки в школе", "a37065c122605a3c4e4e82e5c980b867"],
+    ["Тайна Зачарованного Леса", "47846951c6580253070b6e5449fd1679"],
+    ["Тайна пропавшей бабочки", "f863959e7faec3e38a18b83624339ab9"],
+    ["Дружки", "9d14afccdd781da3fce03be592edd473"],
+    ["«Немцы» — Ералаш", "fb7e2c8a885331338d2eda835035e4af"],
+    ["«Спасти Мир» 4", "5accda5687b8beea2d65ea5f82c6b85b"],
+    ["«Спасти Мир» 3", "f4a40b715fe72baa831b4f6570fe7981"],
+    ["Последняя модель", "604fb22aeb29a57d9debc34f1218e26d"]
+  ];
+  return videos.slice(0, limit).map(item =>
+    '<article class="video-card"><iframe loading="lazy" title="' + escapeHtml(item[0]) +
+    '" src="https://rutube.ru/play/embed/' + item[1] + '?&autoplay=0&mute=0&loop=1&controls=1&playlist=' + item[1] +
+    '" allow="clipboard-write; autoplay" allowfullscreen></iframe><h3>' + escapeHtml(item[0]) + "</h3></article>"
+  ).join("");
+}
+
+function renderHome() {
+  const p = currentPrices("P1");
+  const priceByName = id => {
+    const item = p.find(value => value.price_id === id);
+    return item ? currency(item.amount, item.currency) + " / месяц" : "Уточнить";
+  };
+  return '<section class="hero"><div class="container hero-grid"><div><div class="eyebrow">ТРАДИЦИОННАЯ ШКОЛА ШАОЛИНЬСКОГО КУНГ-ФУ</div>' +
+    '<h1>Традиция<br><em>в движении.</em></h1><p class="hero-lead">Школа ушу «Воин Света». Техника с оружием и без оружия, дуйлянь, элементы акробатики и цигун. Занятия для детей и взрослых, новичков и продолжающих.</p>' +
+    '<div class="hero-buttons"><a class="site-btn site-btn-gold" href="#/contacts?product=P1">Бесплатная пробная тренировка ↗</a><a class="site-btn site-btn-outline" href="#/classes">Изучить направления</a></div>' +
+    '<div class="hero-facts"><span>6 ступеней обучения</span><span>Солнечногорск · Голубое</span><span>Летняя «Зарница»</span></div></div>' +
+    '<div class="hero-visual"><img src="' + image("05428da3-ab98-4528-98f8-6f9e730280b0.jpg") + '" alt="Практика ушу" fetchpriority="high"><div class="hero-sticker"><b>Воин Света</b><small>Осваивай технику шаг за шагом</small></div></div></div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПРАКТИКА И НАПРАВЛЕНИЯ</span><h2>Найди свой путь<br>в ушу</h2></div><p>Три направления очных занятий. Познакомьтесь со школой и форматом на бесплатной пробной тренировке.</p></div>' +
+    '<div class="site-cards">' +
+    productCard("Техника с оружием", "Традиционные виды оружия и работа над точностью движений.", priceByName("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
+    productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", priceByName("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
+    productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0488-4e?") +
+    '</div></div></section>' +
+    '<section class="site-section section-paper"><div class="container two-col"><div class="photo-feature"><img src="' + image("cbd414a4-a9c6-4af9-a6f0-1d9724e4768a.jpg") + '" alt="Школа мастера Ши Янчена" loading="lazy"></div><div><span class="eyebrow">КИТАЙ · ШКОЛА МАСТЕРА ШИ ЯНЧЕНА</span><h2>Погружение<br>в практику</h2><p>Краткосрочные и длительные программы обучения в Китае. В базе сайта указаны сроки от пяти дней до десяти месяцев и стоимость в юанях.</p><ul class="feature-list"><li>Программы от 5 дней</li><li>Длительные курсы до 10 месяцев</li><li>Консультация по срокам и составу программы</li></ul><a class="site-btn site-btn-primary" href="#/china">Программы в Китае →</a></div></div></section>' +
+    '<section class="site-section site-dark"><div class="container stat-grid"><div><strong>6</strong><span>ступеней обучения</span></div><div><strong>3</strong><span>направления очных занятий</span></div><div><strong>2018</strong><span>год начала смен в Конаково</span></div><div><strong>2</strong><span>площадки в базе расписания</span></div></div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">СИСТЕМА ОБУЧЕНИЯ</span><h2>Ступень за ступенью</h2></div><p>На текущем сайте описаны шесть ступеней. После каждой предусмотрена внутренняя аттестация.</p></div>' +
+    '<div class="steps-grid">' + [1,2,3,4,5,6].map(n => '<div class="step-card"><b>0' + n + '</b><span>Ступень обучения</span><small>Техника · форма · практика</small></div>').join("") + '</div></div></section>' +
+    '<section class="site-section section-paper"><div class="container two-col"><div><span class="eyebrow">ЛЕТНЯЯ ПРОГРАММА</span><h2>«Зарница»</h2><p>Ушу, кино, ремёсла, природа и командные активности. Новый модуль поможет управлять сезонами, заявками и вариантами размещения.</p><a class="site-btn site-btn-primary" href="#/camp">О программе «Зарница» →</a></div><img class="rounded-photo" src="' + image("0fc55937-5f6a-4236-96f5-40de1c1423eb.jpg") + '" alt="Летняя программа" loading="lazy"></div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ВИДЕО</span><h2>Школа в движении</h2></div><a class="site-btn site-btn-light" href="#/gallery">Вся галерея →</a></div><div class="video-grid">' + renderVideoCards(3) + '</div></div></section>' +
+    '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">ПЕРВЫЙ ШАГ</span><h2>Попробуй<br>бесплатно.</h2><p>Познакомься со школой, тренером и направлениями занятий.</p></div><div>' + leadForm("P1") + '</div></div></section>';
+}
+
+function renderAbout() {
+  return pageHero("О ШКОЛЕ", "Школа ушу<br>«Воин Света»", "Школа традиционного шаолиньского кунг-фу и ушу. Путь обучения проходит от знакомства с базовыми движениями до освоения техник и форм.") +
+    '<section class="site-section"><div class="container two-col"><div><span class="eyebrow">ТРАДИЦИЯ В ДВИЖЕНИИ</span><h2>Практика,<br>дисциплина,<br>развитие</h2><p>В школе представлены техника с оружием и без оружия, парная работа дуйлянь, элементы акробатики и цигун.</p><p>На текущем сайте описаны шесть ступеней обучения. Конкретные критерии каждой ступени и экзамена можно уточнять и редактировать в рабочем пространстве.</p><a class="site-btn site-btn-primary" href="#/classes">Направления занятий</a></div><img class="rounded-photo" src="' + image("05428da3-ab98-4528-98f8-6f9e730280b0.jpg") + '" alt="Тренировка ушу"></div></section>' +
+    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРЕНЕРЫ</span><h2>Наши тренеры</h2></div><p>Имена и должности приведены по базе текущего сайта; биографии и квалификации в источнике не указаны.</p></div><div class="site-cards">' +
+    state.trainers.map((trainer, i) => '<article class="site-card trainer-card"><img src="' + image(i === 0 ? "3778e305-c9a6-4634-991a-6d4fc01791e5.jpg" : "8983f5d9-2d2b-42e2-b72f-7be9754719e1.jpg") + '" alt="' + escapeHtml(trainer.display_name) + '" loading="lazy"><div class="site-card-body"><h3>' + escapeHtml(trainer.display_name) + '</h3><p>' + escapeHtml(trainer.role) + '</p></div></article>').join("") +
+    '</div></div></section>';
+}
+
+function renderClasses() {
+  const entries = currentPrices("P1");
+  const byId = id => entries.find(p => p.price_id === id);
+  const price = id => byId(id) ? currency(byId(id).amount, byId(id).currency) + " / месяц" : "Уточнить";
+  return pageHero("P1 · ОЧНЫЕ ТРЕНИРОВКИ", "Ушу для детей<br>и взрослых", "Три направления практики, система шести ступеней и бесплатная пробная тренировка.") +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Суммы воспроизводят текущий сайт. Количество посещений в месячном абонементе в источнике не указано.</p></div><div class="site-cards">' +
+    productCard("Техника с оружием", "Традиционные виды оружия ушу и работа над точностью движений.", price("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
+    productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", price("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
+    productCard("Дуйлянь — парная работа", "Парная практика и согласованность движений.", price("p1-duilian-monthly-current"), "e7234933-0488-488a-aa7a-039065d6c4b2.jpg") +
+    '</div><p class="source-note">Бесплатное пробное занятие подтверждено владельцем. Частота занятий и состав абонемента требуют уточнения.</p></div></section>' +
+    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПРОГРАММЫ</span><h2>Учебная последовательность</h2></div><p>Учебные программы в базе BD являются настраиваемыми проектными модулями и могут редактироваться.</p></div><div class="site-cards">' +
+    state.trainingPrograms.filter(p => p.product_id === "P1").map(p => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(p.level || "Программа") + '</span><h3>' + escapeHtml(p.name) + '</h3><p>' + escapeHtml(p.objective) + '</p><ul>' + (p.modules || []).slice(0,4).map(m => "<li>" + escapeHtml(m) + "</li>").join("") + '</ul>' + statusPill(p.status) + '</div></article>').join("") +
+    '</div></div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПЛОЩАДКИ</span><h2>Где проходят тренировки</h2></div><p>Расписание перенесено из базы сайта; точное соответствие групп и дней ещё требует подтверждения.</p></div><div class="site-cards">' +
+    state.scheduleGroups.map(group => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(group.city) + '</span><h3>' + escapeHtml(group.venue) + '</h3><p>' + escapeHtml(group.address) + '</p><p><b>' + escapeHtml((group.days || []).join(", ")) + '</b><br>Начало: ' + escapeHtml(group.start_time) + '</p>' + statusPill(group.status) + '</div></article>').join("") +
+    '</div><div class="source-note">Владелец или тренер может корректировать площадки, дни и время в рабочем пространстве → Расписание.</div></div></section>';
+}
+
+function renderSchedule() {
+  return pageHero("РАСПИСАНИЕ", "Площадки и время<br>занятий", "Опубликованные в базе площадки и дни тренировок. Наличие группы и актуальное время лучше согласовать перед визитом.") +
+    '<section class="site-section"><div class="container"><div class="site-cards">' +
+    state.scheduleGroups.map(group => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(group.city) + '</span><h3>' + escapeHtml(group.venue) + '</h3><p>' + escapeHtml(group.address) + '</p><p><b>' + escapeHtml((group.days || []).join(", ")) + '</b><br>С ' + escapeHtml(group.start_time) + '</p><p class="small-muted">' + escapeHtml(group.notes || "") + '</p>' + statusPill(group.status) + '<p><a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=P1">Уточнить расписание</a></p></div></article>').join("") +
+    '</div></div></section>';
+}
+
+function renderChina() {
+  const options = currentPrices("P2");
+  return pageHero("P2 · ОБУЧЕНИЕ В КИТАЕ", "Обучение кунг-фу<br>в Китае", "Краткосрочные и длительные программы школы мастера Ши Янчена. Цены на исходном сайте указаны в китайских юанях.") +
+    '<section class="site-section"><div class="container two-col"><div><span class="eyebrow">ШКОЛА МАСТЕРА ШИ ЯНЧЕНА</span><h2>От первого шага<br>до долгого пути</h2><p>На текущем сайте описаны тренировки, проживание, питание, Wi-Fi и дополнительные культурные возможности. Состав конкретного пакета и даты необходимо подтвердить для выбранного заезда.</p><ul class="feature-list"><li>Сроки от 5 дней до 10 месяцев</li><li>Краткосрочные и длительные программы</li><li>Консультация по датам и составу поездки</li></ul><a class="site-btn site-btn-primary" href="#/contacts?product=P2">Получить консультацию</a></div><img class="rounded-photo" src="' + image("f472f7d5-6741-4e1e-b156-0a57f5a1a0d7.jpg") + '" alt="Поездка в Китай"></div></section>' +
+    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ЦЕНЫ ИЗ ТЕКУЩЕГО САЙТА</span><h2>Выбери длительность</h2></div><p>Стоимость приводится в CNY. Это перенос опубликованного прайса, а не подтверждение наличия мест на конкретные даты.</p></div>' +
+    '<div class="responsive-table"><table class="public-table"><thead><tr><th>Программа</th><th>Срок</th><th>Стоимость</th></tr></thead><tbody>' +
+    options.map(p => '<tr><td>' + escapeHtml(p.name.replace("Китай — ", "")) + '</td><td>' + escapeHtml(p.duration_days || "") + ' дней</td><td><b>' + currency(p.amount, p.currency) + '</b></td></tr>').join("") +
+    '</tbody></table></div><p class="source-note">Курс CNY/RUB на странице не фиксируется. Перелёт, страховка, виза, трансфер и дополнительные расходы должны быть указаны отдельно в подтверждённом предложении.</p></div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ВИДЕО</span><h2>Школа и практика</h2></div></div><div class="video-grid">' + renderVideoCards(3) + '</div></div></section>' +
+    '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">ПОДБОР ПРОГРАММЫ</span><h2>Подберём<br>длительность</h2><p>Сообщите желаемый период и опыт в ушу.</p></div><div>' + leadForm("P2") + '</div></div></section>';
+}
+
+function renderCamp() {
+  const historic = state.pricingOptions.filter(p => p.product_id === "P3" && p.status === "historical");
+  const films = [
+    ["Тайна Зачарованного Леса", "47846951c6580253070b6e5449fd1679"],
+    ["Тайна пропавшей бабочки", "f863959e7faec3e38a18b83624339ab9"],
+    ["Дружки", "9d14afccdd781da3fce03be592edd473"],
+    ["«Немцы» — Ералаш", "fb7e2c8a885331338d2eda835035e4af"],
+    ["«Спасти Мир» 4", "5accda5687b8beea2d65ea5f82c6b85b"],
+    ["«Спасти Мир» 3", "f4a40b715fe72baa831b4f6570fe7981"],
+    ["Последняя модель", "604fb22aeb29a57d9debc34f1218e26d"]
+  ];
+  return pageHero("P3 · ЛЕТНЯЯ ПРОГРАММА", "«Зарница» — команда,<br>ушу, кино и ремёсла", "Проект летних смен в Конаково: тренировки, кино, мастерские, природа и командные события.", "camp-hero") +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПРОГРАММА</span><h2>Каждый день — новый опыт</h2></div><p>Описание прошлых смен включает тренировки ушу, создание фильмов, ремесленные мастерские, экскурсии и командные активности.</p></div><div class="site-cards">' +
+    [["Ушу", "Практика два раза в день по описанию прошлых смен."], ["Кино", "Идея, сценарий, съёмка и показ собственных фильмов."], ["Ремёсла", "Глина, рисунок, плетение и творческие мастер-классы."], ["Команда", "Игры, общие дела и проектные задания."], ["Природа", "Волга, Сосновый Бор и прогулки."], ["Культура", "История пионерского движения и культурные события."]].map(item =>
+      '<article class="site-card"><div class="site-card-body"><h3>' + item[0] + '</h3><p>' + item[1] + "</p></div></article>"
+    ).join("") + '</div></div></section>' +
+    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">АРХИВНЫЕ ЦЕНЫ СЕЗОНА 2026</span><h2>Исторические условия</h2></div><p>Это не цены сезона 2027. Новые даты и стоимость управляются отдельной записью сезона в панели.</p></div><div class="site-cards">' +
+    historic.map(p => '<article class="site-card"><div class="site-card-body"><h3>' + escapeHtml(p.name) + '</h3><strong class="big-price">' + currency(p.amount, p.currency) + '</strong><p>Историческая цена 2026 года; около двух недель.</p></div></article>').join("") +
+    '</div><p class="source-note">Возраст 9–14 лет и даты прошлых смен требуют отдельного подтверждения для нового сезона. Модуль заявок и управления сезонами не отключён юридическими исследовательскими заметками.</p></div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ФИЛЬМЫ ПРОШЛЫХ СМЕН</span><h2>Наши фильмы</h2></div></div><div class="video-grid">' + films.map(film =>
+      '<article class="video-card"><iframe loading="lazy" title="' + escapeHtml(film[0]) + '" src="https://rutube.ru/play/embed/' + film[1] + '?&autoplay=0&mute=0&loop=1&controls=1&playlist=' + film[1] + '" allowfullscreen></iframe><h3>' + escapeHtml(film[0]) + "</h3></article>"
+    ).join("") + '</div></div></section>' +
+    '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">ИНТЕРЕС К ПРОГРАММЕ</span><h2>Узнать о<br>«Зарнице»</h2><p>Оставьте обращение по программе или будущему сезону.</p></div><div>' + leadForm("P3") + '</div></div></section>';
+}
+
+function renderMerch() {
+  return pageHero("P4 · МЕРЧ", "Каталог мерча<br>школы", "Рабочий раздел для будущих фирменных товаров. Каталог, варианты, остатки и заявки управляются через рабочее пространство.") +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">КАТАЛОГ</span><h2>Коллекция школы</h2></div><p>Пока каталог содержит только демонстрационные макеты. Фактические товары, характеристики и стоимость добавляет владелец.</p></div><div class="site-cards">' +
+    state.merchandise.map(item => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">SKU ' + escapeHtml(item.sku) + '</span><h3>' + escapeHtml(item.name) + '</h3><p>' + escapeHtml(item.notes || "") + '</p>' + statusPill(item.status) + '<p><a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=P4">Запросить информацию</a></p></div></article>').join("") +
+    '</div></div></section><section class="site-section section-paper"><div class="container contact-panel"><div><span class="eyebrow">ИДЕЯ ИЛИ ЗАКАЗ</span><h2>Обсудить<br>мерч</h2><p>Напишите, какую вещь хотелось бы видеть в коллекции.</p></div><div>' + leadForm("P4") + '</div></div></section>';
+}
+
+function renderIndividual() {
+  return pageHero("P5 · ПЕРСОНАЛЬНЫЕ ЗАНЯТИЯ", "Индивидуальная<br>тренировка", "Отдельный формат для согласования персональной цели, направления, площадки, длительности и графика.") +
+    '<section class="site-section"><div class="container two-col"><div><span class="eyebrow">ФОРМАТ 1:1</span><h2>Персональная практика</h2><ul class="feature-list"><li>Цель и направление тренировки</li><li>Согласование времени и места</li><li>Индивидуальный план с учётом опыта</li><li>Тариф и возможность выезда тренера</li></ul><p>Состав и доступность услуги подтверждаются при ответе на обращение. Условия и цены можно добавить в панели.</p></div><img class="rounded-photo" src="' + image("3778e305-c9a6-4634-991a-6d4fc01791e5.jpg") + '" alt="Тренер школы" loading="lazy"></div></section>' +
+    '<section class="site-section section-paper"><div class="container contact-panel"><div><span class="eyebrow">ЗАПРОСИТЬ ЗАНЯТИЕ</span><h2>Обсудить<br>формат</h2><p>Укажите удобный район и желаемое направление.</p></div><div>' + leadForm("P5") + '</div></div></section>';
+}
+
+function renderGallery() {
+  const images2024 = [
+    "39332c77-0e35-42bd-a428-88bc0ea1701b.jpg","555f33fe-aa39-4fbe-a3c2-b608cc4def74.jpg","6dde1b29-2a00-40fa-aeb9-2896ff9355b5.jpg",
+    "c4c5986e-8907-4f69-a614-82d399125710.jpg","5b86a0b1-5a96-414c-aeb4-703c9fb719ae.jpg","adf2b34b-9cfa-4058-a359-1762a3e1f175.jpg",
+    "c50d305e-1ed5-48ff-b7aa-4c1a0f6e8337.jpg","d26a2ade-9941-449f-869c-0fd98eee9d90.jpg","98e10b30-f6a0-4fd9-925e-89a5c57910f2.jpg",
+    "feebb320-0dc2-4f8c-9ab7-a9ef9c1d7213.jpg","2d0052b4-8764-4698-b489-debab85e1865.jpg","3b661293-0f73-420d-8d10-683ad69651db.jpg",
+    "82f00235-48d8-4f49-9f2c-beecdc894166.jpg","659a7758-ba96-444f-ab52-b148d3eafdd3.jpg","5ef565f8-c219-4f7e-b273-3afb81d76318.jpg",
+    "b86663e8-8487-4d86-8eb1-e18b5757a45e.jpg","81cd85ad-d9fb-4660-8c7f-282cbaff1520.jpg","1b0ca3c9-33d9-4542-80bc-c8082827ae62.jpg",
+    "fdfc887b-3ca7-430d-bcbd-ee5020b75dbb.jpg","c507cb4c-c3c1-4344-af43-ffc05e3ac576.jpg","99dcc62a-e68a-4855-97e6-53c70209a0fb.jpg"
+  ];
+  const campImages = [
+    "f0076c48-0626-4d1e-84d8-dbe26f1dd38f.jpg","500c2d74-b483-4d53-86e2-60fe93816a52.jpg","1458ac30-6f4e-4826-8bc9-e77694a44522.jpg",
+    "09bcb93d-651f-4a7b-a62e-1d1616a1b505.jpg","237b3d0b-9bb3-4b24-98ae-ea210b0748f7.jpg","713607d4-5791-4bf4-a2f8-44688ed83e20.jpg",
+    "601e5e8b-aade-44ce-a1d0-9bc7ac137e7a.jpg","791108d6-7849-440d-880b-410aae54c13c.jpg","793c163d-3c14-41ff-a51f-22202ba425c1.jpg",
+    "7e5b14e8-dbe8-4787-a5cf-589abc85ed06.jpg","b7c0ce5b-61d0-4ce0-9d15-940ab432106d.jpg","20116f8c-e965-48a1-9050-4ef8fce09737.jpg",
+    "269ad6b5-5286-4290-b2ed-ed3923fb61d2.jpg","b3bcf836-3e34-4ea9-a0ea-38ae6639795e.jpg","d66befc5-6c02-4952-8138-a5fececb6222.jpg",
+    "a384168c-1222-496e-9624-247b580409cb.jpg","4d001bbd-8e6c-4309-a370-a87abe258ad9.jpg","1cd0ea01-5d0b-4fc7-ab18-a0da9d9acac3.jpg",
+    "85534f1f-444e-4497-a7ff-8b3bd8fe3086.jpg","2fbe75e6-2a79-45db-95ab-29aa93e627ad.jpg","27349f71-29ec-4d38-b2fb-518c607cbb8a.jpg",
+    "150ea957-0040-47ec-95f0-24d132830236.jpg","31e1a626-737c-415d-af8a-f589994de820.jpg","34e97306-b334-4f5e-92b2-3c76a36e29fe.jpg",
+    "f573d5d6-728d-4bb9-bc45-68426e310606.jpg","a728e02e-79ac-461f-8c85-cb7dd7e09ad1.jpg"
+  ];
+  const gallery = (items, caption) => '<div class="gallery-grid">' + items.map((id, index) =>
+    '<button class="gallery-button" data-action="lightbox" data-image="' + image(id) + '" aria-label="Открыть изображение ' + (index + 1) + '"><img src="' + image(id) + '" alt="' + caption + ' ' + (index + 1) + '" loading="lazy"><span>' + (index + 1) + '</span></button>'
+  ).join("") + "</div>";
+  return pageHero("ФОТО И ВИДЕО", "Галерея школы<br>«Воин Света»", "Тренировки, поездки в Китай, летние смены и творческие проекты.") +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ФОТО ГАЛЕРЕЯ 2024</span><h2>Китай · горы Суньшань<br>и храм Шаолинь</h2></div><p>Изображения текущей галереи, без повторного отображения дубликатов.</p></div>' + gallery(images2024, "Фото галереи") + '</div></section>' +
+    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ЛЕТНИЕ СМЕНЫ</span><h2>«Зарница»</h2></div></div>' + gallery(campImages, "Фото летней программы") + '</div></section>' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ВИДЕО</span><h2>Фильмы и тренировки</h2></div></div><div class="video-grid">' + renderVideoCards(10) + '</div></div></section>';
+}
+
+function renderFaq() {
+  return pageHero("ВОПРОСЫ И ОТВЕТЫ", "Частые вопросы", "Ответы о пробной тренировке, расписании, программах и формате школы.") +
+    '<section class="site-section"><div class="container faq-list">' +
+    state.faq.map((item, index) => '<details class="faq-entry" ' + (index === 0 ? "open" : "") + '><summary>' + escapeHtml(item.question) + '</summary><div>' + escapeHtml(item.answer) + '</div></details>').join("") +
+    '</div></section>';
+}
+
+function renderContacts() {
+  const product = routeQuery().get("product") || "P1";
+  return pageHero("КОНТАКТЫ И ЗАПИСЬ", "Начни с разговора", "Свяжись со школой или подготовь обращение по интересующему направлению.") +
+    '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">СВЯЗАТЬСЯ СО ШКОЛОЙ</span><h2>Мы на связи</h2><p>В базе текущего сайта указаны два телефонных номера и e-mail. Их назначение можно изменить в настройках.</p>' +
+    '<div class="contact-lines"><p><small>Телефон в шапке старого сайта</small><a href="tel:' + escapeHtml(state.settings.phoneMain) + '">' + escapeHtml(state.settings.phoneMain) + '</a></p>' +
+    '<p><small>Телефон для записи / «Зарница»</small><a href="tel:' + escapeHtml(state.settings.phoneBooking) + '">' + escapeHtml(state.settings.phoneBooking) + '</a></p>' +
+    '<p><small>E-mail</small><a href="mailto:' + escapeHtml(state.settings.email) + '">' + escapeHtml(state.settings.email) + '</a></p></div>' +
+    '<div class="source-note">Номера различаются в исходной базе. Перед публикацией владелец может определить основной контакт.</div></div><div>' + leadForm(product) + '</div></div></section>';
+}
+
+function renderPublic(route) {
+  const pages = {
+    home: renderHome, about: renderAbout, classes: renderClasses, schedule: renderSchedule,
+    china: renderChina, camp: renderCamp, merch: renderMerch, individual: renderIndividual,
+    gallery: renderGallery, faq: renderFaq, contacts: renderContacts
+  };
+  const renderer = pages[route] || renderHome;
+  const titles = {
+    home: "Школа ушу «Воин Света» — Солнечногорск",
+    about: "О школе — Воин Света", classes: "Занятия и абонементы — Воин Света",
+    schedule: "Расписание — Воин Света", china: "Обучение кунг-фу в Китае — Воин Света",
+    camp: "«Зарница» — Воин Света", merch: "Мерч — Воин Света",
+    individual: "Индивидуальные занятия — Воин Света", gallery: "Галерея — Воин Света",
+    faq: "Вопросы и ответы — Воин Света", contacts: "Контакты — Воин Света"
+  };
+  $("#app").innerHTML = publicHeader(route) + "<main>" + renderer() + "</main>" + publicFooter() +
+    '<a class="workspace-fab" href="#/workspace/dashboard">⚙ <span>Рабочее пространство</span></a>';
+  document.title = titles[route] || titles.home;
+}
+
+const moduleDefinitions = {
+  leads: {
+    title: "Обращения", collection: "leads", idField: "lead_id",
+    description: "Запись на пробное занятие, консультации и входящие обращения.",
+    fields: [
+      ["name", "Имя", "text"], ["phone", "Телефон", "text"], ["email", "E-mail", "email"],
+      ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
+      ["audience", "Для кого", "text"], ["stage", "Этап", "select", ["new","contacted","trial_booked","consultation_booked","offer_sent","paid","lost"]],
+      ["source", "Источник", "text"], ["message", "Сообщение", "textarea"], ["created_at", "Дата создания", "text"]
+    ]
+  },
+  students: {
+    title: "Ученики и семьи", collection: "students", idField: "student_id",
+    description: "Карточки учеников, родителей, представителей и учебного прогресса.",
+    fields: [
+      ["name", "Имя / код ученика", "text"], ["age_band", "Возрастная группа", "select", ["under_7","7_9","10_14","15_17","18_plus"]],
+      ["guardian", "Родитель / представитель", "text"], ["phone", "Контактный телефон", "text"],
+      ["group_id", "Группа", "text"], ["level", "Ступень", "select", ["1","2","3","4","5","6"]],
+      ["status", "Состояние", "select", ["active","paused","archived"]], ["notes", "Заметки", "textarea"]
+    ]
+  },
+  schedule: {
+    title: "Расписание", collection: "scheduleGroups", idField: "group_id",
+    description: "Площадки, группы, время занятий и часовые пояса.",
+    fields: [
+      ["city", "Город / населённый пункт", "text"], ["venue", "Площадка", "text"], ["address", "Адрес", "text"],
+      ["days", "Дни недели (через запятую)", "list"], ["start_time", "Время начала", "text"],
+      ["duration_minutes", "Длительность, минут", "number"], ["timezone", "Часовой пояс", "text"],
+      ["status", "Статус данных", "select", ["confirmed","needs_confirmation","inactive"]], ["notes", "Заметки", "textarea"]
+    ]
+  },
+  memberships: {
+    title: "Абонементы", collection: "memberships", idField: "membership_id",
+    description: "Период действия, тариф, оплата и продления.",
+    fields: [
+      ["student_id", "Код ученика", "text"], ["price_id", "ID тарифа", "text"], ["name", "Название абонемента", "text"],
+      ["amount", "Стоимость", "number"], ["currency", "Валюта", "select", ["RUB","CNY","USD"]],
+      ["starts_at", "Начало", "date"], ["ends_at", "Окончание", "date"],
+      ["status", "Статус", "select", ["active","paused","expired","paid"]], ["notes", "Заметки", "textarea"]
+    ]
+  },
+  attendance: {
+    title: "Посещаемость", collection: "attendance", idField: "attendance_id",
+    description: "Журнал занятий и отметки посещения.",
+    fields: [
+      ["student_id", "Код ученика", "text"], ["group_id", "Код группы", "text"], ["date", "Дата", "date"],
+      ["status", "Отметка", "select", ["present","absent","trial","rescheduled"]], ["trainer_id", "Код тренера", "text"], ["notes", "Комментарий", "textarea"]
+    ]
+  },
+  programs: {
+    title: "Программы и ступени", collection: "trainingPrograms", idField: "program_id",
+    description: "Цели, учебные модули, уровень подготовки и заметки тренера.",
+    fields: [
+      ["name", "Название программы", "text"], ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
+      ["level", "Уровень", "select", ["beginner","regular","intensive","advanced","all_levels"]],
+      ["objective", "Цель", "textarea"], ["modules", "Модули (по одному на строку)", "list"],
+      ["safety_notes", "Заметки по безопасности (по одному на строку)", "list"],
+      ["status", "Статус", "select", ["draft","trainer_review","approved","proposed","retired"]],
+      ["audience", "Аудитория", "text"]
+    ]
+  },
+  products: {
+    title: "Продукты", collection: "products", idField: "product_id",
+    description: "Каталог P1–P5. Статусы — информационные поля, не ограничения функций.",
+    fields: [
+      ["name", "Название", "text"], ["slug", "Slug", "text"], ["category", "Категория", "text"],
+      ["lifecycle_status", "Этап", "select", ["confirmed","proposed","active","retired"]],
+      ["public_status", "Публичный статус", "select", ["draft","published","archived"]],
+      ["audience", "Аудитория", "textarea"], ["description", "Описание", "textarea"],
+      ["currency", "Валюта", "select", ["RUB","CNY","USD","none"]], ["price_amount", "Базовая сумма", "number"]
+    ]
+  },
+  prices: {
+    title: "Тарифы и цены", collection: "pricingOptions", idField: "price_id",
+    description: "Текущие цены сайта, предложения и исторические варианты.",
+    fields: [
+      ["name", "Название тарифа", "text"], ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
+      ["amount", "Сумма", "number"], ["currency", "Валюта", "select", ["RUB","CNY","USD"]],
+      ["billing_period", "Период", "select", ["per_session","per_month","per_program","one_time"]],
+      ["duration_days", "Длительность, дней", "number"], ["status", "Статус цены", "select", ["current_site","proposed","historical","needs_confirmation","retired"]],
+      ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"]
+    ]
+  },
+  china: {
+    title: "Поездки в Китай", collection: "chinaRequests", idField: "china_request_id",
+    description: "Срок программы, период поездки, уровень, пожелания и этап заявки.",
+    fields: [
+      ["contact_ref", "Контакт / код обращения", "text"], ["duration", "Желаемый срок", "text"],
+      ["period", "Желаемые даты", "text"], ["level", "Уровень подготовки", "text"],
+      ["budget", "Бюджет", "text"], ["stage", "Этап", "select", ["new","consultation","options_sent","confirmed","completed","cancelled"]],
+      ["notes", "Заметки", "textarea"]
+    ]
+  },
+  camp: {
+    title: "«Зарница»", collection: "campApplications", idField: "camp_application_id",
+    description: "Сезоны, заявки, участники, варианты размещения и статусы.",
+    fields: [
+      ["season", "Сезон", "text"], ["participant_ref", "Участник / код", "text"],
+      ["age_band", "Возрастная группа", "text"], ["accommodation", "Размещение", "text"],
+      ["stage", "Этап", "select", ["new","contacted","reserved","confirmed","completed","cancelled"]],
+      ["notes", "Заметки", "textarea"]
+    ]
+  },
+  merch: {
+    title: "Мерч и заказы", collection: "merchandise", idField: "item_id",
+    description: "Каталог, SKU, цены, размеры, остатки и состояние товара.",
+    fields: [
+      ["name", "Название", "text"], ["sku", "SKU", "text"], ["price", "Стоимость", "number"],
+      ["currency", "Валюта", "select", ["RUB","CNY","USD"]], ["size_options", "Размеры", "list"],
+      ["quantity", "Остаток", "number"], ["status", "Состояние", "select", ["concept","active","preorder","sold_out","archived"]],
+      ["notes", "Описание", "textarea"]
+    ]
+  },
+  individual: {
+    title: "Индивидуальные занятия", collection: "individualRequests", idField: "individual_request_id",
+    description: "Формат, место, длительность, стоимость и согласование выезда тренера.",
+    fields: [
+      ["contact_ref", "Контакт / код обращения", "text"], ["format", "Формат", "text"],
+      ["area", "Район / площадка", "text"], ["duration", "Длительность", "text"],
+      ["amount", "Стоимость", "number"], ["currency", "Валюта", "select", ["RUB","CNY","USD"]],
+      ["status", "Статус", "select", ["new","consultation","scheduled","completed","cancelled"]],
+      ["notes", "Заметки", "textarea"]
+    ]
+  },
+  trainers: {
+    title: "Тренеры", collection: "trainers", idField: "trainer_id",
+    description: "Карточки тренеров, должности и публичная информация.",
+    fields: [
+      ["display_name", "Имя", "text"], ["role", "Роль", "text"],
+      ["public_profile_status", "Публичный статус", "select", ["draft","published","archived"]],
+      ["public_bio", "Биография", "textarea"], ["notes", "Внутренние заметки", "textarea"]
+    ]
+  },
+  content: {
+    title: "Контент-план", collection: "contentPlan", idField: "content_id",
+    description: "Материалы, каналы, форматы и редакционные этапы.",
+    fields: [
+      ["title", "Заголовок", "text"], ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
+      ["channel", "Канал", "select", ["website","telegram","vk","max","email","offline"]],
+      ["format", "Формат", "select", ["page","post","story","video","short_video","pdf","banner","faq"]],
+      ["status", "Статус", "select", ["idea","draft","review","approved","scheduled","published","archived"]],
+      ["approval_status", "Согласование", "select", ["pending","approved","rejected"]]
+    ]
+  },
+  media: {
+    title: "Медиатека", collection: "mediaAssets", idField: "asset_id",
+    description: "Фото, видео, постеры, источник и метаданные.",
+    fields: [
+      ["title", "Название / ID", "text"], ["source_type", "Источник", "select", ["official_site","owner_upload","ai_generated","third_party"]],
+      ["source_url", "URL", "text"], ["media_type", "Тип", "select", ["image","video","audio","document"]],
+      ["subject_type", "Содержимое", "select", ["adult","minor","group","training","location","illustration","unknown"]],
+      ["status", "Статус", "select", ["new","draft","ready","published","archived"]],
+      ["notes", "Описание", "textarea"]
+    ]
+  },
+  pages: {
+    title: "Страницы и SEO", collection: "seoPages", idField: "page_id",
+    description: "Маршруты, Title, Description, H1 и состояние контента.",
+    fields: [
+      ["path", "URL-путь", "text"], ["h1", "H1", "text"], ["title", "Title", "text"],
+      ["description", "Description", "textarea"], ["primary_keyword", "Ключевой запрос", "text"],
+      ["index_status", "Индексация", "select", ["draft","index","noindex"]],
+      ["content_status", "Контент", "select", ["draft","owner_review","owner_approved","published"]]
+    ]
+  },
+  faq: {
+    title: "FAQ", collection: "faq", idField: "faq_id",
+    description: "Вопросы, ответы, продуктовая привязка и статусы публикации.",
+    fields: [
+      ["question", "Вопрос", "text"], ["answer", "Ответ", "textarea"],
+      ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5","GENERAL"]],
+      ["category", "Категория", "text"], ["answer_status", "Статус ответа", "select", ["source_fact","draft","owner_review","owner_approved"]],
+      ["public_status", "Публикация", "select", ["draft","published","archived"]]
+    ]
+  }
+};
+
+const modules = [
+  ["dashboard","Обзор","▦"],["leads","Обращения","↗"],["students","Ученики и семьи","◉"],
+  ["schedule","Расписание","▦"],["memberships","Абонементы","◈"],["attendance","Посещаемость","✓"],
+  ["programs","Программы и ступени","✧"],["products","Продукты","◫"],["prices","Тарифы и цены","₽"],
+  ["china","Поездки в Китай","中"],["camp","«Зарница»","⌂"],["merch","Мерч и заказы","◇"],
+  ["individual","Индивидуальные занятия","1:1"],["trainers","Тренеры","♟"],["content","Контент-план","▤"],
+  ["media","Медиатека","▧"],["pages","Страницы и SEO","⌕"],["faq","FAQ","?"],["analytics","Аналитика","▥"],["settings","Настройки","⚙"]
+];
+
+function getCollection(module) {
+  return moduleDefinitions[module] ? state[moduleDefinitions[module].collection] : [];
+}
+function getRecordId(module, record) {
+  return moduleDefinitions[module] ? record[moduleDefinitions[module].idField] : "";
+}
+
+function workspaceShell(route) {
+  const active = moduleDefinitions[route] ? route : "dashboard";
+  const title = active === "dashboard" ? "Обзор" : active === "analytics" ? "Аналитика" : active === "settings" ? "Настройки" : moduleDefinitions[active].title;
+  return '<div class="workspace-shell" id="workspace-shell"><aside class="workspace-sidebar">' +
+    '<div class="workspace-brand"><span class="site-seal">武</span><span><b>ВОИН СВЕТА</b><small>РАБОЧЕЕ ПРОСТРАНСТВО</small></span></div>' +
+    '<div class="workspace-nav-label">Управление школой</div><nav class="workspace-nav">' +
+    modules.map(m => '<a class="' + (active === m[0] ? "active" : "") + '" href="#/workspace/' + m[0] + '"><span>' + m[2] + "</span>" + m[1] + "</a>").join("") +
+    '</nav><div class="workspace-nav-label">Публичный сайт</div><nav class="workspace-nav"><a href="#/home"><span>↗</span>Открыть сайт</a></nav></aside>' +
+    '<main class="workspace-main"><header class="workspace-topbar"><div><button class="workspace-mobile-toggle" data-action="ws-menu">☰</button><b>' + escapeHtml(title) + '</b></div>' +
+    '<div class="workspace-top-actions"><select id="role-select" aria-label="Режим интерфейса"><option value="owner">Владелец</option><option value="admin">Администратор</option><option value="trainer">Тренер</option><option value="parent">Родитель</option><option value="student">Ученик</option></select><a class="site-btn site-btn-light site-btn-compact" href="#/home">На сайт</a></div></header>' +
+    '<div class="workspace-content" id="workspace-content">' + renderWorkspaceContent(active) + '</div></main></div>';
+}
+
+function metricCard(label, value, hint) {
+  return '<article class="metric-card"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(value) + '</strong><small>' + escapeHtml(hint) + '</small></article>';
+}
+
+function renderDashboard() {
+  const recent = state.leads.slice(-5).reverse();
+  const activeMemberships = state.memberships.filter(item => item.status === "active").length;
+  return '<div class="workspace-page-heading"><div><h1>Обзор школы</h1><p>Единое рабочее пространство проекта «Воин Света».</p></div><a class="site-btn site-btn-primary site-btn-compact" href="#/workspace/leads">＋ Новое обращение</a></div>' +
+    '<div class="metric-grid">' +
+    metricCard("Продукты", state.products.length, "P1–P5 в каталоге") +
+    metricCard("Обращения", state.leads.length, "Записи в этом браузере") +
+    metricCard("Ученики", state.students.length, "Карточки участников") +
+    metricCard("Активные абонементы", activeMemberships, "Текущие записи") +
+    '</div><div class="workspace-section-heading"><h2>Быстрые действия</h2><span>Перейти к операциям</span></div>' +
+    '<div class="quick-actions">' +
+    modules.filter(m => ["leads","students","schedule","attendance","memberships","china","camp","merch"].includes(m[0])).map(m =>
+      '<a class="quick-action" href="#/workspace/' + m[0] + '"><span>' + m[2] + '</span><b>' + m[1] + '</b><small>Открыть модуль →</small></a>'
+    ).join("") +
+    '</div><div class="workspace-section-heading"><h2>Последние обращения</h2><a href="#/workspace/leads">Все обращения →</a></div>' +
+    (recent.length ? renderTable("leads", recent) : '<div class="workspace-empty">Обращений пока нет. Новые заявки с публичной формы будут отображаться здесь в этом браузере.</div>') +
+    '<div class="workspace-section-heading"><h2>Каталог продуктов</h2><a href="#/workspace/products">Управление каталогом →</a></div>' +
+    '<div class="product-summary-grid">' + state.products.map(p =>
+      '<article><span>' + escapeHtml(p.product_id) + '</span><b>' + escapeHtml(p.name) + '</b><small>' + statusPill(p.lifecycle_status) + '</small></article>'
+    ).join("") + '</div>';
+}
+
+function renderTable(module, rows) {
+  const def = moduleDefinitions[module];
+  if (!def) return "";
+  const fields = def.fields.slice(0, 5);
+  const current = rows || getCollection(module);
+  return '<div class="workspace-table-wrap"><table class="workspace-table"><thead><tr>' +
+    fields.map(f => "<th>" + escapeHtml(f[1]) + "</th>").join("") + "<th>Операции</th></tr></thead><tbody>" +
+    (current.length ? current.map(record => {
+      const id = getRecordId(module, record);
+      return "<tr>" + fields.map(f => {
+        let value = record[f[0]];
+        if (Array.isArray(value)) value = value.join(", ");
+        if (f[2] === "select" && f[0] === "status") return "<td>" + statusPill(value) + "</td>";
+        return "<td>" + escapeHtml(value == null || value === "" ? "—" : value) + "</td>";
+      }).join("") +
+        '<td class="table-operations"><button class="mini-button" data-action="edit-record" data-module="' + module + '" data-id="' + escapeHtml(id) + '">Изменить</button>' +
+        '<button class="mini-button danger" data-action="delete-record" data-module="' + module + '" data-id="' + escapeHtml(id) + '">Удалить</button></td></tr>';
+    }).join("") : '<tr><td colspan="' + (fields.length + 1) + '" class="empty-cell">Записей пока нет</td></tr>') +
+    "</tbody></table></div>";
+}
+
+function renderModule(module) {
+  const def = moduleDefinitions[module];
+  if (!def) return '<div class="workspace-empty">Раздел не найден.</div>';
+  const rows = getCollection(module);
+  return '<div class="workspace-page-heading"><div><h1>' + escapeHtml(def.title) + '</h1><p>' + escapeHtml(def.description) + '</p></div>' +
+    '<button class="site-btn site-btn-primary site-btn-compact" data-action="new-record" data-module="' + module + '">＋ Добавить</button></div>' +
+    '<div class="workspace-toolbar"><input type="search" id="module-search" placeholder="Поиск по записям…"><span>' + rows.length + ' записей</span>' +
+    '<button class="site-btn site-btn-light site-btn-compact" data-action="export">Экспорт данных</button></div>' +
+    '<div id="module-table">' + renderTable(module, rows) + '</div>' +
+    '<p class="workspace-help">Записи сохраняются локально в этом браузере. Экспортируйте резервную копию для переноса или хранения.</p>';
+}
+
+function renderAnalytics() {
+  const countEvents = state.analyticsEvents.length;
+  return '<div class="workspace-page-heading"><div><h1>Аналитика и события</h1><p>Каталог событий и простые показатели текущей локальной базы.</p></div><button class="site-btn site-btn-light site-btn-compact" data-action="export">Экспорт JSON</button></div>' +
+    '<div class="metric-grid">' + metricCard("События в каталоге", countEvents, "В базе BD") +
+    metricCard("Обращения", state.leads.length, "В локальном журнале") +
+    metricCard("Посещения", state.attendance.length, "Отметки занятий") +
+    metricCard("Материалы", state.contentPlan.length, "В контент-плане") + '</div>' +
+    '<div class="workspace-section-heading"><h2>Каталог аналитических событий</h2><span>Определения из BD</span></div>' +
+    renderSimpleTable(state.analyticsEvents, ["event_name","purpose","data_policy_status"], ["Событие","Назначение","Политика данных"]) +
+    '<p class="workspace-help">Реальные счётчики визитов и рекламные конверсии не подключены. Для них нужен выбранный владельцем analytics adapter.</p>';
+}
+
+function renderSimpleTable(rows, keys, labels) {
+  return '<div class="workspace-table-wrap"><table class="workspace-table"><thead><tr>' + labels.map(x => "<th>" + escapeHtml(x) + "</th>").join("") + "</tr></thead><tbody>" +
+    rows.map(row => "<tr>" + keys.map(k => "<td>" + escapeHtml(Array.isArray(row[k]) ? row[k].join(", ") : row[k]) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+}
+
+function renderSettings() {
+  const s = state.settings;
+  return '<div class="workspace-page-heading"><div><h1>Настройки приложения</h1><p>Контакты, API-интеграция и перенос данных.</p></div></div>' +
+    '<form id="settings-form" class="workspace-form-card"><div class="editor-grid">' +
+    '<label>Название школы<input name="schoolName" value="' + escapeHtml(s.schoolName) + '"></label>' +
+    '<label>E-mail<input type="email" name="email" value="' + escapeHtml(s.email) + '"></label>' +
+    '<label>Основной телефон<input name="phoneMain" value="' + escapeHtml(s.phoneMain) + '"></label>' +
+    '<label>Телефон записи<input name="phoneBooking" value="' + escapeHtml(s.phoneBooking) + '"></label>' +
+    '<label class="wide-field">Backend API Base URL<input name="apiBaseUrl" value="' + escapeHtml(s.apiBaseUrl) + '" placeholder="https://api.example.com"></label>' +
+    '<label>Режим интерфейса<select name="role"><option value="owner">Владелец</option><option value="admin">Администратор</option><option value="trainer">Тренер</option><option value="parent">Родитель</option><option value="student">Ученик</option></select></label>' +
+    '</div><div class="workspace-form-actions"><button class="site-btn site-btn-primary" type="submit">Сохранить настройки</button></div></form>' +
+    '<div class="workspace-section-heading"><h2>Резервное копирование</h2></div><div class="settings-actions">' +
+    '<article><h3>Экспорт</h3><p>Сохранить все редактируемые данные в JSON.</p><button class="site-btn site-btn-light site-btn-compact" data-action="export">Скачать копию</button></article>' +
+    '<article><h3>Импорт</h3><p>Загрузить файл резервной копии приложения.</p><button class="site-btn site-btn-light site-btn-compact" data-action="import">Загрузить JSON</button><input id="import-file" class="hidden-input" type="file" accept="application/json"></article>' +
+    '<article><h3>Восстановление</h3><p>Вернуть начальные JSON-наборы BD и пустые рабочие журналы.</p><button class="site-btn site-btn-danger site-btn-compact" data-action="reset">Сбросить локальные изменения</button></article>' +
+    '</div><div class="workspace-notice"><b>Технический статус.</b> Сейчас панель работает как local-first MVP: данные хранятся в браузере. Переключение ролей не является системой авторизации. Для совместной работы с нескольких устройств потребуются backend, база данных и серверные права доступа. Не храните здесь чувствительные данные, пока backend и контроль доступа не подключены.</div>';
+}
+
+function renderWorkspaceContent(route) {
+  if (route === "dashboard") return renderDashboard();
+  if (route === "analytics") return renderAnalytics();
+  if (route === "settings") return renderSettings();
+  return renderModule(route);
+}
+
+function renderWorkspace(route) {
+  const selected = moduleDefinitions[route] || {};
+  $("#app").innerHTML = workspaceShell(route);
+  const role = $("#role-select");
+  if (role) role.value = state.settings.role || "owner";
+  document.title = (selected.title || (route === "dashboard" ? "Обзор" : "Рабочее пространство")) + " — Воин Света";
+  const settingsRole = $("#settings-form [name=role]");
+  if (settingsRole) settingsRole.value = state.settings.role || "owner";
+}
+
+function renderField(field, record) {
+  const key = field[0], label = field[1], type = field[2], options = field[3] || [];
+  const value = record[key] == null ? "" : Array.isArray(record[key]) ? record[key].join("\n") : record[key];
+  const cls = type === "textarea" || type === "list" ? "wide-field" : "";
+  if (type === "select") return '<label>' + escapeHtml(label) + '<select name="' + key + '">' +
+    options.map(option => '<option value="' + escapeHtml(option) + '" ' + (String(value) === option ? "selected" : "") + '>' + escapeHtml(labelStatus(option)) + "</option>").join("") +
+    "</select></label>";
+  if (type === "checkbox") return '<label class="checkbox-field"><input type="checkbox" name="' + key + '" ' + (value === true ? "checked" : "") + "> " + escapeHtml(label) + "</label>";
+  if (type === "textarea" || type === "list") return '<label class="' + cls + '">' + escapeHtml(label) + '<textarea name="' + key + '" rows="3">' + escapeHtml(value) + "</textarea>" + (type === "list" ? "<small>Каждое значение с новой строки</small>" : "") + "</label>";
+  return '<label>' + escapeHtml(label) + '<input name="' + key + '" type="' + (type === "number" ? "number" : type === "date" ? "date" : type === "email" ? "email" : "text") + '" value="' + escapeHtml(value) + '"></label>';
+}
+
+function openRecordEditor(module, id = null) {
+  const def = moduleDefinitions[module];
+  if (!def) return;
+  const records = getCollection(module);
+  const existing = id == null ? {} : records.find(record => String(getRecordId(module, record)) === String(id));
+  const record = existing || {};
+  const body = '<div class="editor-panel"><div class="editor-heading"><h2>' + (existing ? "Редактировать запись" : "Новая запись") + '</h2><button type="button" class="editor-close" data-action="close-editor">×</button></div>' +
+    '<form id="record-editor-form" data-module="' + module + '" data-id="' + escapeHtml(id || "") + '"><div class="editor-grid">' +
+    def.fields.map(field => renderField(field, record)).join("") +
+    '</div><div class="workspace-form-actions"><button type="button" class="site-btn site-btn-light" data-action="close-editor">Отмена</button><button class="site-btn site-btn-primary" type="submit">Сохранить запись</button></div></form></div>';
+  $("#editor-modal").innerHTML = body;
+  $("#editor-modal").classList.add("open");
+  $("#editor-modal").setAttribute("aria-hidden", "false");
+  $("#record-editor-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const item = { ...record };
+    for (const field of def.fields) {
+      const key = field[0];
+      if (field[2] === "checkbox") item[key] = form.elements[key].checked;
+      else if (field[2] === "number") item[key] = formData.get(key) === "" ? 0 : Number(formData.get(key));
+      else if (field[2] === "list") item[key] = String(formData.get(key) || "").split(/\n|,/).map(value => value.trim()).filter(Boolean);
+      else item[key] = String(formData.get(key) || "").trim();
+    }
+    if (!existing) item[def.idField] = uid(module);
+    item.updated_at = new Date().toISOString();
+    if (existing) {
+      const index = records.indexOf(existing);
+      records[index] = item;
+    } else {
+      records.push(item);
+    }
+    saveState();
+    closeEditor();
+    renderWorkspace(module);
+    showToast("Запись сохранена");
+  });
+}
+
+function closeEditor() {
+  const modal = $("#editor-modal");
+  if (modal) {
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    modal.innerHTML = "";
+  }
+}
+
+function exportBackup() {
+  const blob = new Blob([safeJson(state)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "voin-sveta-workspace-backup.json";
+  anchor.click();
+  URL.revokeObjectURL(url);
+  showToast("Резервная копия выгружена");
+}
+
+function importBackup(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.products)) throw new Error("Unexpected backup");
+      state = { ...loadState(), ...parsed, settings: { ...defaults.settings, ...(parsed.settings || {}) } };
+      saveState();
+      navigate();
+      showToast("Резервная копия импортирована");
+    } catch (error) {
+      showToast("Файл не похож на резервную копию этого приложения");
+    }
+  };
+  reader.readAsText(file);
+}
+
+async function submitLead(form) {
+  const data = new FormData(form);
+  const payload = {
+    lead_id: uid("lead"),
+    name: String(data.get("name") || "").trim(),
+    phone: String(data.get("phone") || "").trim(),
+    product_id: String(data.get("product_id") || form.dataset.product || "P1"),
+    audience: String(data.get("audience") || ""),
+    message: String(data.get("message") || ""),
+    stage: "new",
+    source: "website",
+    created_at: new Date().toISOString()
+  };
+  if (!payload.name || !payload.phone) {
+    showToast("Заполните имя и телефон");
+    return;
+  }
+  state.leads.push(payload);
+  saveState();
+  const apiBase = String(state.settings.apiBaseUrl || "").trim().replace(/\/+$/, "");
+  if (apiBase) {
+    try {
+      const response = await fetch(apiBase + "/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error("Backend returned " + response.status);
+      showToast("Обращение отправлено в подключённую CRM");
+      form.reset();
+      return;
+    } catch (error) {
+      console.warn("Lead API unavailable", error);
+      showToast("API не ответил. Заявка сохранена локально; откроется письмо.");
+    }
+  } else {
+    showToast("Заявка сохранена в этом браузере. Открываем письмо для отправки.");
+  }
+  const subject = encodeURIComponent("Обращение в школу «Воин Света» — " + payload.product_id);
+  const body = encodeURIComponent(
+    "Имя: " + payload.name + "\nТелефон: " + payload.phone + "\nНаправление: " + payload.product_id +
+    "\nДля кого: " + payload.audience + "\nКомментарий: " + payload.message
+  );
+  location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
+  form.reset();
+}
+
+function navigate() {
+  const route = currentRoute();
+  const workspaceRoute = route.startsWith("workspace/") ? route.split("/")[1] : route === "workspace" ? "dashboard" : null;
+  if (workspaceRoute) renderWorkspace(workspaceRoute);
+  else renderPublic(route);
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-action]");
+  if (!button) {
+    if (event.target.id === "editor-modal") closeEditor();
+    return;
+  }
+  const action = button.dataset.action;
+  if (action === "menu") $("#site-links")?.classList.toggle("open");
+  if (action === "ws-menu") $("#workspace-shell")?.classList.toggle("sidebar-open");
+  if (action === "new-record") openRecordEditor(button.dataset.module);
+  if (action === "edit-record") openRecordEditor(button.dataset.module, button.dataset.id);
+  if (action === "delete-record") {
+    const module = button.dataset.module;
+    const def = moduleDefinitions[module];
+    if (!def) return;
+    const records = getCollection(module);
+    const record = records.find(item => String(getRecordId(module, item)) === String(button.dataset.id));
+    if (record && confirm("Удалить эту запись?")) {
+      state[def.collection] = records.filter(item => item !== record);
+      saveState();
+      renderWorkspace(module);
+      showToast("Запись удалена");
+    }
+  }
+  if (action === "close-editor") closeEditor();
+  if (action === "export") exportBackup();
+  if (action === "import") $("#import-file")?.click();
+  if (action === "reset") {
+    if (confirm("Восстановить начальные наборы данных BD? Все локальные изменения будут удалены.")) {
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      navigate();
+      showToast("Начальная база восстановлена");
+    }
+  }
+  if (action === "lightbox") {
+    $("#editor-modal").innerHTML = '<div class="lightbox-panel"><button class="editor-close" data-action="close-editor">×</button><img src="' +
+      escapeHtml(button.dataset.image) + '" alt="Фото школы"></div>';
+    $("#editor-modal").classList.add("open");
+    $("#editor-modal").setAttribute("aria-hidden", "false");
+  }
+});
+
+document.addEventListener("submit", event => {
+  const form = event.target;
+  if (form.matches(".public-lead-form")) {
+    event.preventDefault();
+    submitLead(form);
+  }
+  if (form.id === "settings-form") {
+    event.preventDefault();
+    const formData = new FormData(form);
+    state.settings = { ...state.settings, ...Object.fromEntries(formData.entries()) };
+    saveState();
+    showToast("Настройки сохранены");
+  }
+});
+
+document.addEventListener("input", event => {
+  if (event.target.id !== "module-search") return;
+  const route = currentRoute().split("/")[1];
+  const def = moduleDefinitions[route];
+  if (!def) return;
+  const term = event.target.value.toLocaleLowerCase("ru");
+  const filtered = getCollection(route).filter(record =>
+    JSON.stringify(record).toLocaleLowerCase("ru").includes(term)
+  );
+  $("#module-table").innerHTML = renderTable(route, filtered);
+});
+
+document.addEventListener("change", event => {
+  if (event.target.id === "role-select") {
+    state.settings.role = event.target.value;
+    saveState();
+    showToast("Режим интерфейса изменён. Это не заменяет серверную авторизацию.");
+  }
+  if (event.target.id === "import-file" && event.target.files && event.target.files[0]) {
+    importBackup(event.target.files[0]);
+    event.target.value = "";
+  }
+});
+
+window.addEventListener("hashchange", navigate);
+
+async function init() {
+  seed = await loadSeedData();
+  state = loadState();
+  if (!location.hash) location.hash = "#/home";
+  if (!$("#app")) return;
+  $("#app").insertAdjacentHTML("afterend", '<div id="editor-modal" class="workspace-modal" aria-hidden="true"></div>');
+  navigate();
+}
+init().catch(error => {
+  console.error(error);
+  $("#app").innerHTML = '<main class="fatal-error"><h1>Не удалось открыть сайт</h1><p>Проверьте подключение к данным и перезагрузите страницу.</p></main>';
+});

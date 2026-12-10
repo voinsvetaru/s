@@ -1,32 +1,52 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { strict as assert } from 'node:assert';
+import { readFileSync, existsSync } from "node:fs";
+import { strict as assert } from "node:assert";
 
-const read = p => JSON.parse(readFileSync(new URL('../'+p, import.meta.url), 'utf8'));
+const root = new URL("../", import.meta.url);
+const readText = path => readFileSync(new URL(path, root), "utf8");
+const readJson = path => JSON.parse(readText(path));
+
 const required = [
-  'index.html','assets/css/site.css','assets/js/app.js',
-  'data/products.json','data/pricing-options.json','data/schedule-groups.json',
-  'data/trainers.json','data/faq.json','data/training-programs.json',
-  'data/seo-pages.json','data/content-plan.json','data/analytics-event-catalog.json'
+  "index.html", "assets/css/site.css", "assets/js/app.js", "assets/favicon.svg",
+  "data/products.json", "data/pricing-options.json", "data/schedule-groups.json",
+  "data/trainers.json", "data/faq.json", "data/training-programs.json",
+  "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
+  "assets/media-gallery.json", "package.json"
 ];
-for (const path of required) assert.ok(existsSync(new URL('../'+path, import.meta.url)), 'Missing '+path);
+for (const path of required) assert.ok(existsSync(new URL(path, root)), "Missing file: " + path);
 
-const products=read('data/products.json');
-const prices=read('data/pricing-options.json');
-const schedule=read('data/schedule-groups.json');
-const faq=read('data/faq.json');
-assert.equal(products.length,5);
-assert.deepEqual(products.map(p=>p.product_id).sort(),['P1','P2','P3','P4','P5']);
-assert.ok(prices.some(p=>p.product_id==='P1' && p.amount===4500 && p.currency==='RUB'));
-assert.ok(prices.some(p=>p.product_id==='P2' && p.amount===3600 && p.currency==='CNY'));
-assert.equal(schedule.length,2);
-assert.ok(faq.length>=10);
-const app=readFileSync(new URL('../assets/js/app.js',import.meta.url),'utf8');
-for (const route of ['home','classes','china','camp','merch','individual','gallery','faq','contacts','workspace']) {
-  assert.ok(app.includes(route),'Missing route '+route);
-}
-for (const feature of ['leads','students','memberships','attendance','trainingPrograms','analyticsEvents','seoPages','contentPlan']) {
-  assert.ok(app.includes(feature),'Missing workspace feature '+feature);
-}
-assert.ok(app.includes('localStorage'));
-assert.ok(app.includes('/api/leads'));
-console.log(`PASS: ${required.length} files present; P1–P5, prices, schedule, FAQ, public routes and workspace modules verified.`);
+const products = readJson("data/products.json");
+const prices = readJson("data/pricing-options.json");
+const schedules = readJson("data/schedule-groups.json");
+const faq = readJson("data/faq.json");
+const programs = readJson("data/training-programs.json");
+const seo = readJson("data/seo-pages.json");
+const content = readJson("data/content-plan.json");
+const events = readJson("data/analytics-event-catalog.json");
+
+assert.equal(products.length, 5, "Expected five products");
+assert.deepEqual(products.map(row => row.product_id).sort(), ["P1","P2","P3","P4","P5"]);
+assert.ok(prices.some(row => row.price_id === "p1-weapons-monthly-current" && row.amount === 4500 && row.currency === "RUB"));
+assert.ok(prices.some(row => row.price_id === "p2-14d-current" && row.amount === 3600 && row.currency === "CNY"));
+assert.equal(schedules.length, 2);
+assert.equal(faq.length, 11);
+assert.ok(programs.length >= 5 && seo.length >= 10 && content.length >= 10 && events.length >= 10);
+
+const productIds = new Set(products.map(row => row.product_id));
+for (const row of prices) assert.ok(productIds.has(row.product_id), "Orphan price: " + row.price_id);
+for (const row of programs) assert.ok(productIds.has(row.product_id), "Orphan program: " + row.program_id);
+for (const row of content) assert.ok(productIds.has(row.product_id), "Orphan content: " + row.content_id);
+
+const app = readText("assets/js/app.js");
+for (const token of [
+  "function renderHome", "function renderClasses", "function renderChina", "function renderCamp",
+  "function renderGallery", "function renderWorkspace", "function openRecordEditor",
+  "function submitLead", "function exportBackup", "function importBackup", "localStorage",
+  "workspace/","/api/leads","data-action=\\"delete-record\\""
+]) assert.ok(app.includes(token), "Application feature missing: " + token);
+
+const html = readText("index.html");
+assert.match(html, /<html lang="ru">/);
+assert.match(html, /name="description"/);
+assert.match(html, /assets\/js\/app.js/);
+
+console.log("PASS: static files, JSON datasets, product references, public pages, workspace CRUD, local storage and lead adapter verified.");
