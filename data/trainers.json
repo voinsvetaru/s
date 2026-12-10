@@ -1,0 +1,20 @@
+[
+  {
+    "trainer_id": "trainer-alexander-mironov",
+    "display_name": "Александр Миронов",
+    "role": "старший тренер по кунг-фу",
+    "public_profile_status": "draft",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true,
+    "notes": "Биография, образование, разряды и сертификаты в базе сайта отсутствуют."
+  },
+  {
+    "trainer_id": "trainer-timur-kuznetsov",
+    "display_name": "Тимур Кузнецов",
+    "role": "инструктор по ушу",
+    "public_profile_status": "draft",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true,
+    "notes": "Биография, образование, разряды и сертификаты в базе сайта отсутствуют."
+  }
+]

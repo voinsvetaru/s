@@ -1,0 +1,9 @@
+{
+  "name": "voinsvetaru-school-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/smoke-test.mjs"
+  }
+}

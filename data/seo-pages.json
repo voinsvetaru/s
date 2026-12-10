@@ -1,0 +1,135 @@
+[
+  {
+    "page_id": "home",
+    "path": "/",
+    "page_type": "home",
+    "h1": "Школа ушу «Воин Света»",
+    "title": "Школа ушу «Воин Света» — Солнечногорск",
+    "description": "Традиционное ушу и кунг-фу для детей и взрослых. Бесплатная пробная тренировка.",
+    "index_status": "draft",
+    "content_status": "owner_review",
+    "primary_keyword": "ушу Солнечногорск"
+  },
+  {
+    "page_id": "about",
+    "path": "/about/",
+    "page_type": "about",
+    "h1": "О школе «Воин Света»",
+    "title": "О школе ушу «Воин Света»",
+    "description": "История школы, направления, тренеры и принципы обучения.",
+    "index_status": "draft",
+    "content_status": "draft"
+  },
+  {
+    "page_id": "schedule",
+    "path": "/schedule/",
+    "page_type": "schedule",
+    "h1": "Расписание тренировок",
+    "title": "Расписание ушу — Солнечногорск и Голубое",
+    "description": "Площадки, группы и расписание занятий школы «Воин Света».",
+    "index_status": "draft",
+    "content_status": "owner_review",
+    "primary_keyword": "расписание ушу Солнечногорск"
+  },
+  {
+    "page_id": "subscriptions",
+    "path": "/abonementy/",
+    "page_type": "product",
+    "h1": "Абонементы на занятия ушу",
+    "title": "Абонементы на ушу — школа «Воин Света»",
+    "description": "Направления, программы тренировок и варианты абонементов.",
+    "index_status": "draft",
+    "content_status": "owner_review",
+    "primary_keyword": "секция ушу Солнечногорск"
+  },
+  {
+    "page_id": "china",
+    "path": "/kitai/",
+    "page_type": "product",
+    "h1": "Обучение кунг-фу в Китае",
+    "title": "Обучение кунг-фу в Китае — программы",
+    "description": "Краткосрочные и длительные программы в школе мастера Ши Янчена.",
+    "index_status": "draft",
+    "content_status": "owner_review"
+  },
+  {
+    "page_id": "camp",
+    "path": "/zarnitsa/",
+    "page_type": "product",
+    "h1": "Летняя программа «Зарница»",
+    "title": "«Зарница» — летняя программа школы",
+    "description": "Ушу, кино, ремёсла и командные активности. Программа и варианты участия.",
+    "index_status": "draft",
+    "content_status": "draft"
+  },
+  {
+    "page_id": "merch",
+    "path": "/merch/",
+    "page_type": "product",
+    "h1": "Мерч школы",
+    "title": "Мерч школы «Воин Света»",
+    "description": "Фирменные товары школы: модели, материалы, размеры и варианты получения.",
+    "index_status": "draft",
+    "content_status": "draft"
+  },
+  {
+    "page_id": "individual",
+    "path": "/individual/",
+    "page_type": "product",
+    "h1": "Индивидуальные тренировки",
+    "title": "Индивидуальные тренировки по ушу",
+    "description": "Индивидуальные занятия и варианты выезда тренера.",
+    "index_status": "draft",
+    "content_status": "draft"
+  },
+  {
+    "page_id": "gallery",
+    "path": "/gallery/",
+    "page_type": "gallery",
+    "h1": "Галерея школы",
+    "title": "Фото и видео школы «Воин Света»",
+    "description": "Тренировки, мероприятия, поездки и творческие проекты школы.",
+    "index_status": "draft",
+    "content_status": "owner_review"
+  },
+  {
+    "page_id": "faq",
+    "path": "/faq/",
+    "page_type": "faq",
+    "h1": "Частые вопросы",
+    "title": "Вопросы об обучении ушу — «Воин Света»",
+    "description": "Ответы о пробном занятии, расписании и программах школы.",
+    "index_status": "draft",
+    "content_status": "draft"
+  },
+  {
+    "page_id": "contacts",
+    "path": "/contacts/",
+    "page_type": "contact",
+    "h1": "Контакты и запись",
+    "title": "Контакты школы «Воин Света»",
+    "description": "Как связаться со школой, записаться на занятие или консультацию.",
+    "index_status": "draft",
+    "content_status": "owner_review"
+  },
+  {
+    "page_id": "privacy",
+    "path": "/privacy/",
+    "page_type": "legal",
+    "h1": "Информация о цифровых сервисах",
+    "title": "Информация о цифровых сервисах школы",
+    "description": "Информационная страница проекта и используемых цифровых сервисов.",
+    "index_status": "draft",
+    "content_status": "draft"
+  },
+  {
+    "page_id": "offer",
+    "path": "/offer/",
+    "page_type": "legal",
+    "h1": "Форматы занятий и услуг",
+    "title": "Форматы занятий и услуг школы «Воин Света»",
+    "description": "Описание направлений, форматов занятий и вариантов взаимодействия.",
+    "index_status": "draft",
+    "content_status": "draft"
+  }
+]

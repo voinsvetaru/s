@@ -1,0 +1,38 @@
+[
+  {
+    "group_id": "solnechnogorsk-fly",
+    "city": "Солнечногорск",
+    "source_heading": "СОЛНЕЧНОГОРСК",
+    "venue": "Детская студия Fly",
+    "address": "Рекинцо, д. 32, стр. 5",
+    "days": [
+      "Вторник",
+      "Среда",
+      "Четверг",
+      "Пятница"
+    ],
+    "start_time": "15:00",
+    "status": "needs_confirmation",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true,
+    "notes": "Исходный текст указывает «вторник - пятница с 15.00», но не раскрывает отдельные группы, дни и точное время каждого занятия.",
+    "timezone": "Europe/Moscow"
+  },
+  {
+    "group_id": "goluboe-breath-fitness",
+    "city": "д. Голубое",
+    "source_heading": "ЗЕЛЕНОГРАД",
+    "venue": "Фитнес-клуб Breath Fitness",
+    "address": "Сургутский проезд, д. 1, корп. 1",
+    "days": [
+      "Понедельник",
+      "Четверг"
+    ],
+    "start_time": "17:00",
+    "status": "needs_confirmation",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true,
+    "notes": "В базе адрес указан как д. Голубое, хотя заголовок раздела на старом сайте — «Зеленоград». Перед публикацией подтвердить точную географию и доступность площадки.",
+    "timezone": "Europe/Moscow"
+  }
+]
