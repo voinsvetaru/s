@@ -136,6 +136,19 @@ CREATE POLICY audit_public_insert ON school.audit_events
   FOR INSERT
   WITH CHECK (current_setting('app.access_mode', true) = 'public_lead');
 
+DROP POLICY IF EXISTS audit_staff_insert ON school.audit_events;
+CREATE POLICY audit_staff_insert ON school.audit_events
+  FOR INSERT
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM school.user_role_assignments r
+      WHERE r.user_id = NULLIF(current_setting('app.user_id', true), '')
+        AND r.role IN ('owner', 'admin')
+        AND r.scope_type = 'school'
+        AND r.revoked_at IS NULL
+    )
+  );
+
 DROP POLICY IF EXISTS audit_staff_read ON school.audit_events;
 CREATE POLICY audit_staff_read ON school.audit_events
   FOR SELECT
