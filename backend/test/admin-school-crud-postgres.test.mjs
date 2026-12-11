@@ -239,9 +239,9 @@ test("owner/admin school directory creation is audited and denied to parent", {
     );
     assert.deepEqual(audit.rows.map((row) => row.action), [
       "school.family.created",
+      "school.family.updated",
       "school.family_pupil.linked",
       "school.family_pupil.revoked",
-      "school.family.updated",
       "school.group.created",
       "school.group.updated",
       "school.group_membership.created",
