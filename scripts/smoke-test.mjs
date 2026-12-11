@@ -6,11 +6,11 @@ const readText = path => readFileSync(new URL(path, root), "utf8");
 const readJson = path => JSON.parse(readText(path));
 
 const required = [
-  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/favicon.svg",
+  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/favicon.svg",
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
-  "data/media-assets.json", "data/seed-manifest.json",
+  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/lead-contract.mjs", "backend/db/migrations/001-school-leads-and-access.sql",
   "assets/media-gallery.json", "package.json"
 ];
 for (const path of required) assert.ok(existsSync(new URL(path, root)), "Missing file: " + path);
@@ -56,8 +56,8 @@ const app = readText("assets/js/app.js");
 for (const token of [
   "function renderHome", "function renderClasses", "function renderChina", "function renderCamp",
   "function renderGallery", "function renderMaster", "function renderWorkspace", "function renderPortal", "function openRecordEditor",
-  "function submitLead", "function exportBackup", "function importBackup", "localStorage",
-  'workspace/','/api/leads','data-action="delete-record"'
+  "function submitLead", "function exportBackup", "function importBackup", "dataAdapter.isServerMode",
+  'workspace/','/api/v1/public/leads','data-action="delete-record"'
 ]) assert.ok(app.includes(token), "Application feature missing: " + token);
 
 
@@ -92,6 +92,19 @@ assert.ok(app.indexOf("...structuredClone(defaults)") < app.indexOf("bookings: s
 
 assert.match(html, /<html lang="ru">/);
 assert.match(html, /name="description"/);
+assert.match(html, /assets\/js\/runtime-config.js/);
 assert.match(html, /assets\/js\/app.js/);
 
-console.log("PASS: static files, JSON datasets, product references, public pages, workspace CRUD, local storage and lead adapter verified.");
+const adapter = readText("assets/js/data-adapter.js");
+assert.ok(adapter.includes('mode === "server"'), "Server mode must be explicit");
+assert.ok(adapter.includes('if (mode === "server") return {};'), "Server mode must not read browser state");
+assert.ok(adapter.includes('credentials: "omit"'), "Public lead request must not forward browser cookies");
+assert.ok(adapter.includes("/api/v1/public/leads"), "Adapter must use the versioned API");
+assert.ok(app.includes("if (dataAdapter.isServerMode) {"), "Server mode needs a separate lead submission path");
+assert.ok(app.includes("delete form.dataset.idempotencyKey"), "Successful form submission must clear idempotency key");
+assert.ok(app.includes("form.dataset.idempotencyKey ||= uuid()"), "Retry must preserve idempotency key");
+assert.ok(app.includes("Сервер не подтвердил заявку"), "Server errors must not silently fall back to local storage");
+assert.ok(app.includes("Демонстрационные данные и переключение ролей заблокированы"), "Server mode must block demo workspace");
+assert.ok(!app.includes("localStorage"), "Application code must access persistence through the adapter");
+assert.ok(!app.includes("/api/leads"), "Legacy API endpoint must not remain");
+console.log("PASS: static pages, seed data, adapter isolation and versioned API configuration verified.");
