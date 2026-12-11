@@ -262,3 +262,7 @@
 
 /* Finish WCAG AA contrast fixes for card and form helper text. */
 .site-card-body p,.source-note,.form-hint{color:#5c6058}
+
+/* Keep helper text readable even where legacy rules used !important. */
+.site-section .two-col p,.site-section .feature-list li{color:#5c6058}
+.source-note,.form-hint{color:#5c6058!important}
