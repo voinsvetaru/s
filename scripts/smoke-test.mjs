@@ -109,6 +109,10 @@ assert.ok(serverWorkspace.includes("function renderTrainerPortal"), "Server work
 assert.ok(serverWorkspace.includes("function loadAdminSchoolPanel"), "Owner/admin workspace must load school directory forms");
 assert.ok(serverWorkspace.includes("function submitAdminSchoolForm"), "Owner/admin workspace must submit typed creation operations");
 assert.ok(serverWorkspace.includes("function appendAdminStatusList") && serverWorkspace.includes("data-admin-update-resource"), "Owner/admin workspace must expose status update controls");
+assert.ok(serverWorkspace.includes("function appendAdminRevocableList") && serverWorkspace.includes("data-admin-revoke-path"), "Owner/admin workspace must expose relationship revocation controls");
+assert.ok(serverWorkspace.includes("/api/v1/me/family-pupils") && serverWorkspace.includes("/api/v1/me/family-guardians"), "Owner/admin UI must load family relation lists");
+assert.ok(serverWorkspace.includes("/api/v1/me/group-trainer-assignments") && serverWorkspace.includes("/api/v1/me/student-identities"), "Owner/admin UI must load trainer and student identity links");
+
 assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships"), "Admin panel must load RLS-scoped group membership rows");
 const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
 for (const route of [
