@@ -46,6 +46,18 @@ for (const token of [
 ]) assert.ok(app.includes(token), "Application feature missing: " + token);
 
 const html = readText("index.html");
+
+const homeStart = app.indexOf("function renderHome()");
+const masterStart = app.indexOf("function renderMaster()");
+assert.ok(homeStart >= 0 && masterStart > homeStart, "Home renderer must exist");
+const homeRenderer = app.slice(homeStart, masterStart);
+assert.ok(homeRenderer.includes('productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg")'), "Home duilian card must reference the verified source image");
+assert.equal((html.match(/id="editor-modal"/g) || []).length, 1, "The page must contain exactly one editor modal");
+assert.ok(!app.includes('insertAdjacentHTML("afterend", \'<div id="editor-modal"'), "init must not inject a duplicate editor modal");
+assert.ok(app.includes('timeZone: "Europe/Moscow"'), "Trainer portal must use the school's timezone");
+assert.ok(app.includes("function renderNotFound"), "Unknown public routes must have a not-found page");
+assert.ok(app.indexOf("...structuredClone(defaults)") < app.indexOf("bookings: structuredClone(seed.bookings || [])"), "Seed bookings must override empty defaults");
+
 assert.match(html, /<html lang="ru">/);
 assert.match(html, /name="description"/);
 assert.match(html, /assets\/js\/app.js/);

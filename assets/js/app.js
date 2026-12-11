@@ -86,6 +86,7 @@ function loadState() {
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
   catch (error) { console.warn("Local data reset because JSON is invalid", error); }
   return {
+    ...structuredClone(defaults),
     products: structuredClone(seed.products || []),
     bookings: structuredClone(seed.bookings || []),
     pricingOptions: structuredClone(seed.pricingOptions || []),
@@ -96,7 +97,6 @@ function loadState() {
     seoPages: structuredClone(seed.seoPages || []),
     contentPlan: structuredClone(seed.contentPlan || []),
     analyticsEvents: structuredClone(seed.analyticsEvents || []),
-    ...structuredClone(defaults),
     ...saved,
     settings: { ...defaults.settings, ...(saved.settings || {}) }
   };
@@ -220,7 +220,7 @@ function renderHome() {
     '<div class="site-cards">' +
     productCard("Техника с оружием", "Традиционные виды оружия и работа над точностью движений.", priceByName("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
     productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", priceByName("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
-    productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0488-4e?") +
+    productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg") +
     '</div></div></section>' +
     '<section class="site-section section-paper"><div class="container two-col"><div class="photo-feature"><img src="' + image("cbd414a4-a9c6-4af9-a6f0-1d9724e4768a.jpg") + '" alt="Школа мастера Ши Янчена" loading="lazy"></div><div><span class="eyebrow">КИТАЙ · ШКОЛА МАСТЕРА ШИ ЯНЧЕНА</span><h2>Погружение<br>в практику</h2><p>Краткосрочные и длительные программы обучения в Китае. В базе сайта указаны сроки от пяти дней до десяти месяцев и стоимость в юанях.</p><ul class="feature-list"><li>Программы от 5 дней</li><li>Длительные курсы до 10 месяцев</li><li>Консультация по срокам и составу программы</li></ul><a class="site-btn site-btn-primary" href="#/china">Программы в Китае →</a></div></div></section>' +
     '<section class="site-section site-dark"><div class="container stat-grid"><div><strong>6</strong><span>ступеней обучения</span></div><div><strong>3</strong><span>направления очных занятий</span></div><div><strong>2018</strong><span>год начала смен в Конаково</span></div><div><strong>2</strong><span>площадки в базе расписания</span></div></div></section>' +
@@ -389,13 +389,19 @@ function renderContacts() {
     '<div class="source-note">Номера различаются в исходной базе. Перед публикацией владелец может определить основной контакт.</div></div><div>' + leadForm(product) + '</div></div></section>';
 }
 
+
+function renderNotFound() {
+  return pageHero("404 · СТРАНИЦА НЕ НАЙДЕНА", "Такой страницы<br>пока нет", "Проверьте адрес или вернитесь к основным разделам школы.") +
+    '<section class="site-section"><div class="container"><a class="site-btn site-btn-primary" href="#/home">На главную</a></div></section>';
+}
+
 function renderPublic(route) {
   const pages = {
     home: renderHome, about: renderAbout, master: renderMaster, classes: renderClasses, schedule: renderSchedule,
     china: renderChina, camp: renderCamp, merch: renderMerch, individual: renderIndividual,
     gallery: renderGallery, faq: renderFaq, contacts: renderContacts
   };
-  const renderer = pages[route] || renderHome;
+  const renderer = pages[route] || renderNotFound;
   const titles = {
     home: "Школа ушу «Воин Света» — Солнечногорск",
     about: "О школе — Воин Света", master: "Школа мастера Ши Янчена — Воин Света", classes: "Занятия и абонементы — Воин Света",
@@ -406,7 +412,7 @@ function renderPublic(route) {
   };
   $("#app").innerHTML = publicHeader(route) + "<main>" + renderer() + "</main>" + publicFooter() +
     '<a class="workspace-fab" href="#/workspace/dashboard">⚙ <span>Рабочее пространство</span></a>';
-  document.title = titles[route] || titles.home;
+  document.title = titles[route] || "Страница не найдена — Воин Света";
 }
 
 const moduleDefinitions = {
@@ -448,7 +454,8 @@ const moduleDefinitions = {
       ["city", "Город / населённый пункт", "text"], ["venue", "Площадка", "text"], ["address", "Адрес", "text"],
       ["days", "Дни недели (через запятую)", "list"], ["start_time", "Время начала", "text"],
       ["duration_minutes", "Длительность, минут", "number"], ["timezone", "Часовой пояс", "text"],
-      ["status", "Статус данных", "select", ["confirmed","needs_confirmation","inactive"]], ["notes", "Заметки", "textarea"]
+      ["status", "Статус данных", "select", ["confirmed","needs_confirmation","inactive"]], ["source_ref", "Источник (URL)", "text"],
+      ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"], ["notes", "Заметки", "textarea"]
     ]
   },
   memberships: {
@@ -474,22 +481,24 @@ const moduleDefinitions = {
     description: "Цели, учебные модули, уровень подготовки и заметки тренера.",
     fields: [
       ["name", "Название программы", "text"], ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
-      ["level", "Уровень", "select", ["beginner","regular","intensive","advanced","all_levels"]],
+      ["level", "Уровень", "select", ["beginner","regular","intensive","advanced","all_levels","not_applicable"]],
       ["objective", "Цель", "textarea"], ["modules", "Модули (по одному на строку)", "list"],
       ["safety_notes", "Заметки по безопасности (по одному на строку)", "list"],
-      ["status", "Статус", "select", ["draft","trainer_review","approved","proposed","retired"]],
-      ["audience", "Аудитория", "text"]
+      ["status", "Статус", "select", ["proposed","trainer_review","approved","retired"]],
+      ["audience", "Аудитория", "text"], ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"]
     ]
   },
   products: {
     title: "Продукты", collection: "products", idField: "product_id",
     description: "Каталог P1–P5. Статусы — информационные поля, не ограничения функций.",
     fields: [
-      ["name", "Название", "text"], ["slug", "Slug", "text"], ["category", "Категория", "text"],
-      ["lifecycle_status", "Этап", "select", ["confirmed","proposed","active","retired"]],
+      ["name", "Название", "text"], ["slug", "Slug", "text"],
+      ["category", "Категория", "select", ["in_person_training","china_training","children_camp","merchandise","private_training"]],
+      ["lifecycle_status", "Этап", "select", ["confirmed","proposed","research_required","active","retired"]],
       ["public_status", "Публичный статус", "select", ["draft","published","archived"]],
       ["audience", "Аудитория", "textarea"], ["description", "Описание", "textarea"],
-      ["currency", "Валюта", "select", ["RUB","CNY","USD","none"]], ["price_amount", "Базовая сумма", "number"]
+      ["currency", "Валюта", "select", ["RUB","CNY","USD","none"]], ["price_amount", "Базовая сумма", "number"],
+      ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"]
     ]
   },
   prices: {
@@ -498,7 +507,7 @@ const moduleDefinitions = {
     fields: [
       ["name", "Название тарифа", "text"], ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
       ["amount", "Сумма", "number"], ["currency", "Валюта", "select", ["RUB","CNY","USD"]],
-      ["billing_period", "Период", "select", ["per_session","per_month","per_program","one_time"]],
+      ["billing_period", "Период", "select", ["per_session","per_month","per_program","one_time","quote"]],
       ["duration_days", "Длительность, дней", "number"], ["status", "Статус цены", "select", ["current_site","proposed","historical","needs_confirmation","retired"]],
       ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"]
     ]
@@ -550,7 +559,8 @@ const moduleDefinitions = {
     fields: [
       ["display_name", "Имя", "text"], ["role", "Роль", "text"],
       ["public_profile_status", "Публичный статус", "select", ["draft","published","archived"]],
-      ["public_bio", "Биография", "textarea"], ["notes", "Внутренние заметки", "textarea"]
+      ["public_bio", "Биография", "textarea"], ["source_ref", "Источник (URL)", "text"],
+      ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"], ["notes", "Внутренние заметки", "textarea"]
     ]
   },
   content: {
@@ -561,17 +571,17 @@ const moduleDefinitions = {
       ["channel", "Канал", "select", ["website","telegram","vk","max","email","offline"]],
       ["format", "Формат", "select", ["page","post","story","video","short_video","pdf","banner","faq"]],
       ["status", "Статус", "select", ["idea","draft","review","approved","scheduled","published","archived"]],
-      ["approval_status", "Согласование", "select", ["pending","approved","rejected"]]
+      ["approval_status", "Согласование", "select", ["pending","approved","rejected","not_required"]]
     ]
   },
   media: {
     title: "Медиатека", collection: "mediaAssets", idField: "asset_id",
     description: "Фото, видео, постеры, источник и метаданные.",
     fields: [
-      ["title", "Название / ID", "text"], ["source_type", "Источник", "select", ["official_site","owner_upload","ai_generated","third_party"]],
-      ["source_url", "URL", "text"], ["media_type", "Тип", "select", ["image","video","audio","document"]],
-      ["subject_type", "Содержимое", "select", ["adult","minor","group","training","location","illustration","unknown"]],
-      ["status", "Статус", "select", ["new","draft","ready","published","archived"]],
+      ["source_type", "Источник", "select", ["official_site","owner_upload","ai_generated","third_party"]],
+      ["source_url", "URL источника", "text"], ["subject_type", "Содержимое", "select", ["adult","minor","group","training","location","illustration","unknown"]],
+      ["alt_text", "Alt-текст", "text"], ["caption", "Подпись", "textarea"], ["tags", "Теги", "list"],
+      ["media_status", "Статус", "select", ["new","draft","ready","published","archived"]],
       ["notes", "Описание", "textarea"]
     ]
   },
@@ -581,8 +591,9 @@ const moduleDefinitions = {
     fields: [
       ["path", "URL-путь", "text"], ["h1", "H1", "text"], ["title", "Title", "text"],
       ["description", "Description", "textarea"], ["primary_keyword", "Ключевой запрос", "text"],
+      ["page_type", "Тип страницы", "select", ["home","product","schedule","about","contact","legal","gallery","faq"]],
       ["index_status", "Индексация", "select", ["draft","index","noindex"]],
-      ["content_status", "Контент", "select", ["draft","owner_review","owner_approved","published"]]
+      ["content_status", "Контент", "select", ["draft","owner_review","owner_approved","published"]], ["canonical_path", "Canonical path", "text"]
     ]
   },
   faq: {
@@ -591,8 +602,10 @@ const moduleDefinitions = {
     fields: [
       ["question", "Вопрос", "text"], ["answer", "Ответ", "textarea"],
       ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5","GENERAL"]],
-      ["category", "Категория", "text"], ["answer_status", "Статус ответа", "select", ["source_fact","draft","owner_review","owner_approved"]],
-      ["public_status", "Публикация", "select", ["draft","published","archived"]]
+      ["category", "Категория", "select", ["prices","schedule","trial","training","china","camp","merch","private_training","payments","legal","contacts"]],
+      ["answer_status", "Статус ответа", "select", ["source_fact","draft","owner_review","owner_approved"]],
+      ["public_status", "Публикация", "select", ["draft","published","archived"]],
+      ["owner_confirmation_required", "Нужно подтверждение владельца", "checkbox"]
     ]
   }
 };
@@ -725,7 +738,7 @@ function renderPortal() {
   const role = state.settings.role || "owner";
   const roleNames = { parent: "Кабинет родителя", student: "Кабинет ученика", trainer: "Кабинет тренера", owner: "Кабинет владельца", admin: "Кабинет администратора" };
   if (role === "trainer") {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     const todayBookings = state.bookings.filter(item => item.booking_date === today);
     const pending = state.bookings.filter(item => ["new","waiting"].includes(item.status));
     return '<div class="workspace-page-heading"><div><h1>' + roleNames[role] + '</h1><p>Демонстрационный режим сотрудника. Здесь собраны записи и группы из локальной базы.</p></div></div>' +
@@ -789,6 +802,7 @@ function openRecordEditor(module, id = null) {
   const def = moduleDefinitions[module];
   if (!def) return;
   const records = getCollection(module);
+  const recordsBeforeEdit = records.slice();
   const existing = id == null ? {} : records.find(record => String(getRecordId(module, record)) === String(id));
   const record = existing || {};
   const body = '<div class="editor-panel"><div class="editor-heading"><h2>' + (existing ? "Редактировать запись" : "Новая запись") + '</h2><button type="button" class="editor-close" data-action="close-editor">×</button></div>' +
@@ -818,10 +832,11 @@ function openRecordEditor(module, id = null) {
     } else {
       records.push(item);
     }
-    saveState();
+    const persisted = saveState();
+    if (!persisted) state[def.collection] = recordsBeforeEdit;
     closeEditor();
     renderWorkspace(module);
-    showToast("Запись сохранена");
+    showToast(persisted ? "Запись сохранена" : "Изменение не сохранено в браузере. Проверьте доступное место.");
   });
 }
 
@@ -851,8 +866,13 @@ function importBackup(file) {
     try {
       const parsed = JSON.parse(reader.result);
       if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.products)) throw new Error("Unexpected backup");
+      const previousState = state;
       state = { ...loadState(), ...parsed, settings: { ...defaults.settings, ...(parsed.settings || {}) } };
-      saveState();
+      if (!saveState()) {
+        state = previousState;
+        navigate();
+        return;
+      }
       navigate();
       showToast("Резервная копия импортирована");
     } catch (error) {
@@ -912,7 +932,7 @@ async function submitLead(form) {
     "Имя: " + payload.name + "\nТелефон: " + payload.phone + "\nНаправление: " + payload.product_id +
     "\nДля кого: " + payload.audience + "\nКомментарий: " + payload.message
   );
-  location.href = "mailto:" + state.settings.email + "?subject=" + subject + "&body=" + body;
+  location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
   form.reset();
 }
 
@@ -942,9 +962,10 @@ document.addEventListener("click", event => {
     const record = records.find(item => String(getRecordId(module, item)) === String(button.dataset.id));
     if (record && confirm("Удалить эту запись?")) {
       state[def.collection] = records.filter(item => item !== record);
-      saveState();
+      const persisted = saveState();
+      if (!persisted) state[def.collection] = records;
       renderWorkspace(module);
-      showToast("Запись удалена");
+      showToast(persisted ? "Запись удалена" : "Удаление не сохранено. Записи восстановлены.");
     }
   }
   if (action === "close-editor") closeEditor();
@@ -975,9 +996,11 @@ document.addEventListener("submit", event => {
   if (form.id === "settings-form") {
     event.preventDefault();
     const formData = new FormData(form);
+    const previousSettings = { ...state.settings };
     state.settings = { ...state.settings, ...Object.fromEntries(formData.entries()) };
-    saveState();
-    showToast("Настройки сохранены");
+    const persisted = saveState();
+    if (!persisted) state.settings = previousSettings;
+    showToast(persisted ? "Настройки сохранены" : "Настройки не сохранены в браузере.");
   }
 });
 
@@ -995,17 +1018,22 @@ document.addEventListener("input", event => {
 
 document.addEventListener("change", event => {
   if (event.target.id === "role-select") {
+    const previousRole = state.settings.role;
     state.settings.role = event.target.value;
-    saveState();
-    if (["parent","student","trainer"].includes(event.target.value)) location.hash = "#/workspace/portal";
-    else if (currentRoute().startsWith("workspace/portal")) location.hash = "#/workspace/dashboard";
+    const persisted = saveState();
+    if (!persisted) state.settings.role = previousRole;
+    if (persisted && ["parent","student","trainer"].includes(event.target.value)) location.hash = "#/workspace/portal";
+    else if (persisted && currentRoute().startsWith("workspace/portal")) location.hash = "#/workspace/dashboard";
     else navigate();
-    showToast("Режим интерфейса изменён. Это не заменяет серверную авторизацию.");
+    showToast(persisted ? "Режим интерфейса изменён. Это не заменяет серверную авторизацию." : "Режим не сохранён в браузере.");
   }
   if (event.target.id === "portal-student-select") {
+    const previousStudentId = state.settings.portalStudentId;
     state.settings.portalStudentId = event.target.value;
-    saveState();
+    const persisted = saveState();
+    if (!persisted) state.settings.portalStudentId = previousStudentId;
     renderWorkspace("portal");
+    if (!persisted) showToast("Выбор не сохранён в браузере.");
   }
   if (event.target.id === "import-file" && event.target.files && event.target.files[0]) {
     importBackup(event.target.files[0]);
@@ -1020,7 +1048,6 @@ async function init() {
   state = loadState();
   if (!location.hash) location.hash = "#/home";
   if (!$("#app")) return;
-  $("#app").insertAdjacentHTML("afterend", '<div id="editor-modal" class="workspace-modal" aria-hidden="true"></div>');
   navigate();
 }
 init().catch(error => {
