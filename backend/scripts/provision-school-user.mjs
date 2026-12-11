@@ -266,7 +266,7 @@ export async function provisionSchoolUser({ authApi, pool, input, password }) {
   } catch (error) {
     throw new Error(
       "Auth user created but school role/link was not granted. No school access is active. " +
-      "Keep the unassigned account disabled pending operator cleanup. Cause: " + error.message
+      "That Auth account is unassigned and receives no school-data access; remove or ban it manually after reviewing the failed operation. Cause: " + error.message
     );
   }
 
