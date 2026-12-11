@@ -139,6 +139,13 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(membership.statusCode, 201, membership.body);
     created.groupMembershipId = membership.json().item.group_membership_id;
 
+    const adminMembershipList = await adminApp.inject({
+      method: "GET",
+      url: "/api/v1/me/group-memberships"
+    });
+    assert.equal(adminMembershipList.statusCode, 200);
+    assert.ok(adminMembershipList.json().items.some((row) => row.group_membership_id === created.groupMembershipId));
+
     const impossibleDate = await adminApp.inject({
       method: "POST",
       url: "/api/v1/admin/group-memberships",
@@ -275,6 +282,12 @@ test("owner/admin school directory creation is audited and denied to parent", {
       payload: { family_label: "Parent must not edit" }
     });
     assert.equal(deniedUpdate.statusCode, 403);
+    const parentMembershipList = await parentApp.inject({
+      method: "GET",
+      url: "/api/v1/me/group-memberships"
+    });
+    assert.equal(parentMembershipList.statusCode, 200);
+    assert.deepEqual(parentMembershipList.json().items, []);
 
     const parentClient = await runtimePool.connect();
     try {
