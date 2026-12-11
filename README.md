@@ -91,28 +91,37 @@ Workflow `.github/workflows/pages.yml` настроен на push в `main` ил
 
 ## Current feature checkpoint — 11.12.2026
 
-Exact feature HEAD: \`f56f7ebd0d2413b60fae3a4fbe11b08c37afa646\`; branch \`pass-5-multifunctional-site-2026-12-11\`; PR #1 OPEN / Draft / NOT merged. \`main\` unchanged. Runtime config remains \`demo\`; Pages/production are not deployed or modified.
+Exact feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`; branch `pass-5-multifunctional-site-2026-12-11`; PR #1 OPEN / Draft / NOT merged. `main` unchanged. Runtime config remains `demo`; Pages/production are not deployed or modified.
 
 ### Implemented
 - Public website and local demo workspace.
 - Fastify 5 + Better Auth + PostgreSQL 17 backend; self-signup disabled; operator-only account creation.
-- RLS-scoped parent/student/trainer workspaces and owner/admin CRM.
+- Separate non-superuser database roles, FORCE RLS and narrow column grants.
 - Owner/admin typed CRUD for families, pupils, groups, family-pupil links, group memberships and sessions.
-- Admin inline editing for member start/end dates and session start/end/location in Moscow timezone.
-- Active relation lists and audited soft revoke for guardian/family-pupil/trainer/student links.
-- Owner/admin forms to link existing parent accounts to families, trainers to groups and students to pupil profiles. Target role is rechecked by PostgreSQL; account creation remains terminal-only.
-- Trainer attendance create/update with active group/member RLS and audit.
+- Owner/admin linking of pre-provisioned parent/trainer/student accounts with independent PostgreSQL role checks.
+- RLS-scoped parent/student/trainer data surfaces; trainer attendance updates constrained to assigned groups and active memberships.
+- Audited soft revocation for guardian, family-pupil, trainer-assignment and student-identity relationships.
+- Server/demo data adapters; committed runtime remains demo.
+- Production configuration fail-closed checks and exact-origin guard for state-changing requests.
+
+### Pass5 QA — current security/regression slice
+- Canonical production HTTPS origin validation; reject path/query/fragment/trailing slash, wildcard and loopback origins; Better Auth URL must be origin-only.
+- Untrusted Origin on POST/PATCH/PUT/DELETE is rejected before authentication/database access; no-Origin server/operator requests remain supported.
+- HTTP integration tests verify family/pupil/group/session/roster isolation for separate guardians, student identity and two trainers.
+- Cross-group attendance attempts are denied; revoking guardian/trainer/student relationship links immediately removes the corresponding API access.
+- Non-admin parent/trainer/student roles are denied on owner/admin create/update/revoke routes.
+- Audit insert failure triggers transaction rollback and does not commit the associated school mutation.
+- DTO normalization rejects whitespace-only names and relationship labels after trimming.
 
 ### CI — exact SHA, all SUCCESS
-- Static push #357: [48813431324](https://github.com/voinsvetaru/s/actions/runs/48813431324)
-- Backend/RLS push #260: [48813431328](https://github.com/voinsvetaru/s/actions/runs/48813431328)
-- Static PR #358: [48813448004](https://github.com/voinsvetaru/s/actions/runs/48813448004)
-- Backend/RLS PR #261: [48813447990](https://github.com/voinsvetaru/s/actions/runs/48813447990)
+- Static push: [48843424535](https://github.com/voinsvetaru/s/actions/runs/48843424535)
+- Backend/RLS push: [48843424475](https://github.com/voinsvetaru/s/actions/runs/48843424475)
+- Static PR: [48843434766](https://github.com/voinsvetaru/s/actions/runs/48843434766)
+- Backend/RLS PR: [48843434393](https://github.com/voinsvetaru/s/actions/runs/48843434393)
 
-Backend CI includes migrations 001–010, Better Auth schema, unit/API tests, PostgreSQL RLS/admin/account-link/Auth session integration and seed/static checks. Synthetic data only. CI is not production certification or full browser E2E.
+All four workflows completed SUCCESS on the same exact SHA. Backend CI passed PostgreSQL 17 bootstrap, migrations 001–010, Better Auth schema, syntax/unit tests, PostgreSQL RLS and HTTP API integration tests, and root static/seed checks. Synthetic data only. CI is not production certification, a full penetration test or full browser E2E.
 
 ### Not done
 No invitation/email delivery, password recovery or MFA; booking calendar/capacity; membership/payment ledger; P2–P5 workflows; CMS/media/FAQ/SEO/analytics APIs; shared rate limiting; production reverse proxy/TLS/secrets; backup/restore; complete browser E2E, mobile/accessibility/performance QA.
 
-No real pupil/family/client/lead/payment data, cloud resource, paid service, production credential or deployment. No merge, DNS/Pages change or use of WARCHESS2/unrelated VPS. See \`backend/README.md\` for local API/operator setup.
-
+No real pupil/family/client/lead/payment data, cloud resource, paid service, production credential or deployment. No merge, DNS/Pages change or use of WARCHESS2/unrelated VPS. See `backend/README.md` for local API/operator setup.
