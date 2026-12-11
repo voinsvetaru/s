@@ -53,9 +53,10 @@ CREATE TABLE IF NOT EXISTS school.family_pupils (
   pupil_id uuid NOT NULL REFERENCES school.pupils(pupil_id) ON DELETE RESTRICT,
   relationship_label varchar(40),
   created_at timestamptz NOT NULL DEFAULT now(),
-  revoked_at timestamptz,
-  UNIQUE (family_id, pupil_id)
+  revoked_at timestamptz
 );
+CREATE UNIQUE INDEX IF NOT EXISTS family_pupils_active_unique_idx
+  ON school.family_pupils (family_id, pupil_id) WHERE revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS family_pupils_pupil_active_idx
   ON school.family_pupils (pupil_id, family_id) WHERE revoked_at IS NULL;
 
@@ -97,9 +98,10 @@ CREATE TABLE IF NOT EXISTS school.group_memberships (
   starts_on date,
   ends_on date,
   created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (ends_on IS NULL OR starts_on IS NULL OR ends_on >= starts_on),
-  UNIQUE (group_id, pupil_id)
+  CHECK (ends_on IS NULL OR starts_on IS NULL OR ends_on >= starts_on)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS group_memberships_active_unique_idx
+  ON school.group_memberships (group_id, pupil_id) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS group_memberships_pupil_idx
   ON school.group_memberships (pupil_id, group_id);
 
