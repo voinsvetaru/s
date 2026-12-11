@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
-import { auth as runtimeAuth, authPool } from "../src/auth.mjs";
+import { auth as runtimeAuth } from "../src/auth.mjs";
 import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
 import { createPool } from "../src/db.mjs";
@@ -32,8 +32,8 @@ test("same-origin HTTP sign-in, HttpOnly session, sign-out and database expiry",
     if (userId) {
       await operatorPool.query("DELETE FROM school.audit_events WHERE actor_user_id = $1", [userId]);
       await operatorPool.query("DELETE FROM school.user_role_assignments WHERE user_id = $1", [userId]);
-      await operatorPool.query('DELETE FROM auth."session" WHERE user_id = $1', [userId]);
-      await operatorPool.query('DELETE FROM auth."account" WHERE user_id = $1', [userId]);
+      await operatorPool.query('DELETE FROM auth."session" WHERE "userId" = $1', [userId]);
+      await operatorPool.query('DELETE FROM auth."account" WHERE "userId" = $1', [userId]);
       await operatorPool.query('DELETE FROM auth."user" WHERE id = $1', [userId]);
     }
   };
@@ -114,7 +114,7 @@ test("same-origin HTTP sign-in, HttpOnly session, sign-out and database expiry",
     const secondCookieHeader = secondCookies.map((value) => value.split(";")[0]).join("; ");
 
     await operatorPool.query(
-      'UPDATE auth."session" SET expires_at = now() - interval \'1 second\' WHERE user_id = $1',
+      'UPDATE auth."session" SET "expiresAt" = now() - interval \'1 second\' WHERE "userId" = $1',
       [userId]
     );
     const afterExpiry = await fetch(origin + "/api/v1/me", {
