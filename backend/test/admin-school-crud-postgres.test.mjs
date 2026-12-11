@@ -293,6 +293,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
     try {
       await parentClient.query("BEGIN");
       await parentClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      await parentClient.query("SAVEPOINT deny_parent_insert");
       await assert.rejects(
         parentClient.query(
           "INSERT INTO school.families (family_label, status) VALUES ('RLS denied synthetic family', 'active')"
@@ -300,6 +301,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
         /row-level security/i,
         "A parent must be denied by PostgreSQL RLS even if the route check is bypassed"
       );
+      await parentClient.query("ROLLBACK TO SAVEPOINT deny_parent_insert");
       const directUpdate = await parentClient.query(
         "UPDATE school.families SET family_label = 'Parent must not edit' WHERE family_id = $1 RETURNING family_id",
         [created.familyId]
