@@ -24,7 +24,9 @@ MVP находится в feature-ветке `pass-5-multifunctional-site-2026-1
 - рабочее пространство использует Better Auth sign-in/sign-out и защищённый `/api/v1/me`;
 - список обращений доступен только при серверной capability owner/admin;
 - смена стадии проводится через защищённый API и PostgreSQL;
-- другие роли не получают доступ к CRM; неподключённые порталы показывают нейтральную заглушку без приватных записей.
+- другие роли не получают доступ к CRM; серверные GET endpoints выдают только строки, разрешённые RLS для семей/учеников/групп/посещаемости;
+- trainer/owner/admin могут обновить посещаемость через отдельный endpoint, но RLS проверяет конкретное назначение на группу;
+- аккаунты создаются terminal-only operator CLI, не публичной регистрацией; school role и relationship link назначаются отдельно от Better Auth role.
 
 Committed runtime config остаётся `mode: "demo"`. Не переключать production на `server`, пока API, база, Auth, cookie/origin, первичный владелец и резервное восстановление не развёрнуты и не проверены.
 
@@ -42,6 +44,19 @@ Committed runtime config остаётся `mode: "demo"`. Не переключ�
 - Postgres RLS integration checks and CI workflow.
 
 Это только первый вертикальный срез. Остальные сущности модели BD (ученики, семьи, группы, назначения тренеров, абонементы, посещения, P2–P5 и т.д.) ещё не перенесены в backend. Auth UI без зарегистрированной/приглашённой учётной записи и назначенной серверной роли не даст доступ к CRM.
+
+## Backend: current Pass4 slice
+
+`backend/` now contains Fastify + Better Auth + PostgreSQL foundation, RLS, local operator provisioning and scoped APIs.
+
+- Public lead POST and owner/admin CRM.
+- Current-user families, pupils, groups, group members, sessions and attendance endpoints, all filtered by DB RLS.
+- Attendance PATCH for assigned trainer/owner/admin; trainer action is audited.
+- Terminal-only user provisioning with hidden password input. First owner bootstrap is allowed only when no active owner exists; later grants require an active owner/admin actor and explicit confirmation.
+- Separate Better Auth internal role and school role/relationship records. Admin plugin is not mounted by the HTTP runtime.
+- CI now includes provisioning unit tests and scoped API tests in addition to PostgreSQL RLS integration.
+
+Family/pupil/group CRUD management UI, guardian invitations, fully featured parent/student/trainer portals, password reset, MFA, email verification, calendar booking and memberships/payments remain incomplete. This is still not a production CRM.
 
 ## Data seeds и приватность
 
