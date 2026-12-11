@@ -85,14 +85,17 @@ try {
     if (["home", "classes", "contacts"].includes(route)) await audit(mobile, "mobile/" + route);
   }
 
+  mkdirSync("artifacts", { recursive: true });
+  writeFileSync("artifacts/accessibility.json", JSON.stringify({ generatedAt: new Date().toISOString(), routes, accessibility, pageErrors }, null, 2));
+
   await mobile.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
   const menu = mobile.locator(".site-menu-toggle");
   await menu.waitFor({ state: "visible" });
   await menu.click();
   assert.ok(await mobile.locator("#site-links.open").isVisible(), "Mobile menu must open");
   await mobile.locator('#site-links a[href="#/classes"]').click();
-  await mobile.waitForFunction(() => location.hash.includes("/classes"));
-  assert.ok(await mobile.locator("#app h1").innerText().then(text => /ушу/i.test(text)), "Mobile navigation must reach classes page");
+  await mobile.waitForFunction(() => location.hash.includes("/classes") && /ушу/i.test(document.querySelector("#app h1")?.textContent || ""));
+  assert.ok(/ушу/i.test(await mobile.locator("#app h1").innerText()), "Mobile navigation must reach classes page");
 
   assert.deepEqual(pageErrors, [], "Unexpected uncaught browser errors");
   mkdirSync("artifacts", { recursive: true });
