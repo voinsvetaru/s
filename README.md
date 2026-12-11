@@ -88,11 +88,31 @@ Workflow `.github/workflows/pages.yml` настроен на push в `main` ил
 - s/data — публичный seed snapshot без личных и операционных записей.
 - Backend runtime data — отдельная PostgreSQL база; никакие живые записи не попадают в GitHub.
 - LEGAL-INFO остаётся отдельным исследованием; технические документы не заявляют юридическое соответствие и не внедряют автоматические legal gates.
+
 ## Current feature checkpoint — 11.12.2026
 
-Feature branch HEAD: 75f2a7180fd71e6a34b9990108e26aaebd61f7e3; PR #1 remains Draft/unmerged; runtime config remains demo. Backend/static CI push and PR workflows all passed on that exact SHA (backend #201/#202, static #292/#293).
+Exact feature HEAD: \`f56f7ebd0d2413b60fae3a4fbe11b08c37afa646\`; branch \`pass-5-multifunctional-site-2026-12-11\`; PR #1 OPEN / Draft / NOT merged. \`main\` unchanged. Runtime config remains \`demo\`; Pages/production are not deployed or modified.
 
-The protected workspace includes owner/admin CRM and typed school directory creation/status management, plus parent/student and trainer views. Backend has RLS-scoped family/pupil/group/session/membership/attendance reads, trainer attendance upsert, owner/admin create/update and audited soft-revoke routes. School migrations 001–009, Better Auth session/provisioning integration and PostgreSQL RLS tests pass with synthetic data only.
+### Implemented
+- Public website and local demo workspace.
+- Fastify 5 + Better Auth + PostgreSQL 17 backend; self-signup disabled; operator-only account creation.
+- RLS-scoped parent/student/trainer workspaces and owner/admin CRM.
+- Owner/admin typed CRUD for families, pupils, groups, family-pupil links, group memberships and sessions.
+- Admin inline editing for member start/end dates and session start/end/location in Moscow timezone.
+- Active relation lists and audited soft revoke for guardian/family-pupil/trainer/student links.
+- Owner/admin forms to link existing parent accounts to families, trainers to groups and students to pupil profiles. Target role is rechecked by PostgreSQL; account creation remains terminal-only.
+- Trainer attendance create/update with active group/member RLS and audit.
 
-No cloud/paid resources, real school records, production credentials or deployment. No merge or DNS/Pages change. See backend/README.md for API and operator details.
+### CI — exact SHA, all SUCCESS
+- Static push #357: [48813431324](https://github.com/voinsvetaru/s/actions/runs/48813431324)
+- Backend/RLS push #260: [48813431328](https://github.com/voinsvetaru/s/actions/runs/48813431328)
+- Static PR #358: [48813448004](https://github.com/voinsvetaru/s/actions/runs/48813448004)
+- Backend/RLS PR #261: [48813447990](https://github.com/voinsvetaru/s/actions/runs/48813447990)
+
+Backend CI includes migrations 001–010, Better Auth schema, unit/API tests, PostgreSQL RLS/admin/account-link/Auth session integration and seed/static checks. Synthetic data only. CI is not production certification or full browser E2E.
+
+### Not done
+No invitation/email delivery, password recovery or MFA; booking calendar/capacity; membership/payment ledger; P2–P5 workflows; CMS/media/FAQ/SEO/analytics APIs; shared rate limiting; production reverse proxy/TLS/secrets; backup/restore; complete browser E2E, mobile/accessibility/performance QA.
+
+No real pupil/family/client/lead/payment data, cloud resource, paid service, production credential or deployment. No merge, DNS/Pages change or use of WARCHESS2/unrelated VPS. See \`backend/README.md\` for local API/operator setup.
 
