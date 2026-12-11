@@ -130,7 +130,10 @@ for (const route of [
   "/api/v1/admin/family-pupils/:linkId/revoke",
   "/api/v1/admin/family-guardians/:linkId/revoke",
   "/api/v1/admin/group-trainer-assignments/:assignmentId/revoke",
-  "/api/v1/admin/student-identities/:linkId/revoke"
+  "/api/v1/admin/student-identities/:linkId/revoke",
+  "/api/v1/admin/family-guardians",
+  "/api/v1/admin/group-trainer-assignments",
+  "/api/v1/admin/student-identities"
 ]) assert.ok(schoolAccessRoutes.includes(route), "Missing protected admin route: " + route);
 assert.ok(readText("backend/db/migrations/009-admin-school-update.sql").includes("school_admin_update_"), "Admin update paths must have a database RLS policy");
 assert.ok(schoolAccessRoutes.includes("/api/v1/me/family-pupils"), "Admin relation list must include family-pupil links");
