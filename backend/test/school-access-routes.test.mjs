@@ -412,3 +412,30 @@ test("parent, trainer and student cannot invoke owner/admin create, update or re
     await app.close();
   }
 });
+
+test("parent, trainer and student cannot mutate any admin resource by guessed object ID", async () => {
+  const id = "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823";
+  const requests = [
+    { method: "PATCH", url: "/api/v1/admin/families/" + id, payload: { family_label: "Forbidden" } },
+    { method: "PATCH", url: "/api/v1/admin/pupils/" + id, payload: { display_name: "Forbidden" } },
+    { method: "PATCH", url: "/api/v1/admin/groups/" + id, payload: { group_name: "Forbidden" } },
+    { method: "PATCH", url: "/api/v1/admin/group-memberships/" + id, payload: { status: "paused" } },
+    { method: "PATCH", url: "/api/v1/admin/group-sessions/" + id, payload: { status: "cancelled" } },
+    { method: "PATCH", url: "/api/v1/admin/family-pupils/" + id + "/revoke", payload: {} },
+    { method: "PATCH", url: "/api/v1/admin/family-guardians/" + id + "/revoke", payload: {} },
+    { method: "PATCH", url: "/api/v1/admin/group-trainer-assignments/" + id + "/revoke", payload: {} },
+    { method: "PATCH", url: "/api/v1/admin/student-identities/" + id + "/revoke", payload: {} }
+  ];
+  for (const role of ["parent", "trainer", "student"]) {
+    const pool = fakePool({ roles: [role] });
+    const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-" + role + "-id"), enableRateLimit: false });
+    const responses = await Promise.all(requests.map((request) => app.inject(request)));
+    for (const response of responses) {
+      assert.equal(response.statusCode, 403, role + " must be denied: " + response.body);
+    }
+    assert.equal(pool.calls.some((call) =>
+      /^(INSERT INTO|UPDATE school\.)/.test(call.sql.trim())
+    ), false, role + " must not reach a school mutation query");
+    await app.close();
+  }
+});
