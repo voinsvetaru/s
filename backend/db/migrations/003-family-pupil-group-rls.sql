@@ -65,9 +65,10 @@ CREATE TABLE IF NOT EXISTS school.student_identity_links (
   user_id text NOT NULL,
   pupil_id uuid NOT NULL REFERENCES school.pupils(pupil_id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),
-  revoked_at timestamptz,
-  UNIQUE (user_id, pupil_id)
+  revoked_at timestamptz
 );
+CREATE UNIQUE INDEX IF NOT EXISTS student_identity_links_active_unique_idx
+  ON school.student_identity_links (user_id, pupil_id) WHERE revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS student_identity_links_user_active_idx
   ON school.student_identity_links (user_id, pupil_id) WHERE revoked_at IS NULL;
 
