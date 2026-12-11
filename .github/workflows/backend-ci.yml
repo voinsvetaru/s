@@ -62,7 +62,7 @@ jobs:
         run: npm --prefix backend install --no-audit --no-fund
       - name: Create local-only database roles
         run: |
-          PGPASSWORD="$POSTGRES_PASSWORD" psql             --host 127.0.0.1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"             --file backend/db/init/001-local-roles.sql
+          PGPASSWORD="$POSTGRES_PASSWORD" psql --host 127.0.0.1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --file backend/db/init/001-local-roles.sql
       - name: Apply school database migrations
         run: npm --prefix backend run db:migrate
       - name: Apply Better Auth schema to isolated CI database
