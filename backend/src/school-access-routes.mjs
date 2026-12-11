@@ -581,6 +581,20 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     })
   );
 
+  app.get("/api/v1/me/group-memberships", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client) => {
+      const result = await client.query(
+        "SELECT gm.group_membership_id, gm.group_id, gm.pupil_id, " +
+        "g.group_name, p.display_name, gm.status, gm.starts_on, gm.ends_on " +
+        "FROM school.group_memberships gm " +
+        "JOIN school.training_groups g ON g.group_id = gm.group_id " +
+        "JOIN school.pupils p ON p.pupil_id = gm.pupil_id " +
+        "ORDER BY g.group_name, p.display_name LIMIT 100"
+      );
+      return { items: result.rows };
+    })
+  );
+
   app.get("/api/v1/me/attendance", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
