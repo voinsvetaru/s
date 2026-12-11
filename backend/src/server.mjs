@@ -7,6 +7,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { config, assertProductionConfig } from "./config.mjs";
 import { createPool, inTransaction } from "./db.mjs";
 import { normalizePublicLead, publicLeadSchema } from "./lead-contract.mjs";
+import { registerSchoolAccessRoutes } from "./school-access-routes.mjs";
 
 class ApiError extends Error {
   constructor(statusCode, code, message) {
@@ -298,6 +299,8 @@ export async function buildApp({
       }
     });
   }
+
+  await registerSchoolAccessRoutes(app, { dbPool, authInstance });
 
   return app;
 }
