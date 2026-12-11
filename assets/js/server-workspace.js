@@ -299,19 +299,16 @@ function renderTrainerPortal(content, groups, sessions, attendance, api, message
         const attendanceRecord = attendance.find((record) =>
           record.session_id === session.session_id && record.pupil_id === member.pupil_id
         );
-        let control;
-        if (!attendanceRecord) {
-          control = createNode("span", "server-no-attendance", "Нет записи");
-        } else {
-          control = createNode("select", "server-attendance-select");
+        const currentStatus = attendanceRecord?.status || "not_marked";
+        const control = createNode("select", "server-attendance-select");
           control.setAttribute("aria-label", "Посещаемость: " + (member.display_name || "ученик"));
           for (const [value, label] of Object.entries(ATTENDANCE_LABELS)) {
             const option = createNode("option", "", label);
             option.value = value;
-            option.selected = attendanceRecord.status === value;
+            option.selected = currentStatus === value;
             control.append(option);
           }
-          let previous = attendanceRecord.status;
+          let previous = currentStatus;
           control.addEventListener("change", async () => {
             control.disabled = true;
             message.textContent = "Сохраняем посещаемость…";
@@ -333,7 +330,6 @@ function renderTrainerPortal(content, groups, sessions, attendance, api, message
               control.disabled = false;
             }
           });
-        }
         rows.push([member.display_name || "Ученик", member.membership_status || member.pupil_status || "—", control]);
       }
       appendDataTable(sessionCard, "Состав группы", ["Ученик", "Статус участия", "Посещаемость"], rows, "В группе пока нет участников.");
