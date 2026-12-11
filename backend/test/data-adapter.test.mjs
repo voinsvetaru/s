@@ -48,9 +48,9 @@ test("server adapter posts only to the versioned public API with an idempotency 
     }
   );
   const payload = { contact_name: "Synthetic", phone: "+7 900 000-00-00", product_id: "P1" };
-  const result = await adapter.submitPublicLead(payload);
+  const result = await adapter.submitPublicLead(payload, "b6e8e6bb-98cc-47ca-bd9e-7b8e5e035e2f");
   assert.equal(request.url, "https://api.example.invalid/api/v1/public/leads");
-  assert.equal(request.options.headers["Idempotency-Key"], "d2720938-9d9e-4e74-b83a-f5658255fe7f");
+  assert.equal(request.options.headers["Idempotency-Key"], "b6e8e6bb-98cc-47ca-bd9e-7b8e5e035e2f");
   assert.equal(request.options.credentials, "omit");
   assert.deepEqual(JSON.parse(request.options.body), payload);
   assert.equal(result.accepted, true);
