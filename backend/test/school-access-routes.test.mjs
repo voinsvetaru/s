@@ -8,6 +8,9 @@ function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0 } = {}) {
   const client = {
     async query(sql, params = []) {
       const text = String(sql);
+      if (text.includes("SELECT gs.session_id")) {
+        return { rowCount: attendanceUpdateRows, rows: attendanceUpdateRows ? [{ session_id: "b4c9c463-139c-4b88-b31e-9e1c8d0d6f94" }] : [] };
+      }
       calls.push({ sql: text, params });
       if (text.includes("SELECT role FROM school.user_role_assignments")) {
         return { rowCount: roles.length, rows: roles.map((role) => ({ role })) };
@@ -15,11 +18,8 @@ function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0 } = {}) {
       if (text.includes("SELECT pupil_id, display_name, status FROM school.pupils")) {
         return { rowCount: pupils.length, rows: pupils };
       }
-      if (text.includes("UPDATE school.attendance_records")) {
-        return {
-          rowCount: attendanceUpdateRows,
-          rows: attendanceUpdateRows ? [{ attendance_id: "c5f96d33-310c-4a80-86d8-c3e0e62e5e09" }] : []
-        };
+      if (text.includes("INSERT INTO school.attendance_records")) {
+        return { rowCount: 1, rows: [{ attendance_id: "c5f96d33-310c-4a80-86d8-c3e0e62e5e09" }] };
       }
       if (text.includes("INSERT INTO school.audit_events")) return { rowCount: 1, rows: [] };
       return { rowCount: 0, rows: [] };
@@ -84,11 +84,11 @@ test("parent cannot submit attendance updates", async () => {
     payload: { session_id: sessionId, pupil_id: pupilId, status: "present" }
   });
   assert.equal(response.statusCode, 403);
-  assert.equal(pool.calls.some((call) => call.sql.includes("UPDATE school.attendance_records")), false);
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.attendance_records")), false);
   await app.close();
 });
 
-test("assigned trainer attendance update uses Auth identity and writes audit event", async () => {
+test("assigned trainer can create or update attendance and writes audit event", async () => {
   const pool = fakePool({ roles: ["trainer"], attendanceUpdateRows: 1 });
   const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-trainer-id"), enableRateLimit: false });
   const response = await app.inject({
@@ -97,8 +97,9 @@ test("assigned trainer attendance update uses Auth identity and writes audit eve
     payload: { session_id: sessionId, pupil_id: pupilId, status: "present" }
   });
   assert.equal(response.statusCode, 200);
-  const update = pool.calls.find((call) => call.sql.includes("UPDATE school.attendance_records"));
-  assert.deepEqual(update.params, ["present", "synthetic-trainer-id", sessionId, pupilId]);
+  const upsert = pool.calls.find((call) => call.sql.includes("INSERT INTO school.attendance_records"));
+  assert.ok(upsert.sql.includes("ON CONFLICT (session_id, pupil_id) DO UPDATE"));
+  assert.deepEqual(upsert.params, [sessionId, pupilId, "present", "synthetic-trainer-id"]);
   const audit = pool.calls.find((call) => call.sql.includes("INSERT INTO school.audit_events"));
   assert.ok(audit);
   assert.equal(audit.params[0], "synthetic-trainer-id");
