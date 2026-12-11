@@ -89,3 +89,5 @@
 .server-admin-inline-field{display:grid;gap:5px;min-width:145px;flex:1 1 145px;color:#6e6b62;font-size:11px;font-weight:600}
 .server-admin-extra-control{font-size:13px;min-height:36px}
 @media(min-width:761px){.server-admin-editable-record{align-items:center}.server-admin-inline-fields{flex:1 1 100%;padding-left:0}}
+
+.server-admin-form-note{margin:10px 0 0;color:#77766f;font-size:11px;line-height:1.45}
