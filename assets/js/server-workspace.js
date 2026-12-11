@@ -433,12 +433,12 @@ function appendAdminForm(panel, title, action, fields, submitLabel = "Созда
   panel.append(form);
 }
 
-function dateTimeMoscow(value) {
+export function dateTimeMoscow(value) {
   if (!value) return "";
   return value.length === 16 ? value + ":00+03:00" : value;
 }
 
-function dateTimeLocalMoscow(value) {
+export function dateTimeLocalMoscow(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
