@@ -88,6 +88,20 @@ function canManageSchoolRecords(roles) {
   return roles.includes("owner") || roles.includes("admin");
 }
 
+async function requireAssignableAccount(client, targetUserId, expectedRole) {
+  const result = await client.query(
+    "SELECT school.can_assign_active_school_role($1, $2) AS allowed",
+    [targetUserId, expectedRole]
+  );
+  if (!result.rows[0]?.allowed) {
+    throw new SchoolAccessError(
+      404,
+      "ACCOUNT_NOT_ASSIGNABLE",
+      "Учётная запись не найдена, неактивна или не имеет требуемой школьной роли."
+    );
+  }
+}
+
 async function requireActiveRow(client, table, idColumn, id, label) {
   const allowedTables = new Set(["families", "pupils", "training_groups"]);
   if (!allowedTables.has(table)) throw new Error("Internal table allowlist violation.");
@@ -215,6 +229,94 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       );
       const item = result.rows[0];
       await appendSchoolAdminAudit(client, identity, "school.family_pupil.linked", "family_pupil", item.family_pupil_link_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/family-guardians", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false,
+        required: ["family_id", "guardian_user_id"],
+        properties: {
+          family_id: { type: "string", pattern: UUID_PATTERN },
+          guardian_user_id: { type: "string", pattern: "^[A-Za-z0-9_-]{8,128}$" },
+          relationship_label: { type: "string", minLength: 1, maxLength: 40 }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      await requireActiveRow(client, "families", "family_id", request.body.family_id, "Семья");
+      await requireAssignableAccount(client, request.body.guardian_user_id, "parent");
+      const result = await client.query(
+        "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) " +
+        "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING " +
+        "RETURNING guardian_link_id, family_id, guardian_user_id, relationship_label, created_at",
+        [request.body.family_id, request.body.guardian_user_id, request.body.relationship_label || "parent"]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(409, "DUPLICATE_RELATIONSHIP", "Эта учётная запись уже связана с семьёй.");
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.family_guardian.linked", "family_guardian", item.guardian_link_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/group-trainer-assignments", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false,
+        required: ["group_id", "trainer_user_id"],
+        properties: {
+          group_id: { type: "string", pattern: UUID_PATTERN },
+          trainer_user_id: { type: "string", pattern: "^[A-Za-z0-9_-]{8,128}$" }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      await requireActiveRow(client, "training_groups", "group_id", request.body.group_id, "Группа");
+      await requireAssignableAccount(client, request.body.trainer_user_id, "trainer");
+      const result = await client.query(
+        "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) " +
+        "VALUES ($1, $2) ON CONFLICT DO NOTHING " +
+        "RETURNING trainer_assignment_id, group_id, trainer_user_id, created_at",
+        [request.body.group_id, request.body.trainer_user_id]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(409, "DUPLICATE_RELATIONSHIP", "Этот тренер уже назначен в группу.");
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group_trainer_assignment.linked", "group_trainer_assignment", item.trainer_assignment_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/student-identities", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false,
+        required: ["user_id", "pupil_id"],
+        properties: {
+          user_id: { type: "string", pattern: "^[A-Za-z0-9_-]{8,128}$" },
+          pupil_id: { type: "string", pattern: UUID_PATTERN }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      await requireActiveRow(client, "pupils", "pupil_id", request.body.pupil_id, "Ученик");
+      await requireAssignableAccount(client, request.body.user_id, "student");
+      const result = await client.query(
+        "INSERT INTO school.student_identity_links (user_id, pupil_id) " +
+        "VALUES ($1, $2) ON CONFLICT DO NOTHING " +
+        "RETURNING student_link_id, user_id, pupil_id, created_at",
+        [request.body.user_id, request.body.pupil_id]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(409, "DUPLICATE_RELATIONSHIP", "У этой учётной записи уже есть активная связь с учеником.");
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.student_identity.linked", "student_identity", item.student_link_id, request.id);
       return reply.code(201).send({ item });
     })
   );
