@@ -54,6 +54,8 @@ assert.ok(app.includes("lead_id: uuid()"), "Lead identifier must be a UUID for t
 assert.ok(app.includes("contact_name: String(data.get(\"name\")"), "Lead payload must use schema property contact_name");
 assert.ok(app.includes('source_channel: "website"'), "Lead payload must use schema property source_channel");
 assert.ok(app.includes("updated_at: createdAt"), "Lead payload must include updated_at");
+assert.ok(app.includes('{ booking_date: String(data.get("booking_date")).trim() }'), "Non-empty booking date must be passed to lead API");
+assert.ok(app.includes('{ booking_time: String(data.get("booking_time")).trim() }'), "Non-empty booking time must be passed to lead API");
 assert.ok(app.includes('state.faq.filter(item => item.public_status === "published")'), "Public FAQ must not render draft or archived entries");
 assert.ok(!app.includes('lead_id: uid("lead")'), "Legacy non-UUID lead IDs must not be generated");
 
