@@ -112,3 +112,11 @@ test("production config requires the Better Auth origin in the trusted-origin al
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /origin must be listed in TRUSTED_ORIGINS/);
 });
+
+test("production config rejects a Better Auth base URL that contains a path", () => {
+  const result = runConfig({
+    BETTER_AUTH_URL: "https://api.school.example/auth"
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /BETTER_AUTH_URL must be an exact origin/);
+});
