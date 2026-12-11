@@ -10,7 +10,7 @@ const required = [
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
-  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/lead-contract.mjs", "backend/src/config.mjs", "backend/src/db.mjs", "backend/src/migrate.mjs", "backend/db/init/001-local-roles.sql", "backend/db/migrations/001-school-leads-and-access.sql", "backend/db/migrations/002-dedicated-operator-rls.sql", "backend/test/postgres-rls.test.mjs", ".github/workflows/backend-ci.yml",
+  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/lead-contract.mjs", "backend/src/config.mjs", "backend/src/db.mjs", "backend/src/migrate.mjs", "backend/db/init/001-local-roles.sql", "backend/db/migrations/001-school-leads-and-access.sql", "backend/db/migrations/002-dedicated-operator-rls.sql", "backend/db/migrations/003-family-pupil-group-rls.sql", "backend/test/postgres-rls.test.mjs", "backend/test/family-group-rls.test.mjs", ".github/workflows/backend-ci.yml",
   "assets/media-gallery.json", "package.json"
 ];
 for (const path of required) assert.ok(existsSync(new URL(path, root)), "Missing file: " + path);
