@@ -62,6 +62,7 @@ const masterStart = app.indexOf("function renderMaster()");
 assert.ok(homeStart >= 0 && masterStart > homeStart, "Home renderer must exist");
 const homeRenderer = app.slice(homeStart, masterStart);
 assert.ok(homeRenderer.includes('productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg")'), "Home duilian card must reference the verified source image");
+assert.ok(homeRenderer.includes("Цены воспроизводят опубликованный ранее прайс старого сайта"), "Home page must disclose that P1 prices are from the old source site");
 assert.equal((html.match(/id="editor-modal"/g) || []).length, 1, "The page must contain exactly one editor modal");
 assert.ok(!app.includes('insertAdjacentHTML("afterend", \'<div id="editor-modal"'), "init must not inject a duplicate editor modal");
 assert.ok(app.includes('timeZone: "Europe/Moscow"'), "Trainer portal must use the school's timezone");
