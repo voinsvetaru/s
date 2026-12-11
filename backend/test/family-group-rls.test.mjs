@@ -213,15 +213,32 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     );
     assert.deepEqual(studentAttendance, [pupilOne]);
 
-    mark("verify trainer attendance update and guardian write denial");
+    mark("verify trainer attendance update and scoped audit policy");
     await runtime.query("BEGIN");
     await runtime.query("SELECT set_config('app.user_id', $1, true)", [trainer]);
     const trainerUpdate = await runtime.query(
       "UPDATE school.attendance_records SET status = 'present', recorded_by_user_id = $1, recorded_at = now() " +
-      "WHERE attendance_id = $2",
+      "WHERE attendance_id = $2 RETURNING attendance_id",
       [trainer, attendanceTwo]
     );
     assert.equal(trainerUpdate.rowCount, 1, "Assigned trainer can update attendance in their group");
+    await runtime.query(
+      "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
+      "VALUES ($1, 'attendance.updated', 'attendance', $2, $3, 'success')",
+      [trainer, attendanceTwo, randomUUID()]
+    );
+
+    await runtime.query("SAVEPOINT cross_group_audit");
+    await assert.rejects(
+      runtime.query(
+        "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
+        "VALUES ($1, 'attendance.updated', 'attendance', $2, $3, 'success')",
+        [trainer, attendanceThree, randomUUID()]
+      ),
+      /row-level security/i,
+      "Trainer must not write audit rows for another trainer's group"
+    );
+    await runtime.query("ROLLBACK TO SAVEPOINT cross_group_audit");
     await runtime.query("COMMIT");
 
     await runtime.query("BEGIN");
@@ -246,7 +263,8 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     runtime.release();
     admin.release();
     if (fixturesCreated) {
-        await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId]]);
+      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree]]);
+      await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId]]);
       await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId]]);
       await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
       await adminPool.query("DELETE FROM school.group_trainer_assignments WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
