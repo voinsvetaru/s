@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildApp } from "../src/server.mjs";
 
-function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0 } = {}) {
+function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, assignableAccount = true } = {}) {
   const calls = [];
   let connectCount = 0;
   const client = {
@@ -21,6 +21,18 @@ function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0 } = {}) {
       if (text.includes("SELECT family_id FROM school.families")) return { rowCount: 1, rows: [{ family_id: params[0] }] };
       if (text.includes("SELECT pupil_id FROM school.pupils")) return { rowCount: 1, rows: [{ pupil_id: params[0] }] };
       if (text.includes("SELECT group_id FROM school.training_groups")) return { rowCount: 1, rows: [{ group_id: params[0] }] };
+      if (text.includes("school.can_assign_active_school_role")) {
+        return { rowCount: 1, rows: [{ allowed: assignableAccount }] };
+      }
+      if (text.includes("INSERT INTO school.family_guardians")) {
+        return { rowCount: 1, rows: [{ guardian_link_id: "f1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", family_id: params[0], guardian_user_id: params[1], relationship_label: params[2] }] };
+      }
+      if (text.includes("INSERT INTO school.group_trainer_assignments")) {
+        return { rowCount: 1, rows: [{ trainer_assignment_id: "f2dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", group_id: params[0], trainer_user_id: params[1] }] };
+      }
+      if (text.includes("INSERT INTO school.student_identity_links")) {
+        return { rowCount: 1, rows: [{ student_link_id: "f3dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", user_id: params[0], pupil_id: params[1] }] };
+      }
       if (text.includes("SELECT role FROM school.user_role_assignments")) {
         return { rowCount: roles.length, rows: roles.map((role) => ({ role })) };
       }
@@ -222,5 +234,73 @@ test("admin relationship lists use scoped SQL and expose only the relation ident
     assert.deepEqual(response.json().items, []);
     assert.ok(pool.calls.some((call) => call.sql.includes(marker)));
   }
+  await app.close();
+});
+
+
+test("admin links a pre-provisioned parent account to a family and audits the grant", async () => {
+  const pool = fakePool({ roles: ["admin"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/family-guardians",
+    payload: { family_id: "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823", guardian_user_id: "synthetic-parent-user-12345", relationship_label: "parent" }
+  });
+  assert.equal(response.statusCode, 201, response.body);
+  const roleCheck = pool.calls.find((call) => call.sql.includes("school.can_assign_active_school_role"));
+  assert.deepEqual(roleCheck.params, ["synthetic-parent-user-12345", "parent"]);
+  const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO school.family_guardians"));
+  assert.deepEqual(insert.params, ["36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823", "synthetic-parent-user-12345", "parent"]);
+  const audit = pool.calls.find((call) => call.sql.includes("INSERT INTO school.audit_events"));
+  assert.equal(audit.params[1], "school.family_guardian.linked");
+  await app.close();
+});
+
+test("admin can assign trainer and student accounts only after role check", async () => {
+  const pool = fakePool({ roles: ["owner"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-owner-id"), enableRateLimit: false });
+  const trainer = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/group-trainer-assignments",
+    payload: { group_id: groupId, trainer_user_id: "synthetic-trainer-user-12345" }
+  });
+  assert.equal(trainer.statusCode, 201, trainer.body);
+  const student = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/student-identities",
+    payload: { user_id: "synthetic-student-user-12345", pupil_id: pupilId }
+  });
+  assert.equal(student.statusCode, 201, student.body);
+  const roleChecks = pool.calls.filter((call) => call.sql.includes("school.can_assign_active_school_role"));
+  assert.deepEqual(roleChecks.map((call) => call.params).sort((a,b)=>a[1].localeCompare(b[1])), [
+    ["synthetic-student-user-12345", "student"],
+    ["synthetic-trainer-user-12345", "trainer"]
+  ]);
+  await app.close();
+});
+
+test("admin cannot link an account without the expected active school role", async () => {
+  const pool = fakePool({ roles: ["admin"], assignableAccount: false });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/family-guardians",
+    payload: { family_id: "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823", guardian_user_id: "synthetic-student-user-12345" }
+  });
+  assert.equal(response.statusCode, 404);
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.family_guardians")), false);
+  await app.close();
+});
+
+test("parent cannot create account relationships", async () => {
+  const pool = fakePool({ roles: ["parent"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-parent-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/student-identities",
+    payload: { user_id: "synthetic-student-user-12345", pupil_id: pupilId }
+  });
+  assert.equal(response.statusCode, 403);
+  assert.equal(pool.calls.some((call) => call.sql.includes("school.can_assign_active_school_role")), false);
   await app.close();
 });
