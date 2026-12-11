@@ -36,13 +36,14 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const attendanceTwo = randomUUID();
 
   const runtime = await runtimePool.connect();
+  const admin = await adminPool.connect();
   let fixturesCreated = false;
 
   try {
     mark("provision isolated synthetic family, pupils, group and role links");
-    await adminPool.query("BEGIN");
+    await admin.query("BEGIN");
     try {
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
         "($1, 'parent', 'school', 'ci-family-fixture'), " +
         "($2, 'parent', 'school', 'ci-family-fixture'), " +
@@ -50,51 +51,51 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         "($4, 'student', 'school', 'ci-family-fixture')",
         [parentOne, parentTwo, trainer, student]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.families (family_id, family_label) VALUES ($1, 'Synthetic family one'), ($2, 'Synthetic family two')",
         [familyOne, familyTwo]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.pupils (pupil_id, display_name) VALUES ($1, 'Synthetic pupil one'), ($2, 'Synthetic pupil two')",
         [pupilOne, pupilTwo]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES " +
         "($1, $2, 'guardian'), ($3, $4, 'guardian')",
         [familyOne, parentOne, familyTwo, parentTwo]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES " +
         "($1, $2, 'child'), ($3, $4, 'child')",
         [familyOne, pupilOne, familyTwo, pupilTwo]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
         [student, pupilOne]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.training_groups (group_id, group_name) VALUES ($1, 'Synthetic group')",
         [groupId]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES ($1, $2)",
         [groupId, trainer]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES ($1, $2), ($1, $3)",
         [groupId, pupilOne, pupilTwo]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) " +
         "VALUES ($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z')",
         [sessionId, groupId]
       );
-      await adminPool.query(
+      await admin.query(
         "INSERT INTO school.attendance_records (attendance_id, session_id, pupil_id, status) VALUES " +
         "($1, $2, $3, 'present'), ($4, $2, $5, 'absent')",
         [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo]
       );
-      await adminPool.query("COMMIT");
+      await admin.query("COMMIT");
       fixturesCreated = true;
     } catch (error) {
       await adminPool.query("ROLLBACK");
@@ -208,6 +209,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   } finally {
     mark("cleanup synthetic relational fixtures");
     runtime.release();
+    admin.release();
     if (fixturesCreated) {
       await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = $1", [sessionId]);
       await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = $1", [sessionId]);
