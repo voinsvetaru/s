@@ -86,8 +86,8 @@ test("operator provisioning creates an Auth user and atomic school family link",
       [actorIdRef.value]
     );
     assert.deepEqual(audit.rows.map((row) => row.action), [
-      "school.role.granted.parent",
-      "school.relationship.linked.parent"
+      "school.relationship.linked.parent",
+      "school.role.granted.parent"
     ]);
   } finally {
     await cleanup();
