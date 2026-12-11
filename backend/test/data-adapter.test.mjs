@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDataAdapter } from "../assets/js/data-adapter.js";
+import { createDataAdapter } from "../../assets/js/data-adapter.js";
 
 function memoryStorage() {
   const values = new Map();
