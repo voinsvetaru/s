@@ -36,10 +36,18 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 60 * 60 * 8,
-    updateAge: 60 * 60
+    updateAge: 60 * 60,
+    cookieCache: {
+      enabled: false
+    }
   },
   advanced: {
-    useSecureCookies: config.nodeEnv === "production"
+    useSecureCookies: config.nodeEnv === "production",
+    defaultCookieAttributes: {
+      httpOnly: true,
+      secure: config.nodeEnv === "production",
+      sameSite: "lax"
+    }
   },
   plugins: [
     admin({ defaultRole: "user" })
