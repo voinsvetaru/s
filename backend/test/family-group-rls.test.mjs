@@ -98,7 +98,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       await admin.query("COMMIT");
       fixturesCreated = true;
     } catch (error) {
-      await adminPool.query("ROLLBACK");
+      await admin.query("ROLLBACK");
       throw error;
     }
 
