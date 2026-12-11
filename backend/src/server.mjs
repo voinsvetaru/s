@@ -148,19 +148,20 @@ export async function buildApp({
 
     const result = await inTransaction(dbPool, async (client) => {
       await client.query("SELECT set_config('app.access_mode', $1, true)", ["public_lead"]);
+      const leadId = randomUUID();
+
+      // Public lead submissions are write-only: the API must not SELECT an existing lead.
       const inserted = await client.query(
         "INSERT INTO school.leads " +
-        "(idempotency_key, contact_name, phone, email, product_id, audience, message, source_channel, booking_date, booking_time) " +
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, 'website', $8, $9) " +
-        "ON CONFLICT (idempotency_key) DO NOTHING RETURNING lead_id",
+        "(lead_id, idempotency_key, contact_name, phone, email, product_id, audience, message, source_channel, booking_date, booking_time) " +
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'website', $9, $10)",
         [
-          idempotencyKey, lead.contactName, lead.phone, lead.email, lead.productId,
+          leadId, idempotencyKey, lead.contactName, lead.phone, lead.email, lead.productId,
           lead.audience, lead.message, lead.bookingDate, lead.bookingTime
         ]
       );
-      if (!inserted.rowCount) return { duplicate: true, leadId: null, bookingCreated: false };
+      if (inserted.rowCount !== 1) throw new Error("Lead insert did not create exactly one row.");
 
-      const leadId = inserted.rows[0].lead_id;
       let bookingCreated = false;
       if (lead.bookingDate && lead.bookingTime) {
         await client.query(
@@ -176,6 +177,13 @@ export async function buildApp({
         requestId: request.id
       });
       return { duplicate: false, leadId, bookingCreated };
+    }).catch((error) => {
+      // inTransaction rolls the failed transaction back before this handler runs.
+      // Unique constraint violations remain the idempotency authority.
+      if (error?.code === "23505" && error?.constraint === "leads_idempotency_key_key") {
+        return { duplicate: true, leadId: null, bookingCreated: false };
+      }
+      throw error;
     });
 
     return reply.code(result.duplicate ? 200 : 201).send({
