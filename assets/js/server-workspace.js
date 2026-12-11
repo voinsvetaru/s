@@ -481,6 +481,10 @@ function renderAdminSchoolPanel(content, data) {
   const familyOptions = (data.families || []).map((row) => ({ value: row.family_id, label: row.family_label }));
   const pupilOptions = (data.pupils || []).map((row) => ({ value: row.pupil_id, label: row.display_name }));
   const groupOptions = (data.groups || []).map((row) => ({ value: row.group_id, label: row.group_name }));
+  const membershipRows = (data.memberships || []).map((row) => ({
+    ...row,
+    admin_label: (row.group_name || "Группа") + " · " + (row.display_name || "Ученик")
+  }));
   const grid = createNode("div", "server-admin-forms-grid");
 
   const familyForm = createNode("div", "server-admin-form-slot");
@@ -539,6 +543,9 @@ function renderAdminSchoolPanel(content, data) {
   appendAdminStatusList(panel, "Группы", data.groups, "groups", "group_id", "group_name", [
     { value: "active", label: "Активна" }, { value: "paused", label: "Приостановлена" }, { value: "archived", label: "В архиве" }
   ]);
+  appendAdminStatusList(panel, "Членство в группах", membershipRows, "group-memberships", "group_membership_id", "admin_label", [
+    { value: "active", label: "Активно" }, { value: "paused", label: "Приостановлено" }, { value: "completed", label: "Завершено" }
+  ]);
   appendAdminStatusList(panel, "Занятия", data.sessions, "sessions", "session_id", "starts_at", [
     { value: "scheduled", label: "Запланировано" }, { value: "cancelled", label: "Отменено" }, { value: "completed", label: "Завершено" }
   ]);
@@ -546,17 +553,19 @@ function renderAdminSchoolPanel(content, data) {
 }
 
 async function loadAdminSchoolPanel(content, api) {
-  const [families, pupils, groups, sessions] = await Promise.all([
+  const [families, pupils, groups, sessions, memberships] = await Promise.all([
     api("/api/v1/me/families"),
     api("/api/v1/me/pupils"),
     api("/api/v1/me/groups"),
-    api("/api/v1/me/sessions")
+    api("/api/v1/me/sessions"),
+    api("/api/v1/me/group-memberships")
   ]);
   renderAdminSchoolPanel(content, {
     families: families.items || [],
     pupils: pupils.items || [],
     groups: groups.items || [],
-    sessions: sessions.items || []
+    sessions: sessions.items || [],
+    memberships: memberships.items || []
   });
 }
 
@@ -699,6 +708,7 @@ async function loadWorkspace(root, api) {
         families: "/api/v1/admin/families/",
         pupils: "/api/v1/admin/pupils/",
         groups: "/api/v1/admin/groups/",
+        "group-memberships": "/api/v1/admin/group-memberships/",
         sessions: "/api/v1/admin/group-sessions/"
       };
       const path = endpoints[adminSelect.dataset.adminUpdateResource];
