@@ -101,7 +101,15 @@ export async function buildApp({
   app.setErrorHandler((error, request, reply) => {
     if (error.validation) {
       return reply.code(400).send({
-        error: { code: "VALIDATION_ERROR", message: "Проверьте поля формы.", request_id: request.id }
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Проверьте поля формы.",
+          request_id: request.id,
+          fields: error.validation.map((issue) => ({
+            field: String(issue.instancePath || "").replace(/^\\//, "") || issue.params?.missingProperty || "body",
+            rule: String(issue.keyword || "validation")
+          }))
+        }
       });
     }
     const status = Number(error.statusCode) >= 400 && Number(error.statusCode) < 500 ? Number(error.statusCode) : 500;
