@@ -110,6 +110,12 @@ assert.ok(serverWorkspace.includes("function loadAdminSchoolPanel"), "Owner/admi
 assert.ok(serverWorkspace.includes("function submitAdminSchoolForm"), "Owner/admin workspace must submit typed creation operations");
 assert.ok(serverWorkspace.includes("function appendAdminStatusList") && serverWorkspace.includes("data-admin-update-resource"), "Owner/admin workspace must expose status update controls");
 assert.ok(serverWorkspace.includes("function appendAdminRevocableList") && serverWorkspace.includes("data-admin-revoke-path"), "Owner/admin workspace must expose relationship revocation controls");
+assert.ok(serverWorkspace.includes("function dateTimeLocalMoscow"), "Admin session editor must render timestamps in Moscow time");
+assert.ok(serverWorkspace.includes('name: "starts_on"') && serverWorkspace.includes('name: "ends_on"'), "Admin UI must expose membership date editing");
+assert.ok(serverWorkspace.includes('name: "starts_at"') && serverWorkspace.includes('name: "ends_at"') && serverWorkspace.includes('name: "location_label"'), "Admin UI must expose session time and location editing");
+assert.ok(serverWorkspace.includes('timeZone: "Europe/Moscow"'), "Admin session edit controls must not depend on browser timezone");
+assert.ok(serverWorkspace.includes('requestValue = dateTimeMoscow(rawValue)'), "Admin session edits must submit an explicit Moscow offset");
+
 assert.ok(serverWorkspace.includes("/api/v1/me/family-pupils") && serverWorkspace.includes("/api/v1/me/family-guardians"), "Owner/admin UI must load family relation lists");
 assert.ok(serverWorkspace.includes("/api/v1/me/group-trainer-assignments") && serverWorkspace.includes("/api/v1/me/student-identities"), "Owner/admin UI must load trainer and student identity links");
 
