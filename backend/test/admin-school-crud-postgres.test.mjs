@@ -112,7 +112,21 @@ test("owner/admin school directory creation is audited and denied to parent", {
         "SELECT family_id, status FROM school.families WHERE family_id = $1",
         [created.familyId]
       );
-      diagnostic = { role: roleCheck.rows[0], family: familyCheck.rows };
+      const operatorFamily = await operatorPool.query(
+        "SELECT family_id, family_label, status FROM school.families WHERE family_id = $1",
+        [created.familyId]
+      );
+      const familyPolicies = await diagnosticClient.query(
+        "SELECT policyname, roles, cmd, qual, with_check FROM pg_policies " +
+        "WHERE schemaname = 'school' AND tablename = 'families' ORDER BY policyname"
+      );
+      diagnostic = {
+        familyId: created.familyId,
+        role: roleCheck.rows[0],
+        family: familyCheck.rows,
+        operatorFamily: operatorFamily.rows,
+        policies: familyPolicies.rows
+      };
       await diagnosticClient.query("COMMIT");
     } catch (error) {
       await diagnosticClient.query("ROLLBACK");
