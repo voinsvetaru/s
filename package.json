@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check assets/js/app.js && node scripts/smoke-test.mjs && node scripts/sync-seed.mjs --check",
+    "check": "node --check assets/js/app.js && node --check assets/js/data-adapter.js && node --check assets/js/runtime-config.js && node --check assets/js/server-workspace.js && node scripts/smoke-test.mjs && node scripts/sync-seed.mjs --check",
     "sync:seed": "node scripts/sync-seed.mjs"
   }
 }
