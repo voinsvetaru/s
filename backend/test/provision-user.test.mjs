@@ -102,7 +102,7 @@ test("first school owner bootstrap creates Auth user, school role and audit in a
   assert.equal(createInput.role, "user", "Better Auth platform role is not the school owner role");
   assert.equal(createInput.emailVerified, undefined, "CLI must not falsely mark the address verified");
   assert.ok(seen.some((entry) => entry.text === "BEGIN"));
-  assert.ok(seen.some((entry) => entry.text.includes("school.role.granted.owner")));
+  assert.ok(seen.some((entry) => entry.params.includes("school.role.granted.owner")));
   assert.ok(seen.some((entry) => entry.text === "COMMIT"));
   assert.ok(!seen.some((entry) => JSON.stringify(entry.params).includes("Synthetic-Password-Long-2026!")));
 });
