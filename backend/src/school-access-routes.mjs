@@ -11,7 +11,25 @@ class SchoolAccessError extends Error {
 }
 
 const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$";
+
 const ATTENDANCE_STATUSES = ["not_marked", "present", "absent", "late", "excused"];
+
+function isValidDateOnly(value) {
+  const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(value || ""));
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+function isValidIsoDateTimeWithOffset(value) {
+  const match = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$/.exec(String(value || ""));
+  return Boolean(match && isValidDateOnly(match[1]) && Number.isFinite(Date.parse(value)));
+}
 
 async function identityFromRequest(request, authInstance) {
   if (!authInstance) return null;
@@ -186,8 +204,8 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
           group_id: { type: "string", pattern: UUID_PATTERN },
           pupil_id: { type: "string", pattern: UUID_PATTERN },
           status: { type: "string", enum: ["active", "paused", "completed"] },
-          starts_on: { type: "string", pattern: "^\\\\d{4}-\\\\d{2}-\\\\d{2}$" },
-          ends_on: { type: "string", pattern: "^\\\\d{4}-\\\\d{2}-\\\\d{2}$" }
+          starts_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          ends_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
         }
       }
     }
@@ -196,6 +214,10 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
       await requireActiveRow(client, "training_groups", "group_id", request.body.group_id, "Группа");
       await requireActiveRow(client, "pupils", "pupil_id", request.body.pupil_id, "Ученик");
+      if ((request.body.starts_on && !isValidDateOnly(request.body.starts_on)) ||
+          (request.body.ends_on && !isValidDateOnly(request.body.ends_on))) {
+        throw new SchoolAccessError(400, "INVALID_DATE", "Укажите существующую дату в формате ГГГГ-ММ-ДД.");
+      }
       if (request.body.starts_on && request.body.ends_on && request.body.ends_on < request.body.starts_on) {
         throw new SchoolAccessError(400, "INVALID_DATE_RANGE", "Дата окончания раньше даты начала.");
       }
@@ -218,8 +240,8 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         required: ["group_id", "starts_at", "ends_at"],
         properties: {
           group_id: { type: "string", pattern: UUID_PATTERN },
-          starts_at: { type: "string", minLength: 20, maxLength: 40 },
-          ends_at: { type: "string", minLength: 20, maxLength: 40 },
+          starts_at: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
+          ends_at: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
           location_label: { type: "string", maxLength: 120 },
           status: { type: "string", enum: ["scheduled", "cancelled", "completed"] }
         }
@@ -231,7 +253,9 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       await requireActiveRow(client, "training_groups", "group_id", request.body.group_id, "Группа");
       const start = Date.parse(request.body.starts_at);
       const end = Date.parse(request.body.ends_at);
-      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      if (!isValidIsoDateTimeWithOffset(request.body.starts_at) ||
+          !isValidIsoDateTimeWithOffset(request.body.ends_at) ||
+          !Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
         throw new SchoolAccessError(400, "INVALID_SESSION_TIME", "Проверьте начало и окончание занятия.");
       }
       const result = await client.query(
