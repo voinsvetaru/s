@@ -799,13 +799,16 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         throw new SchoolAccessError(403, "FORBIDDEN", "Эта учётная запись не может отмечать посещаемость.");
       }
       const target = await client.query(
-        "SELECT gs.session_id FROM school.group_sessions gs " +
+        "SELECT gs.session_id, gs.status FROM school.group_sessions gs " +
         "JOIN school.group_memberships gm ON gm.group_id = gs.group_id " +
         "WHERE gs.session_id = $1 AND gm.pupil_id = $2 AND gm.status = 'active' LIMIT 1",
         [request.body.session_id, request.body.pupil_id]
       );
       if (!target.rowCount) {
         throw new SchoolAccessError(404, "NOT_FOUND", "Участник или занятие не найдены в доступной группе.");
+      }
+      if (target.rows[0].status === "cancelled" && !canManageSchoolRecords(roles)) {
+        throw new SchoolAccessError(409, "SESSION_CANCELLED", "Тренер не может изменять посещаемость отменённого занятия.");
       }
 
       const saved = await client.query(
