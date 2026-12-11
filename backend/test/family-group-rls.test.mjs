@@ -423,6 +423,13 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     });
 
     await withApp(trainer, async (app) => {
+      const foreignGroupRoster = await app.inject({
+        method: "GET",
+        url: "/api/v1/me/groups/" + groupTwoId + "/members"
+      });
+      assert.equal(foreignGroupRoster.statusCode, 200, foreignGroupRoster.body);
+      assert.deepEqual(foreignGroupRoster.json().items, [], "Trainer must not read another trainer's group roster");
+
       const [pupils, groups, sessions, roster] = await Promise.all([
         app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
         app.inject({ method: "GET", url: "/api/v1/me/groups" }),
