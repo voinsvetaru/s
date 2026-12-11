@@ -61,7 +61,7 @@ async function requireActiveRow(client, table, idColumn, id, label) {
   const allowedTables = new Set(["families", "pupils", "training_groups"]);
   if (!allowedTables.has(table)) throw new Error("Internal table allowlist violation.");
   const result = await client.query(
-    "SELECT " + idColumn + " FROM school." + table + " WHERE " + idColumn + " = $1 AND status = 'active' FOR SHARE",
+    "SELECT " + idColumn + " FROM school." + table + " WHERE " + idColumn + " = $1 AND status = 'active'",
     [id]
   );
   if (!result.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", label + " не найден(а) или недоступен(на).");
