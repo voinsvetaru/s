@@ -282,14 +282,6 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(sessionUpdate.statusCode, 200, sessionUpdate.body);
     assert.equal(sessionUpdate.json().item.location_label, null);
 
-    const relationRevoke = await adminApp.inject({
-      method: "PATCH",
-      url: "/api/v1/admin/family-pupils/" + created.familyPupilLinkId + "/revoke",
-      payload: {}
-    });
-    assert.equal(relationRevoke.statusCode, 200, relationRevoke.body);
-    assert.equal(relationRevoke.json().revoked, true);
-
     const [familyPupils, guardians, trainerAssignments, studentIdentities] = await Promise.all([
       adminApp.inject({ method: "GET", url: "/api/v1/me/family-pupils" }),
       adminApp.inject({ method: "GET", url: "/api/v1/me/family-guardians" }),
@@ -300,6 +292,14 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.ok(guardians.json().items.some((row) => row.guardian_link_id === created.guardianLinkId));
     assert.ok(trainerAssignments.json().items.some((row) => row.trainer_assignment_id === created.trainerAssignmentId));
     assert.ok(studentIdentities.json().items.some((row) => row.student_link_id === created.studentLinkId));
+
+    const relationRevoke = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/family-pupils/" + created.familyPupilLinkId + "/revoke",
+      payload: {}
+    });
+    assert.equal(relationRevoke.statusCode, 200, relationRevoke.body);
+    assert.equal(relationRevoke.json().revoked, true);
 
     for (const [url, resultId] of [
       ["/api/v1/admin/family-guardians/" + created.guardianLinkId + "/revoke", created.guardianLinkId],
