@@ -94,7 +94,10 @@ function renderLogin(root, api, notice = "") {
   });
 }
 
-function renderWorkspaceShell(root, user) {
+function renderWorkspaceShell(root, user, roles = []) {
+  const canManageLeads = roles.includes("owner") || roles.includes("admin");
+  const title = canManageLeads ? "Обращения" : roles.includes("trainer") ? "Кабинет тренера" : roles.includes("parent") ? "Кабинет родителя" : roles.includes("student") ? "Кабинет ученика" : "Рабочее пространство";
+  const eyebrow = canManageLeads ? "СЕРВЕРНАЯ CRM" : "ЗАЩИЩЁННЫЙ КАБИНЕТ";
   root.innerHTML = `
     <div class="server-workspace">
       <header class="server-workspace-header">
@@ -106,7 +109,7 @@ function renderWorkspaceShell(root, user) {
       </header>
       <main class="server-workspace-main">
         <div class="workspace-page-heading">
-          <div><p class="server-eyebrow">СЕРВЕРНАЯ CRM</p><h1>Обращения</h1><p>Данные загружаются из защищённого API.</p></div>
+          <div><p class="server-eyebrow">${eyebrow}</p><h1>${title}</h1><p>Данные загружаются из защищённого API.</p></div>
         </div>
         <p id="server-workspace-message" class="server-form-message" role="status" aria-live="polite"></p>
         <section id="server-workspace-content" class="server-workspace-content">
@@ -124,6 +127,242 @@ function renderNoPermission(root, user, roles) {
       <p>Вход выполнен для ${escapeHtml(user.name || user.email)}. Сервер подтвердил роли: ${escapeHtml(roles.join(", ") || "нет назначенных ролей")}.</p>
       <p>Доступ к данным не предоставлен. Родительские, ученические и тренерские кабинеты будут подключаться отдельными модулями с проверкой семейных и групповых связей.</p>
     </div>`;
+}
+
+
+function createNode(tag, className = "", value = null) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== null && value !== undefined) node.textContent = String(value);
+  return node;
+}
+
+function appendInfoCards(content, heading, records, titleKey, statusKey, emptyText) {
+  const section = createNode("section", "server-role-section");
+  section.append(createNode("h2", "", heading));
+  const grid = createNode("div", "server-role-grid");
+  if (!records.length) {
+    grid.append(createNode("p", "server-empty-state", emptyText));
+  } else {
+    for (const record of records) {
+      const card = createNode("article", "server-role-card");
+      card.append(createNode("h3", "", record[titleKey] || "—"));
+      if (statusKey) card.append(createNode("span", "server-state-chip", record[statusKey] || "—"));
+      grid.append(card);
+    }
+  }
+  section.append(grid);
+  content.append(section);
+}
+
+function appendDataTable(content, heading, headers, rows, emptyText) {
+  const section = createNode("section", "server-role-section");
+  section.append(createNode("h2", "", heading));
+  if (!rows.length) {
+    section.append(createNode("p", "server-empty-state", emptyText));
+    content.append(section);
+    return;
+  }
+  const wrap = createNode("div", "workspace-table-wrap");
+  const table = createNode("table", "workspace-table server-role-table");
+  const thead = createNode("thead");
+  const headerRow = createNode("tr");
+  for (const header of headers) headerRow.append(createNode("th", "", header));
+  thead.append(headerRow);
+  table.append(thead);
+  const tbody = createNode("tbody");
+  for (const values of rows) {
+    const tr = createNode("tr");
+    for (const value of values) {
+      const td = createNode("td");
+      if (value instanceof Node) td.append(value);
+      else td.textContent = value === null || value === undefined || value === "" ? "—" : String(value);
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  wrap.append(table);
+  section.append(wrap);
+  content.append(section);
+}
+
+function formatPortalDate(value, withTime = true) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("ru-RU", {
+    dateStyle: "medium",
+    ...(withTime ? { timeStyle: "short" } : {}),
+    timeZone: "Europe/Moscow"
+  }).format(date);
+}
+
+const ATTENDANCE_LABELS = {
+  not_marked: "Не отмечено",
+  present: "Присутствовал",
+  absent: "Отсутствовал",
+  late: "Опоздал",
+  excused: "Уважительная причина"
+};
+
+function renderFamilyPortal(content, data, roles) {
+  content.replaceChildren();
+  const title = roles.includes("parent") && roles.includes("student")
+    ? "Кабинет семьи и ученика"
+    : roles.includes("parent") ? "Кабинет родителя" : "Кабинет ученика";
+  const intro = createNode("section", "server-role-intro");
+  intro.append(createNode("p", "server-eyebrow", title.toUpperCase()));
+  intro.append(createNode("h2", "", "Мои занятия"));
+  intro.append(createNode("p", "", "Отображаются только участники, группы и занятия, связанные с вашей учётной записью."));
+  content.append(intro);
+
+  appendInfoCards(content, "Ученики", data.pupils, "display_name", "status", "Привязанных учеников пока нет.");
+  appendInfoCards(content, "Семьи", data.families, "family_label", "status", "Семейные связи не назначены.");
+  appendInfoCards(content, "Группы", data.groups, "group_name", "status", "Активных групп пока нет.");
+
+  const groupNames = new Map((data.groups || []).map((group) => [group.group_id, group.group_name]));
+  const sessionRows = (data.sessions || [])
+    .slice()
+    .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
+    .map((session) => [
+      groupNames.get(session.group_id) || "Группа",
+      formatPortalDate(session.starts_at),
+      session.location_label || "—",
+      session.status || "—"
+    ]);
+  appendDataTable(content, "Расписание", ["Группа", "Дата и время (МСК)", "Место", "Статус"], sessionRows, "Занятия пока не назначены.");
+
+  const pupilNames = new Map((data.pupils || []).map((pupil) => [pupil.pupil_id, pupil.display_name]));
+  const sessions = new Map((data.sessions || []).map((session) => [session.session_id, session]));
+  const attendanceRows = (data.attendance || []).map((record) => {
+    const session = sessions.get(record.session_id);
+    return [
+      pupilNames.get(record.pupil_id) || "Участник",
+      session ? formatPortalDate(session.starts_at) : "Занятие",
+      ATTENDANCE_LABELS[record.status] || record.status
+    ];
+  });
+  appendDataTable(content, "Посещаемость", ["Ученик", "Занятие", "Отметка"], attendanceRows, "Записей посещаемости пока нет.");
+}
+
+async function loadFamilyPortal(content, api, roles) {
+  const results = await Promise.all([
+    api("/api/v1/me/pupils"),
+    api("/api/v1/me/families"),
+    api("/api/v1/me/groups"),
+    api("/api/v1/me/sessions"),
+    api("/api/v1/me/attendance")
+  ]);
+  renderFamilyPortal(content, {
+    pupils: results[0].items || [],
+    families: results[1].items || [],
+    groups: results[2].items || [],
+    sessions: results[3].items || [],
+    attendance: results[4].items || []
+  }, roles);
+}
+
+function renderTrainerPortal(content, groups, sessions, attendance, api, message) {
+  content.replaceChildren();
+  const intro = createNode("section", "server-role-intro");
+  intro.append(createNode("p", "server-eyebrow", "ТРЕНЕР"));
+  intro.append(createNode("h2", "", "Мои группы и посещаемость"));
+  intro.append(createNode("p", "", "Список ограничен активными назначениями. Отметки сохраняются на сервере и записываются в журнал действий."));
+  content.append(intro);
+
+  for (const group of groups) {
+    const groupSection = createNode("section", "server-role-section server-trainer-group");
+    const groupHeading = createNode("div", "server-trainer-group-heading");
+    groupHeading.append(createNode("h2", "", group.group_name || "Группа"));
+    groupHeading.append(createNode("span", "server-state-chip", group.status || "—"));
+    groupSection.append(groupHeading);
+    const groupSessions = sessions.filter((session) => session.group_id === group.group_id)
+      .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+
+    if (!groupSessions.length) {
+      groupSection.append(createNode("p", "server-empty-state", "Для этой группы пока нет занятий."));
+    }
+
+    for (const session of groupSessions) {
+      const sessionCard = createNode("article", "server-session-card");
+      const sessionHeading = createNode("div", "server-session-heading");
+      const sessionDetails = createNode("div");
+      sessionDetails.append(createNode("b", "", formatPortalDate(session.starts_at)));
+      sessionDetails.append(createNode("small", "", session.location_label || "Место не указано"));
+      sessionHeading.append(sessionDetails);
+      sessionHeading.append(createNode("span", "server-state-chip", session.status || "—"));
+      sessionCard.append(sessionHeading);
+
+      const rows = [];
+      for (const member of group.members || []) {
+        const attendanceRecord = attendance.find((record) =>
+          record.session_id === session.session_id && record.pupil_id === member.pupil_id
+        );
+        let control;
+        if (!attendanceRecord) {
+          control = createNode("span", "server-no-attendance", "Нет записи");
+        } else {
+          control = createNode("select", "server-attendance-select");
+          control.setAttribute("aria-label", "Посещаемость: " + (member.display_name || "ученик"));
+          for (const [value, label] of Object.entries(ATTENDANCE_LABELS)) {
+            const option = createNode("option", "", label);
+            option.value = value;
+            option.selected = attendanceRecord.status === value;
+            control.append(option);
+          }
+          let previous = attendanceRecord.status;
+          control.addEventListener("change", async () => {
+            control.disabled = true;
+            message.textContent = "Сохраняем посещаемость…";
+            try {
+              await api("/api/v1/trainer/attendance", {
+                method: "PATCH",
+                body: {
+                  session_id: session.session_id,
+                  pupil_id: member.pupil_id,
+                  status: control.value
+                }
+              });
+              previous = control.value;
+              message.textContent = "Отметка посещаемости сохранена.";
+            } catch (error) {
+              control.value = previous;
+              message.textContent = error.message;
+            } finally {
+              control.disabled = false;
+            }
+          });
+        }
+        rows.push([member.display_name || "Ученик", member.membership_status || member.pupil_status || "—", control]);
+      }
+      appendDataTable(sessionCard, "Состав группы", ["Ученик", "Статус участия", "Посещаемость"], rows, "В группе пока нет участников.");
+      groupSection.append(sessionCard);
+    }
+    content.append(groupSection);
+  }
+
+  if (!groups.length) content.append(createNode("p", "server-empty-state", "За вашей учётной записью пока не закреплены группы."));
+}
+
+async function loadTrainerPortal(content, api) {
+  const groupResult = await api("/api/v1/me/groups");
+  const results = await Promise.all([
+    api("/api/v1/me/sessions"),
+    api("/api/v1/me/attendance")
+  ]);
+  const groups = await Promise.all((groupResult.items || []).map(async (group) => {
+    const members = await api("/api/v1/me/groups/" + encodeURIComponent(group.group_id) + "/members");
+    return { ...group, members: members.items || [] };
+  }));
+  renderTrainerPortal(
+    content,
+    groups,
+    results[0].items || [],
+    results[1].items || [],
+    api,
+    document.querySelector("#server-workspace-message")
+  );
 }
 
 function renderLeads(content, items) {
@@ -169,19 +408,38 @@ async function loadWorkspace(root, api) {
     return;
   }
 
-  renderWorkspaceShell(root, response.user || {});
+  renderWorkspaceShell(root, response.user || {}, response.roles || []);
   root.querySelector("#server-logout").addEventListener("click", async (event) => {
     event.currentTarget.disabled = true;
     try { await api("/api/auth/sign-out", { method: "POST", body: {} }); } catch { /* Clear local UI even if the session has expired. */ }
     renderLogin(root, api, "Вы вышли из системы.");
   });
 
+  const content = root.querySelector("#server-workspace-content");
+  const roles = response.roles || [];
+  if (!response.capabilities?.can_manage_leads && roles.includes("trainer")) {
+    try {
+      await loadTrainerPortal(content, api);
+    } catch (error) {
+      if (error.status === 401) renderLogin(root, api, "Сессия завершилась. Войдите снова.");
+      else root.querySelector("#server-workspace-message").textContent = error.message;
+    }
+    return;
+  }
+  if (!response.capabilities?.can_manage_leads && (roles.includes("parent") || roles.includes("student"))) {
+    try {
+      await loadFamilyPortal(content, api, roles);
+    } catch (error) {
+      if (error.status === 401) renderLogin(root, api, "Сессия завершилась. Войдите снова.");
+      else root.querySelector("#server-workspace-message").textContent = error.message;
+    }
+    return;
+  }
   if (!response.capabilities?.can_manage_leads) {
-    renderNoPermission(root, response.user || {}, response.roles || []);
+    renderNoPermission(root, response.user || {}, roles);
     return;
   }
 
-  const content = root.querySelector("#server-workspace-content");
   const message = root.querySelector("#server-workspace-message");
   try {
     const result = await api("/api/v1/admin/leads");
