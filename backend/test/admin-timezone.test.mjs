@@ -7,7 +7,7 @@ test("datetime-local input becomes an explicit Moscow-offset timestamp", () => {
 });
 
 test("datetime-local input with seconds is kept on Moscow wall time", () => {
-  assert.equal(dateTimeMoscow("2026-12-16T18:30:00"), "2026-12-16T18:30:00");
+  assert.equal(dateTimeMoscow("2026-12-16T18:30:00"), "2026-12-16T18:30:00+03:00");
 });
 
 test("UTC timestamp is rendered as Moscow date and time independently of host timezone", () => {
