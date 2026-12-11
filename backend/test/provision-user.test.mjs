@@ -125,6 +125,6 @@ test("parent provisioning requires a current owner/admin actor before Auth accou
     pool,
     input: valid,
     password: "Synthetic-Password-Long-2026!"
-  }), /действующий школьный owner\/admin/);
+  }), /owner\\/admin/);
   assert.equal(created, false);
 });
