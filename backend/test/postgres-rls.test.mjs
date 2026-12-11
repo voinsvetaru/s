@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+
+const { Pool } = pg;
+const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
+
+test("PostgreSQL RLS isolates synthetic parent and owner access and resets transaction context", { skip: !enabled }, async () => {
+  assert.ok(process.env.DATABASE_URL, "DATABASE_URL must point to school_runtime");
+  assert.ok(process.env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL must point to school_owner");
+
+  const adminPool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL, max: 1 });
+  const runtimePool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const ownerId = "synthetic-owner-" + randomUUID();
+  const parentId = "synthetic-parent-" + randomUUID();
+  const leadKey = randomUUID();
+  const requestId = randomUUID();
+  let leadId = null;
+  const client = await runtimePool.connect();
+
+  try {
+    await adminPool.query(
+      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
+      "($1, 'owner', 'school', 'ci-fixture'), ($2, 'parent', 'school', 'ci-fixture')",
+      [ownerId, parentId]
+    );
+
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.access_mode', $1, true)", ["public_lead"]);
+    const inserted = await client.query(
+      "INSERT INTO school.leads (idempotency_key, contact_name, phone, product_id, source_channel) " +
+      "VALUES ($1, 'Synthetic RLS test', '+7 900 000-00-00', 'P1', 'website') RETURNING lead_id",
+      [leadKey]
+    );
+    leadId = inserted.rows[0].lead_id;
+    await client.query(
+      "INSERT INTO school.audit_events (action, resource_type, resource_id, request_id, outcome) " +
+      "VALUES ('lead.created', 'lead', $1, $2, 'success')",
+      [leadId, requestId]
+    );
+    await client.query("COMMIT");
+
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+    const parentRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
+    assert.equal(parentRead.rowCount, 0, "Parent must not read the synthetic lead");
+    const parentUpdate = await client.query(
+      "UPDATE school.leads SET stage = 'paid' WHERE lead_id = $1 RETURNING lead_id",
+      [leadId]
+    );
+    assert.equal(parentUpdate.rowCount, 0, "Parent must not update the synthetic lead");
+    await client.query("COMMIT");
+
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+    const ownerRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
+    assert.equal(ownerRead.rowCount, 1, "Owner must read the synthetic lead");
+    await client.query("UPDATE school.leads SET stage = 'contacted' WHERE lead_id = $1", [leadId]);
+    await client.query(
+      "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
+      "VALUES ($1, 'lead.stage_changed', 'lead', $2, $3, 'success')",
+      [ownerId, leadId, randomUUID()]
+    );
+    await client.query("COMMIT");
+
+    await client.query("BEGIN");
+    const afterCommit = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
+    assert.equal(afterCommit.rowCount, 0, "Transaction-local identity must not leak through the pooled connection");
+    await client.query("COMMIT");
+
+    await assert.rejects(
+      runtimePool.query("UPDATE school.user_role_assignments SET role = 'owner' WHERE user_id = $1", [parentId]),
+      /permission denied/i
+    );
+    await assert.rejects(
+      runtimePool.query("CREATE TABLE school.runtime_must_not_ddl (id integer)"),
+      /permission denied/i
+    );
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { /* Keep the originating assertion/DB error. */ }
+    throw error;
+  } finally {
+    client.release();
+    if (leadId) {
+      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = $1", [leadId]);
+      await adminPool.query("DELETE FROM school.bookings WHERE lead_id = $1", [leadId]);
+      await adminPool.query("DELETE FROM school.leads WHERE lead_id = $1", [leadId]);
+    }
+    await adminPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, parentId]]);
+    await runtimePool.end();
+    await adminPool.end();
+  }
+});
