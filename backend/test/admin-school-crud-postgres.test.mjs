@@ -139,6 +139,18 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(membership.statusCode, 201, membership.body);
     created.groupMembershipId = membership.json().item.group_membership_id;
 
+    const impossibleDate = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-memberships",
+      payload: {
+        group_id: created.groupId,
+        pupil_id: created.pupilId,
+        starts_on: "2026-02-31"
+      }
+    });
+    assert.equal(impossibleDate.statusCode, 400);
+    assert.equal(impossibleDate.json().error.code, "INVALID_DATE");
+
     const session = await adminApp.inject({
       method: "POST",
       url: "/api/v1/admin/group-sessions",
@@ -151,6 +163,29 @@ test("owner/admin school directory creation is audited and denied to parent", {
     });
     assert.equal(session.statusCode, 201, session.body);
     created.sessionId = session.json().item.session_id;
+
+    const invalidSession = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-sessions",
+      payload: {
+        group_id: created.groupId,
+        starts_at: "2026-02-31T18:00:00+03:00",
+        ends_at: "2026-02-31T19:00:00+03:00"
+      }
+    });
+    assert.equal(invalidSession.statusCode, 400);
+    assert.equal(invalidSession.json().error.code, "INVALID_SESSION_TIME");
+
+    const missingOffset = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-sessions",
+      payload: {
+        group_id: created.groupId,
+        starts_at: "2026-12-16T18:00:00",
+        ends_at: "2026-12-16T19:00:00"
+      }
+    });
+    assert.equal(missingOffset.statusCode, 400);
 
     const audit = await operatorPool.query(
       "SELECT action FROM school.audit_events WHERE actor_user_id = $1 ORDER BY action",
@@ -181,6 +216,22 @@ test("owner/admin school directory creation is audited and denied to parent", {
       "SELECT count(*)::int AS count FROM school.families WHERE family_label = 'Must not exist'"
     );
     assert.equal(noInsert.rows[0].count, 0);
+
+    const parentClient = await runtimePool.connect();
+    try {
+      await parentClient.query("BEGIN");
+      await parentClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      await assert.rejects(
+        parentClient.query(
+          "INSERT INTO school.families (family_label, status) VALUES ('RLS denied synthetic family', 'active')"
+        ),
+        /row-level security/i,
+        "A parent must be denied by PostgreSQL RLS even if the route check is bypassed"
+      );
+      await parentClient.query("ROLLBACK");
+    } finally {
+      parentClient.release();
+    }
   } finally {
     if (adminApp) await adminApp.close();
     if (parentApp) await parentApp.close();
