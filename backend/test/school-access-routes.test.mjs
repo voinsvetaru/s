@@ -115,7 +115,7 @@ test("attendance route rejects unexpected client-controlled fields", async () =>
     payload: { session_id: sessionId, pupil_id: pupilId, status: "present", recorded_by_user_id: "admin" }
   });
   assert.equal(response.statusCode, 400);
-  assert.equal(pool.calls.some((call) => call.sql.includes("UPDATE school.attendance_records")), false);
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.attendance_records")), false);
   await app.close();
 });
 
