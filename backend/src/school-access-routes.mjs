@@ -94,6 +94,40 @@ async function appendSchoolAdminAudit(client, identity, action, resourceType, re
   );
 }
 
+
+function registerAdminRevokeRoute(app, { path, paramName, table, idColumn, resourceType, action }, { dbPool, authInstance }) {
+  const allowed = new Set([
+    "family_pupils:family_pupil_link_id",
+    "family_guardians:guardian_link_id",
+    "group_trainer_assignments:trainer_assignment_id",
+    "student_identity_links:student_link_id"
+  ]);
+  if (!allowed.has(table + ":" + idColumn)) throw new Error("Invalid relationship revocation target.");
+  app.patch(path, {
+    schema: {
+      params: {
+        type: "object",
+        additionalProperties: false,
+        required: [paramName],
+        properties: { [paramName]: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: { type: "object", additionalProperties: false, maxProperties: 0 }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const id = request.params[paramName];
+      const result = await client.query(
+        "UPDATE school." + table + " SET revoked_at = now() WHERE " + idColumn + " = $1 AND revoked_at IS NULL RETURNING " + idColumn,
+        [id]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Активная связь не найдена.");
+      await appendSchoolAdminAudit(client, identity, action, resourceType, id, request.id);
+      return { revoked: true };
+    })
+  );
+}
+
 export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) {
 
   app.post("/api/v1/admin/families", {
@@ -269,6 +303,217 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       return reply.code(201).send({ item });
     })
   );
+
+
+  app.patch("/api/v1/admin/families/:familyId", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["familyId"],
+        properties: { familyId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: {
+        type: "object", additionalProperties: false, minProperties: 1,
+        properties: {
+          family_label: { type: "string", minLength: 2, maxLength: 80 },
+          status: { type: "string", enum: ["active", "archived"] }
+        }
+      }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const label = request.body.family_label === undefined ? null : request.body.family_label.trim();
+      if (label !== null && label.length < 2) throw new SchoolAccessError(400, "INVALID_LABEL", "Название семьи слишком короткое.");
+      const result = await client.query(
+        "UPDATE school.families SET family_label = COALESCE($1, family_label), status = COALESCE($2, status) " +
+        "WHERE family_id = $3 RETURNING family_id, family_label, status, created_at",
+        [label, request.body.status || null, request.params.familyId]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Семья не найдена.");
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.family.updated", "family", item.family_id, request.id);
+      return { item };
+    })
+  );
+
+  app.patch("/api/v1/admin/pupils/:pupilId", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["pupilId"],
+        properties: { pupilId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: {
+        type: "object", additionalProperties: false, minProperties: 1,
+        properties: {
+          display_name: { type: "string", minLength: 2, maxLength: 120 },
+          status: { type: "string", enum: ["active", "paused", "archived"] }
+        }
+      }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const name = request.body.display_name === undefined ? null : request.body.display_name.trim();
+      if (name !== null && name.length < 2) throw new SchoolAccessError(400, "INVALID_NAME", "Имя ученика слишком короткое.");
+      const result = await client.query(
+        "UPDATE school.pupils SET display_name = COALESCE($1, display_name), status = COALESCE($2, status) " +
+        "WHERE pupil_id = $3 RETURNING pupil_id, display_name, status, created_at",
+        [name, request.body.status || null, request.params.pupilId]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Ученик не найден.");
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.pupil.updated", "pupil", item.pupil_id, request.id);
+      return { item };
+    })
+  );
+
+  app.patch("/api/v1/admin/groups/:groupId", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["groupId"],
+        properties: { groupId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: {
+        type: "object", additionalProperties: false, minProperties: 1,
+        properties: {
+          group_name: { type: "string", minLength: 2, maxLength: 100 },
+          status: { type: "string", enum: ["active", "paused", "archived"] }
+        }
+      }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const name = request.body.group_name === undefined ? null : request.body.group_name.trim();
+      if (name !== null && name.length < 2) throw new SchoolAccessError(400, "INVALID_NAME", "Название группы слишком короткое.");
+      const result = await client.query(
+        "UPDATE school.training_groups SET group_name = COALESCE($1, group_name), status = COALESCE($2, status) " +
+        "WHERE group_id = $3 RETURNING group_id, group_name, status, created_at",
+        [name, request.body.status || null, request.params.groupId]
+      );
+      if (!result.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Группа не найдена.");
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group.updated", "group", item.group_id, request.id);
+      return { item };
+    })
+  );
+
+  app.patch("/api/v1/admin/group-memberships/:membershipId", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["membershipId"],
+        properties: { membershipId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: {
+        type: "object", additionalProperties: false, minProperties: 1,
+        properties: {
+          status: { type: "string", enum: ["active", "paused", "completed"] },
+          starts_on: { type: ["string", "null"], pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          ends_on: { type: ["string", "null"], pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        }
+      }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const current = await client.query(
+        "SELECT starts_on, ends_on FROM school.group_memberships WHERE group_membership_id = $1 FOR UPDATE",
+        [request.params.membershipId]
+      );
+      if (!current.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Членство не найдено.");
+      const startsOn = request.body.starts_on === undefined ? current.rows[0].starts_on : request.body.starts_on;
+      const endsOn = request.body.ends_on === undefined ? current.rows[0].ends_on : request.body.ends_on;
+      if ((startsOn && !isValidDateOnly(startsOn)) || (endsOn && !isValidDateOnly(endsOn))) {
+        throw new SchoolAccessError(400, "INVALID_DATE", "Укажите существующую дату в формате ГГГГ-ММ-ДД.");
+      }
+      if (startsOn && endsOn && endsOn < startsOn) {
+        throw new SchoolAccessError(400, "INVALID_DATE_RANGE", "Дата окончания раньше даты начала.");
+      }
+      const result = await client.query(
+        "UPDATE school.group_memberships SET status = COALESCE($1, status), starts_on = $2, ends_on = $3 " +
+        "WHERE group_membership_id = $4 RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on",
+        [request.body.status || null, startsOn, endsOn, request.params.membershipId]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group_membership.updated", "group_membership", item.group_membership_id, request.id);
+      return { item };
+    })
+  );
+
+  app.patch("/api/v1/admin/group-sessions/:sessionId", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["sessionId"],
+        properties: { sessionId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: {
+        type: "object", additionalProperties: false, minProperties: 1,
+        properties: {
+          starts_at: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
+          ends_at: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
+          location_label: { type: ["string", "null"], maxLength: 120 },
+          status: { type: "string", enum: ["scheduled", "cancelled", "completed"] }
+        }
+      }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const current = await client.query(
+        "SELECT starts_at, ends_at, location_label FROM school.group_sessions WHERE session_id = $1 FOR UPDATE",
+        [request.params.sessionId]
+      );
+      if (!current.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Занятие не найдено.");
+      const startsAt = request.body.starts_at || current.rows[0].starts_at;
+      const endsAt = request.body.ends_at || current.rows[0].ends_at;
+      if (!isValidIsoDateTimeWithOffset(startsAt) || !isValidIsoDateTimeWithOffset(endsAt) ||
+          Date.parse(endsAt) <= Date.parse(startsAt)) {
+        throw new SchoolAccessError(400, "INVALID_SESSION_TIME", "Проверьте начало и окончание занятия.");
+      }
+      const location = request.body.location_label === undefined ? current.rows[0].location_label : request.body.location_label;
+      const result = await client.query(
+        "UPDATE school.group_sessions SET starts_at = $1, ends_at = $2, location_label = $3, status = COALESCE($4, status) " +
+        "WHERE session_id = $5 RETURNING session_id, group_id, starts_at, ends_at, location_label, status",
+        [startsAt, endsAt, location, request.body.status || null, request.params.sessionId]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group_session.updated", "group_session", item.session_id, request.id);
+      return { item };
+    })
+  );
+
+  registerAdminRevokeRoute(app, {
+    path: "/api/v1/admin/family-pupils/:linkId/revoke",
+    paramName: "linkId",
+    table: "family_pupils",
+    idColumn: "family_pupil_link_id",
+    resourceType: "family_pupil",
+    action: "school.family_pupil.revoked"
+  }, { dbPool, authInstance });
+  registerAdminRevokeRoute(app, {
+    path: "/api/v1/admin/family-guardians/:linkId/revoke",
+    paramName: "linkId",
+    table: "family_guardians",
+    idColumn: "guardian_link_id",
+    resourceType: "family_guardian",
+    action: "school.family_guardian.revoked"
+  }, { dbPool, authInstance });
+  registerAdminRevokeRoute(app, {
+    path: "/api/v1/admin/group-trainer-assignments/:assignmentId/revoke",
+    paramName: "assignmentId",
+    table: "group_trainer_assignments",
+    idColumn: "trainer_assignment_id",
+    resourceType: "group_trainer_assignment",
+    action: "school.group_trainer_assignment.revoked"
+  }, { dbPool, authInstance });
+  registerAdminRevokeRoute(app, {
+    path: "/api/v1/admin/student-identities/:linkId/revoke",
+    paramName: "linkId",
+    table: "student_identity_links",
+    idColumn: "student_link_id",
+    resourceType: "student_identity",
+    action: "school.student_identity.revoked"
+  }, { dbPool, authInstance });
 
   app.get("/api/v1/me/pupils", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
