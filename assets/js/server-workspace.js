@@ -391,6 +391,182 @@ function renderLeads(content, items) {
     </div>`;
 }
 
+
+function makeAdminField(labelText, name, type = "text", options = {}) {
+  const wrapper = createNode("label", "server-admin-field");
+  wrapper.append(createNode("span", "", labelText));
+  let input;
+  if (type === "select") {
+    input = createNode("select", "server-admin-control");
+    input.name = name;
+    for (const optionData of options.options || []) {
+      const option = createNode("option", "", optionData.label);
+      option.value = optionData.value;
+      input.append(option);
+    }
+  } else {
+    input = createNode("input", "server-admin-control");
+    input.type = type;
+    input.name = name;
+    if (options.required) input.required = true;
+    if (options.maxLength) input.maxLength = options.maxLength;
+    if (options.minLength) input.minLength = options.minLength;
+    if (options.step) input.step = options.step;
+  }
+  if (type === "select" && options.required) input.required = true;
+  wrapper.append(input);
+  return wrapper;
+}
+
+function appendAdminForm(panel, title, action, fields, submitLabel = "Создать") {
+  const form = createNode("form", "server-admin-form");
+  form.dataset.adminSchoolAction = action;
+  form.append(createNode("h3", "", title));
+  const grid = createNode("div", "server-admin-form-grid");
+  for (const field of fields) grid.append(field);
+  form.append(grid);
+  const footer = createNode("div", "server-admin-form-footer");
+  const button = createNode("button", "site-btn site-btn-primary", submitLabel);
+  button.type = "submit";
+  footer.append(button);
+  form.append(footer);
+  panel.append(form);
+}
+
+function dateTimeMoscow(value) {
+  if (!value) return "";
+  return value.length === 16 ? value + ":00+03:00" : value;
+}
+
+function renderAdminSchoolPanel(content, data) {
+  content.querySelector("[data-admin-school-panel]")?.remove();
+  const panel = createNode("section", "server-admin-school-panel");
+  panel.dataset.adminSchoolPanel = "true";
+  panel.append(createNode("p", "server-eyebrow", "СПРАВОЧНИКИ ШКОЛЫ"));
+  panel.append(createNode("h2", "", "Управление школой"));
+  panel.append(createNode("p", "server-admin-description",
+    "Создавайте основные записи и связывайте учеников с семьями и группами. Все изменения проходят через серверную проверку прав и журнал действий."));
+
+  const familyOptions = (data.families || []).map((row) => ({ value: row.family_id, label: row.family_label }));
+  const pupilOptions = (data.pupils || []).map((row) => ({ value: row.pupil_id, label: row.display_name }));
+  const groupOptions = (data.groups || []).map((row) => ({ value: row.group_id, label: row.group_name }));
+  const grid = createNode("div", "server-admin-forms-grid");
+
+  const familyForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(familyForm, "Новая семья", "family", [
+    makeAdminField("Название / метка семьи", "family_label", "text", { required: true, minLength: 2, maxLength: 80 })
+  ]);
+  grid.append(familyForm);
+
+  const pupilForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(pupilForm, "Новый ученик", "pupil", [
+    makeAdminField("Имя для отображения", "display_name", "text", { required: true, minLength: 2, maxLength: 120 })
+  ]);
+  grid.append(pupilForm);
+
+  const linkForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(linkForm, "Связать семью и ученика", "family-pupil", [
+    makeAdminField("Семья", "family_id", "select", { required: true, options: familyOptions }),
+    makeAdminField("Ученик", "pupil_id", "select", { required: true, options: pupilOptions }),
+    makeAdminField("Тип связи", "relationship_label", "select", {
+      options: [{ value: "child", label: "Ребёнок" }, { value: "ward", label: "Подопечный" }, { value: "other", label: "Другое" }]
+    })
+  ]);
+  grid.append(linkForm);
+
+  const groupForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(groupForm, "Новая группа", "group", [
+    makeAdminField("Название группы", "group_name", "text", { required: true, minLength: 2, maxLength: 100 })
+  ]);
+  grid.append(groupForm);
+
+  const membershipForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(membershipForm, "Добавить ученика в группу", "membership", [
+    makeAdminField("Группа", "group_id", "select", { required: true, options: groupOptions }),
+    makeAdminField("Ученик", "pupil_id", "select", { required: true, options: pupilOptions }),
+    makeAdminField("Начало участия", "starts_on", "date"),
+    makeAdminField("Окончание участия", "ends_on", "date")
+  ]);
+  grid.append(membershipForm);
+
+  const sessionForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(sessionForm, "Новое занятие", "session", [
+    makeAdminField("Группа", "group_id", "select", { required: true, options: groupOptions }),
+    makeAdminField("Начало (МСК)", "starts_at", "datetime-local", { required: true, step: 900 }),
+    makeAdminField("Окончание (МСК)", "ends_at", "datetime-local", { required: true, step: 900 }),
+    makeAdminField("Зал / место", "location_label", "text", { maxLength: 120 })
+  ]);
+  grid.append(sessionForm);
+
+  panel.append(grid);
+  content.append(panel);
+}
+
+async function loadAdminSchoolPanel(content, api) {
+  const [families, pupils, groups] = await Promise.all([
+    api("/api/v1/me/families"),
+    api("/api/v1/me/pupils"),
+    api("/api/v1/me/groups")
+  ]);
+  renderAdminSchoolPanel(content, {
+    families: families.items || [],
+    pupils: pupils.items || [],
+    groups: groups.items || []
+  });
+}
+
+async function submitAdminSchoolForm(form, api, message, content) {
+  const action = form.dataset.adminSchoolAction;
+  const data = new FormData(form);
+  const value = (name) => String(data.get(name) || "").trim();
+  let path = "";
+  let body = {};
+
+  if (action === "family") {
+    path = "/api/v1/admin/families";
+    body = { family_label: value("family_label") };
+  } else if (action === "pupil") {
+    path = "/api/v1/admin/pupils";
+    body = { display_name: value("display_name") };
+  } else if (action === "family-pupil") {
+    path = "/api/v1/admin/family-pupils";
+    body = { family_id: value("family_id"), pupil_id: value("pupil_id"), relationship_label: value("relationship_label") || "child" };
+  } else if (action === "group") {
+    path = "/api/v1/admin/groups";
+    body = { group_name: value("group_name") };
+  } else if (action === "membership") {
+    path = "/api/v1/admin/group-memberships";
+    body = { group_id: value("group_id"), pupil_id: value("pupil_id") };
+    if (value("starts_on")) body.starts_on = value("starts_on");
+    if (value("ends_on")) body.ends_on = value("ends_on");
+  } else if (action === "session") {
+    path = "/api/v1/admin/group-sessions";
+    body = {
+      group_id: value("group_id"),
+      starts_at: dateTimeMoscow(value("starts_at")),
+      ends_at: dateTimeMoscow(value("ends_at"))
+    };
+    if (value("location_label")) body.location_label = value("location_label");
+  } else {
+    throw new Error("Неизвестная операция справочника.");
+  }
+
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  message.textContent = "Сохраняем запись…";
+  try {
+    await api(path, { method: "POST", body });
+    form.reset();
+    message.textContent = "Запись создана и записана в журнал действий.";
+    await loadAdminSchoolPanel(content, api);
+  } catch (error) {
+    if (error.status === 401) throw error;
+    message.textContent = error.message;
+  } finally {
+    if (button.isConnected) button.disabled = false;
+  }
+}
+
 async function loadWorkspace(root, api) {
   let response;
   try {
@@ -448,6 +624,28 @@ async function loadWorkspace(root, api) {
     message.textContent = error.message;
     content.innerHTML = "";
   }
+
+  try {
+    await loadAdminSchoolPanel(content, api);
+  } catch (error) {
+    if (error.status === 401) {
+      renderLogin(root, api, "Сессия завершилась. Войдите снова.");
+      return;
+    }
+    message.textContent = error.message;
+  }
+
+  content.addEventListener("submit", async (event) => {
+    const form = event.target.closest("[data-admin-school-action]");
+    if (!form) return;
+    event.preventDefault();
+    try {
+      await submitAdminSchoolForm(form, api, message, content);
+    } catch (error) {
+      if (error.status === 401) renderLogin(root, api, "Сессия завершилась. Войдите снова.");
+      else message.textContent = error.message;
+    }
+  });
 
   content.addEventListener("change", async (event) => {
     const select = event.target.closest("[data-lead-id]");
