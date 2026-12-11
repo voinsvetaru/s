@@ -14,6 +14,13 @@ const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 const ATTENDANCE_STATUSES = ["not_marked", "present", "absent", "late", "excused"];
 
+function dateOnlyFromDatabase(value) {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  return value === null || value === undefined ? null : String(value);
+}
+
 function isValidDateOnly(value) {
   const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(value || ""));
   if (!match) return false;
