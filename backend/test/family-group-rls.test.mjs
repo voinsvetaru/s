@@ -54,11 +54,13 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const sessionId = randomUUID();
   const sessionTwoId = randomUUID();
   const sessionThreeId = randomUUID();
+  const cancelledSessionId = randomUUID();
   const attendanceOne = randomUUID();
   const attendanceTwo = randomUUID();
   const attendanceThree = randomUUID();
   const attendancePaused = randomUUID();
   const attendanceCompleted = randomUUID();
+  const attendanceCancelled = randomUUID();
   const guardianLinkOne = randomUUID();
   const guardianLinkTwo = randomUUID();
   const familyPupilLinkOne = randomUUID();
@@ -131,14 +133,15 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) VALUES " +
         "($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z'), " +
         "($3, $4, '2026-12-13T18:00:00Z', '2026-12-13T19:00:00Z'), " +
-        "($5, $2, '2026-12-14T18:00:00Z', '2026-12-14T19:00:00Z')",
-        [sessionId, groupId, sessionTwoId, groupTwoId, sessionThreeId]
+        "($5, $2, '2026-12-14T18:00:00Z', '2026-12-14T19:00:00Z'), " +
+        "($6, $2, '2026-12-15T18:00:00Z', '2026-12-15T19:00:00Z', 'cancelled')",
+        [sessionId, groupId, sessionTwoId, groupTwoId, sessionThreeId, cancelledSessionId]
       );
       await admin.query(
         "INSERT INTO school.attendance_records (attendance_id, session_id, pupil_id, status) VALUES " +
         "($1, $2, $3, 'present'), ($4, $2, $5, 'absent'), ($6, $7, $8, 'present'), " +
-        "($9, $2, $10, 'absent'), ($11, $2, $12, 'late')",
-        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree, attendancePaused, pupilPaused, attendanceCompleted, pupilCompleted]
+        "($9, $2, $10, 'absent'), ($11, $2, $12, 'late'), ($13, $14, $3, 'present')",
+        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree, attendancePaused, pupilPaused, attendanceCompleted, pupilCompleted, attendanceCancelled, cancelledSessionId]
       );
       await admin.query("COMMIT");
       fixturesCreated = true;
@@ -279,6 +282,23 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       await runtime.query("ROLLBACK TO SAVEPOINT " + membershipStatus + "_attendance");
     }
 
+    await runtime.query("SAVEPOINT cancelled_session_attendance");
+    await assert.rejects(
+      runtime.query(
+        "INSERT INTO school.attendance_records (session_id, pupil_id, status, recorded_by_user_id) " +
+        "VALUES ($1, $2, 'present', $3)",
+        [cancelledSessionId, pupilOne, trainer]
+      ),
+      /row-level security/i,
+      "RLS must reject trainer attendance inserts for cancelled sessions"
+    );
+    await runtime.query("ROLLBACK TO SAVEPOINT cancelled_session_attendance");
+    const cancelledUpdate = await runtime.query(
+      "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
+      [attendanceCancelled]
+    );
+    assert.equal(cancelledUpdate.rowCount, 0, "RLS must reject trainer attendance updates for cancelled sessions");
+
     for (const [attendanceId, membershipStatus] of [[attendancePaused, "paused"], [attendanceCompleted, "completed"]]) {
       const deniedUpdate = await runtime.query(
         "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
@@ -312,6 +332,16 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     await runtime.query("ROLLBACK TO SAVEPOINT cross_group_audit");
     await runtime.query("COMMIT");
 
+    mark("verify owner can correct attendance for a cancelled session");
+    await runtime.query("BEGIN");
+    await runtime.query("SELECT set_config('app.user_id', $1, true)", [owner]);
+    const ownerCancelledUpdate = await runtime.query(
+      "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
+      [attendanceCancelled]
+    );
+    assert.equal(ownerCancelledUpdate.rowCount, 1, "Owner retains controlled correction access");
+    await runtime.query("COMMIT");
+
     await runtime.query("BEGIN");
     await runtime.query("SELECT set_config('app.user_id', $1, true)", [parentOne]);
     const parentUpdate = await runtime.query(
@@ -332,6 +362,16 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       scopedRequests.push(app);
       return callback(app);
     };
+
+    await withApp(owner, async (app) => {
+      const corrected = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/trainer/attendance",
+        payload: { session_id: cancelledSessionId, pupil_id: pupilOne, status: "excused" }
+      });
+      assert.equal(corrected.statusCode, 200, corrected.body);
+      assert.equal(corrected.json().saved, true);
+    });
 
     await withApp(parentOne, async (app) => {
       const [families, pupils, memberships, groups, sessions, roster] = await Promise.all([
@@ -365,7 +405,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       assert.deepEqual(families.json().items.map((row) => row.family_id), [familyTwo]);
       assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
       assert.deepEqual(memberships.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
-      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionTwoId, sessionThreeId].sort());
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionTwoId, sessionThreeId, cancelledSessionId].sort());
       assert.deepEqual([...new Set(attendance.json().items.map((row) => row.pupil_id))].sort(), [pupilOne, pupilThree].sort());
       assert.deepEqual(familyPupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
       assert.ok(familyPupils.json().items.every((row) => row.family_id === familyTwo), "Guardian sees only links belonging to their own family");
@@ -401,6 +441,14 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       });
       assert.equal(crossGroupAttendance.statusCode, 404, crossGroupAttendance.body);
       assert.equal(crossGroupAttendance.json().error.code, "NOT_FOUND");
+
+      const cancelledAttendance = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/trainer/attendance",
+        payload: { session_id: cancelledSessionId, pupil_id: pupilOne, status: "absent" }
+      });
+      assert.equal(cancelledAttendance.statusCode, 409, cancelledAttendance.body);
+      assert.equal(cancelledAttendance.json().error.code, "SESSION_CANCELLED");
 
       for (const [pupilId, membershipStatus] of [[pupilPaused, "paused"], [pupilCompleted, "completed"]]) {
         const denied = await app.inject({
@@ -503,7 +551,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     runtime.release();
     admin.release();
     if (fixturesCreated) {
-      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, attendancePaused, attendanceCompleted, guardianLinkOne, trainerAssignmentOne, studentLinkId, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
+      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, attendancePaused, attendanceCompleted, attendanceCancelled, guardianLinkOne, trainerAssignmentOne, studentLinkId, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
       await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
