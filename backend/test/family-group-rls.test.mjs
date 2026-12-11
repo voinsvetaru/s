@@ -102,13 +102,13 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       throw error;
     }
 
-    const readIds = async (userId, query, valueKey, values = []) => {
+    const readIds = async (userId, query, valueKey, params = []) => {
       await runtime.query("BEGIN");
       await runtime.query("SELECT set_config('app.user_id', $1, true)", [userId]);
-      const result = await runtime.query(query, values);
-      const values = result.rows.map((row) => row[valueKey]).sort();
+      const result = await runtime.query(query, params);
+      const foundValues = result.rows.map((row) => row[valueKey]).sort();
       await runtime.query("COMMIT");
-      return values;
+      return foundValues;
     };
 
     mark("verify guardian can see only linked family and pupil");
