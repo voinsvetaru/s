@@ -26,7 +26,7 @@ export function validateProvisionInput(input) {
   if ((role === "owner" || role === "admin") && relationshipId) {
     throw new Error("Для owner/admin дополнительная связь не задаётся.");
   }
-  if (actorUserId && !UUID_RE.test(actorUserId)) throw new Error("ID действующего оператора должен быть UUID.");
+  if (actorUserId && !/^[A-Za-z0-9_-]{8,128}$/.test(actorUserId)) throw new Error("ID действующего оператора должен быть корректным строковым ID Better Auth.");
   if (role === "owner" && confirmation !== "GRANT SCHOOL OWNER") {
     throw new Error("Для назначения owner введите точную фразу GRANT SCHOOL OWNER.");
   }
@@ -285,7 +285,7 @@ async function main() {
     if (role === "trainer") relationshipId = await rl.question("UUID активной группы: ");
     if (role === "parent") relationshipId = await rl.question("UUID активной семьи: ");
     if (role === "student") relationshipId = await rl.question("UUID активного ученика: ");
-    const actorUserId = await rl.question("UUID действующего owner/admin (первый owner — пусто): ");
+    const actorUserId = await rl.question("ID действующего owner/admin (первый owner — пусто): ");
     let confirmation = "";
     if (role === "owner") confirmation = await rl.question("Для подтверждения введите GRANT SCHOOL OWNER: ");
     else if (role === "admin") confirmation = await rl.question("Для подтверждения введите GRANT SCHOOL ADMIN: ");
