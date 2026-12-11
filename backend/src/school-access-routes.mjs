@@ -141,17 +141,30 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       if (!canManageAttendance(roles)) {
         throw new SchoolAccessError(403, "FORBIDDEN", "Эта учётная запись не может отмечать посещаемость.");
       }
-      const updated = await client.query(
-        "UPDATE school.attendance_records " +
-        "SET status = $1, recorded_by_user_id = $2, recorded_at = now() " +
-        "WHERE session_id = $3 AND pupil_id = $4 RETURNING attendance_id",
-        [request.body.status, identity.id, request.body.session_id, request.body.pupil_id]
+      const target = await client.query(
+        "SELECT gs.session_id FROM school.group_sessions gs " +
+        "JOIN school.group_memberships gm ON gm.group_id = gs.group_id " +
+        "WHERE gs.session_id = $1 AND gm.pupil_id = $2 AND gm.status = 'active' LIMIT 1",
+        [request.body.session_id, request.body.pupil_id]
       );
-      if (!updated.rowCount) {
+      if (!target.rowCount) {
+        throw new SchoolAccessError(404, "NOT_FOUND", "Участник или занятие не найдены в доступной группе.");
+      }
+
+      const saved = await client.query(
+        "INSERT INTO school.attendance_records " +
+        "(session_id, pupil_id, status, recorded_by_user_id, recorded_at) " +
+        "VALUES ($1, $2, $3, $4, now()) " +
+        "ON CONFLICT (session_id, pupil_id) DO UPDATE SET " +
+        "status = EXCLUDED.status, recorded_by_user_id = EXCLUDED.recorded_by_user_id, recorded_at = now() " +
+        "RETURNING attendance_id",
+        [request.body.session_id, request.body.pupil_id, request.body.status, identity.id]
+      );
+      if (!saved.rowCount) {
         throw new SchoolAccessError(404, "NOT_FOUND", "Запись посещаемости не найдена в доступной группе.");
       }
-      await appendAttendanceAudit(client, identity, updated.rows[0].attendance_id, request.id);
-      return reply.code(200).send({ updated: true });
+      await appendAttendanceAudit(client, identity, saved.rows[0].attendance_id, request.id);
+      return reply.code(200).send({ saved: true });
     })
   );
 
