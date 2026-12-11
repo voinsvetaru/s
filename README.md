@@ -100,7 +100,7 @@ Exact feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`; branch `pass-5-m
 - Owner/admin typed CRUD for families, pupils, groups, family-pupil links, group memberships and sessions.
 - Owner/admin linking of pre-provisioned parent/trainer/student accounts with independent PostgreSQL role checks.
 - RLS-scoped parent/student/trainer data surfaces; trainer attendance updates constrained to assigned groups and active memberships.
-- Audited soft revocation for guardian, family-pupil, trainer-assignment and student-identity relationships.
+- Audited soft revocation for guardian, family-pupil, trainer-assignment and student-identity relationships; migration 011 also removes relationship-based access whenever the corresponding active school role is revoked.
 - Server/demo data adapters; committed runtime remains demo.
 - Production configuration fail-closed checks and exact-origin guard for state-changing requests.
 
@@ -119,7 +119,7 @@ Exact feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`; branch `pass-5-m
 - Static PR: [48843434766](https://github.com/voinsvetaru/s/actions/runs/48843434766)
 - Backend/RLS PR: [48843434393](https://github.com/voinsvetaru/s/actions/runs/48843434393)
 
-All four workflows completed SUCCESS on the same exact SHA. Backend CI passed PostgreSQL 17 bootstrap, migrations 001–010, Better Auth schema, syntax/unit tests, PostgreSQL RLS and HTTP API integration tests, and root static/seed checks. Synthetic data only. CI is not production certification, a full penetration test or full browser E2E.
+All four workflows completed SUCCESS on the same exact SHA. Backend CI passed PostgreSQL 17 bootstrap, migrations 001–011, Better Auth schema, syntax/unit tests, PostgreSQL RLS and HTTP API integration tests, and root static/seed checks. Synthetic data only. CI is not production certification, a full penetration test or full browser E2E.
 
 ### Not done
 No invitation/email delivery, password recovery or MFA; booking calendar/capacity; membership/payment ledger; P2–P5 workflows; CMS/media/FAQ/SEO/analytics APIs; shared rate limiting; production reverse proxy/TLS/secrets; backup/restore; complete browser E2E, mobile/accessibility/performance QA.
