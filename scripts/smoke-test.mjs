@@ -110,6 +110,11 @@ assert.ok(serverWorkspace.includes("function loadAdminSchoolPanel"), "Owner/admi
 assert.ok(serverWorkspace.includes("function submitAdminSchoolForm"), "Owner/admin workspace must submit typed creation operations");
 assert.ok(serverWorkspace.includes("function appendAdminStatusList") && serverWorkspace.includes("data-admin-update-resource"), "Owner/admin workspace must expose status update controls");
 assert.ok(serverWorkspace.includes("function appendAdminRevocableList") && serverWorkspace.includes("data-admin-revoke-path"), "Owner/admin workspace must expose relationship revocation controls");
+assert.ok(serverWorkspace.includes('appendAdminForm(guardianForm, "Назначить родителя семье"'), "Admin workspace must expose guardian assignment form");
+assert.ok(serverWorkspace.includes('appendAdminForm(trainerForm, "Назначить тренера группе"'), "Admin workspace must expose trainer assignment form");
+assert.ok(serverWorkspace.includes('appendAdminForm(studentForm, "Связать ученика с учётной записью"'), "Admin workspace must expose student identity assignment form");
+assert.ok(serverWorkspace.includes('action === "family-guardian"') && serverWorkspace.includes('action === "trainer-assignment"') && serverWorkspace.includes('action === "student-identity"'), "Admin workspace must submit all account relationship forms");
+
 assert.ok(serverWorkspace.includes("function dateTimeLocalMoscow"), "Admin session editor must render timestamps in Moscow time");
 assert.ok(serverWorkspace.includes('name: "starts_on"') && serverWorkspace.includes('name: "ends_on"'), "Admin UI must expose membership date editing");
 assert.ok(serverWorkspace.includes('name: "starts_at"') && serverWorkspace.includes('name: "ends_at"') && serverWorkspace.includes('name: "location_label"'), "Admin UI must expose session time and location editing");
