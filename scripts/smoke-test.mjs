@@ -106,6 +106,9 @@ assert.ok(serverWorkspace.includes("/api/v1/me"), "Server workspace must request
 assert.ok(serverWorkspace.includes("/api/v1/admin/leads"), "CRM listing must use the protected API");
 assert.ok(serverWorkspace.includes("function renderFamilyPortal"), "Server workspace must render the parent/student portal");
 assert.ok(serverWorkspace.includes("function renderTrainerPortal"), "Server workspace must render the trainer portal");
+assert.ok(serverWorkspace.includes("function loadAdminSchoolPanel"), "Owner/admin workspace must load school directory forms");
+assert.ok(serverWorkspace.includes("function submitAdminSchoolForm"), "Owner/admin workspace must submit typed creation operations");
+
 assert.ok(serverWorkspace.includes("/api/v1/me/families") && serverWorkspace.includes("/api/v1/me/attendance"), "Family/student portal must load scoped records");
 assert.ok(serverWorkspace.includes("/api/v1/me/groups/") && serverWorkspace.includes("/api/v1/trainer/attendance"), "Trainer portal must load assigned groups and update attendance");
 
