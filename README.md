@@ -75,7 +75,15 @@ npm run check
 python -m http.server 8080
 ```
 
-Backend setup/tests: см. `backend/README.md`. CI запускает backend unit tests, ephemeral PostgreSQL RLS integration test, Better Auth schema migration и static seed checks. Это не полноценные browser E2E, pentest, restore drill, accessibility или Lighthouse.
+Backend setup/tests: см. `backend/README.md`. CI запускает backend unit tests, ephemeral PostgreSQL RLS integration tests, Better Auth schema migration и static seed checks. Browser QA выполняется отдельным Playwright/axe-core workflow в Chromium: 12 публичных hash-маршрутов на desktop и mobile, mobile navigation, native contact-form validation, 404 и 7 axe audits (desktop/mobile home, classes, contacts + contact form). Для локального запуска browser QA установите pinned test dependencies и Chromium:
+
+```powershell
+npm install --no-save --package-lock=false playwright@1.57.0 axe-core@4.11.0
+npx playwright install chromium
+npm run test:browser
+```
+
+Browser QA использует локальный статический сервер и demo mode: реальные заявки не отправляются, production Pages/API и server-backed login/role journeys не проверяются. Это не pentest, Lighthouse performance/SEO scoring, backup/restore drill или полная проверка всех экранов/состояний доступности.
 
 ## Публикация
 
