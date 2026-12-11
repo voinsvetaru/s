@@ -47,6 +47,8 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const pupilOne = randomUUID();
   const pupilTwo = randomUUID();
   const pupilThree = randomUUID();
+  const pupilPaused = randomUUID();
+  const pupilCompleted = randomUUID();
   const groupId = randomUUID();
   const groupTwoId = randomUUID();
   const sessionId = randomUUID();
@@ -89,8 +91,9 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       );
       await admin.query(
         "INSERT INTO school.pupils (pupil_id, display_name) VALUES " +
-        "($1, 'Synthetic pupil one'), ($2, 'Synthetic pupil two'), ($3, 'Synthetic pupil three')",
-        [pupilOne, pupilTwo, pupilThree]
+        "($1, 'Synthetic pupil one'), ($2, 'Synthetic pupil two'), ($3, 'Synthetic pupil three'), " +
+        "($4, 'Synthetic paused pupil'), ($5, 'Synthetic completed pupil')",
+        [pupilOne, pupilTwo, pupilThree, pupilPaused, pupilCompleted]
       );
       await admin.query(
         "INSERT INTO school.family_guardians (guardian_link_id, family_id, guardian_user_id, relationship_label) VALUES " +
@@ -118,8 +121,8 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       );
       await admin.query(
         "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES " +
-        "($1, $2), ($1, $3), ($4, $5)",
-        [groupId, pupilOne, pupilTwo, groupTwoId, pupilThree]
+        "($1, $2), ($1, $3), ($4, $5), ($1, $6, 'paused'), ($1, $7, 'completed')",
+        [groupId, pupilOne, pupilTwo, groupTwoId, pupilThree, pupilPaused, pupilCompleted]
       );
       await admin.query(
         "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) VALUES " +
@@ -130,8 +133,9 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       );
       await admin.query(
         "INSERT INTO school.attendance_records (attendance_id, session_id, pupil_id, status) VALUES " +
-        "($1, $2, $3, 'present'), ($4, $2, $5, 'absent'), ($6, $7, $8, 'present')",
-        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree]
+        "($1, $2, $3, 'present'), ($4, $2, $5, 'absent'), ($6, $7, $8, 'present'), " +
+        "($9, $2, $10, 'absent'), ($11, $2, $12, 'late')",
+        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree, randomUUID(), pupilPaused, randomUUID(), pupilCompleted]
       );
       await admin.query("COMMIT");
       fixturesCreated = true;
@@ -188,13 +192,13 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       "SELECT pupil_id FROM school.pupils",
       "pupil_id"
     );
-    assert.deepEqual(trainerPupils, [pupilOne, pupilTwo].sort());
+    assert.deepEqual(trainerPupils, [pupilOne, pupilTwo, pupilPaused, pupilCompleted].sort());
     const trainerRoster = await readIds(
       trainer,
       "SELECT pupil_id FROM school.group_memberships",
       "pupil_id"
     );
-    assert.deepEqual(trainerRoster, [pupilOne, pupilTwo].sort());
+    assert.deepEqual(trainerRoster, [pupilOne, pupilTwo, pupilPaused, pupilCompleted].sort());
     const trainerAttendance = await readIds(
       trainer,
       "SELECT pupil_id FROM school.attendance_records",
@@ -257,6 +261,20 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       "VALUES ($1, 'attendance.updated', 'attendance', $2, $3, 'success')",
       [trainer, attendanceCreatedId, randomUUID()]
     );
+
+    for (const [pupilId, membershipStatus] of [[pupilPaused, "paused"], [pupilCompleted, "completed"]]) {
+      await runtime.query("SAVEPOINT " + membershipStatus + "_attendance");
+      await assert.rejects(
+        runtime.query(
+          "INSERT INTO school.attendance_records (session_id, pupil_id, status, recorded_by_user_id) " +
+          "VALUES ($1, $2, 'present', $3)",
+          [sessionId, pupilId, trainer]
+        ),
+        /row-level security/i,
+        "RLS must reject attendance inserts for " + membershipStatus + " memberships"
+      );
+      await runtime.query("ROLLBACK TO SAVEPOINT " + membershipStatus + "_attendance");
+    }
 
     await runtime.query("SAVEPOINT cross_group_attendance");
     await assert.rejects(
@@ -353,10 +371,10 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         app.inject({ method: "GET", url: "/api/v1/me/sessions" }),
         app.inject({ method: "GET", url: "/api/v1/me/groups/" + groupId + "/members" })
       ]);
-      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
+      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo, pupilPaused, pupilCompleted].sort());
       assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupId]);
       assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
-      assert.deepEqual(roster.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
+      assert.deepEqual(roster.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo, pupilPaused, pupilCompleted].sort());
 
       const crossGroupAttendance = await app.inject({
         method: "PATCH",
@@ -365,6 +383,16 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       });
       assert.equal(crossGroupAttendance.statusCode, 404, crossGroupAttendance.body);
       assert.equal(crossGroupAttendance.json().error.code, "NOT_FOUND");
+
+      for (const [pupilId, membershipStatus] of [[pupilPaused, "paused"], [pupilCompleted, "completed"]]) {
+        const denied = await app.inject({
+          method: "PATCH",
+          url: "/api/v1/trainer/attendance",
+          payload: { session_id: sessionId, pupil_id: pupilId, status: "present" }
+        });
+        assert.equal(denied.statusCode, 404, membershipStatus + " membership must not be writable: " + denied.body);
+        assert.equal(denied.json().error.code, "NOT_FOUND");
+      }
     });
 
     await withApp(trainerTwo, async (app) => {
@@ -466,7 +494,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       await adminPool.query("DELETE FROM school.student_identity_links WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree]]);
       await adminPool.query("DELETE FROM school.family_pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree]]);
       await adminPool.query("DELETE FROM school.family_guardians WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
-      await adminPool.query("DELETE FROM school.pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree]]);
+      await adminPool.query("DELETE FROM school.pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree, pupilPaused, pupilCompleted]]);
       await adminPool.query("DELETE FROM school.families WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
       await adminPool.query(
         "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
