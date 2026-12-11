@@ -304,3 +304,39 @@ test("parent cannot create account relationships", async () => {
   assert.equal(pool.calls.some((call) => call.sql.includes("school.can_assign_active_school_role")), false);
   await app.close();
 });
+
+
+test("school directory creation rejects whitespace-only names after normalization", async () => {
+  const pool = fakePool({ roles: ["admin"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  const cases = [
+    { url: "/api/v1/admin/families", payload: { family_label: "  " }, code: "INVALID_LABEL", insert: "INSERT INTO school.families" },
+    { url: "/api/v1/admin/pupils", payload: { display_name: "  " }, code: "INVALID_NAME", insert: "INSERT INTO school.pupils" },
+    { url: "/api/v1/admin/groups", payload: { group_name: "  " }, code: "INVALID_NAME", insert: "INSERT INTO school.training_groups" }
+  ];
+  for (const item of cases) {
+    const response = await app.inject({ method: "POST", url: item.url, payload: item.payload });
+    assert.equal(response.statusCode, 400, response.body);
+    assert.equal(response.json().error.code, item.code);
+    assert.equal(pool.calls.some((call) => call.sql.includes(item.insert)), false);
+  }
+  await app.close();
+});
+
+test("family relationship creation rejects whitespace-only relationship labels", async () => {
+  const pool = fakePool({ roles: ["owner"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-owner-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/family-pupils",
+    payload: {
+      family_id: "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823",
+      pupil_id: pupilId,
+      relationship_label: " "
+    }
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, "INVALID_RELATIONSHIP");
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.family_pupils")), false);
+  await app.close();
+});
