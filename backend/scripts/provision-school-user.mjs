@@ -36,7 +36,7 @@ export function validateProvisionInput(input) {
   if (role !== "owner" && role !== "admin" && confirmation !== "PROVISION " + role.toUpperCase()) {
     throw new Error("Подтверждение не совпало.");
   }
-  return { name, email, role, actorUserId, relationshipId };
+  return { name, email, role, actorUserId, relationshipId, confirmation };
 }
 
 function readHidden(label) {
