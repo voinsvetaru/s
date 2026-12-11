@@ -25,7 +25,7 @@ test("normalizes a valid public lead without trusting client-managed fields", ()
   });
 });
 
-test("accepts email-only contact", () => {
+test("accepts email-only contact and rejects malformed email", () => {
   const result = normalizePublicLead({
     contact_name: "Synthetic",
     email: "test@example.invalid",
@@ -33,6 +33,7 @@ test("accepts email-only contact", () => {
   });
   assert.equal(result.phone, null);
   assert.equal(result.email, "test@example.invalid");
+  assert.throws(() => normalizePublicLead({ contact_name: "Synthetic", email: "not an email", product_id: "P1" }));
 });
 
 test("rejects invalid product and malformed phone", () => {
