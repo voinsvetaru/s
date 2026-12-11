@@ -1,0 +1,25 @@
+{
+  "name": "voinsvetaru-school-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26 <27" },
+  "scripts": {
+    "dev": "node --watch src/server.mjs",
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "check": "node --check src/server.mjs && node --check src/auth.mjs && node --check src/migrate.mjs && npm test",
+    "db:migrate": "node src/migrate.mjs",
+    "auth:migrate": "auth migrate --config ./src/auth.mjs",
+    "auth:generate": "auth generate --config ./src/auth.mjs"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.0",
+    "@fastify/rate-limit": "^10.0.0",
+    "better-auth": "1.7.30",
+    "dotenv": "^17.0.0",
+    "fastify": "^5.6.0",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": { "auth": "1.7.30" }
+}
