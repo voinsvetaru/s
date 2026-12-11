@@ -88,3 +88,11 @@ Workflow `.github/workflows/pages.yml` настроен на push в `main` ил
 - s/data — публичный seed snapshot без личных и операционных записей.
 - Backend runtime data — отдельная PostgreSQL база; никакие живые записи не попадают в GitHub.
 - LEGAL-INFO остаётся отдельным исследованием; технические документы не заявляют юридическое соответствие и не внедряют автоматические legal gates.
+## Current feature checkpoint — 11.12.2026
+
+Feature branch HEAD: 75f2a7180fd71e6a34b9990108e26aaebd61f7e3; PR #1 remains Draft/unmerged; runtime config remains demo. Backend/static CI push and PR workflows all passed on that exact SHA (backend #201/#202, static #292/#293).
+
+The protected workspace includes owner/admin CRM and typed school directory creation/status management, plus parent/student and trainer views. Backend has RLS-scoped family/pupil/group/session/membership/attendance reads, trainer attendance upsert, owner/admin create/update and audited soft-revoke routes. School migrations 001–009, Better Auth session/provisioning integration and PostgreSQL RLS tests pass with synthetic data only.
+
+No cloud/paid resources, real school records, production credentials or deployment. No merge or DNS/Pages change. See backend/README.md for API and operator details.
+
