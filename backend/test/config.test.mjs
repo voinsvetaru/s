@@ -80,6 +80,30 @@ test("production config rejects localhost trusted origins", () => {
   assert.match(result.stderr, /exact non-local HTTPS origins/);
 });
 
+test("production config rejects loopback IP trusted origins", () => {
+  const result = runConfig({
+    TRUSTED_ORIGINS: "https://127.0.0.1,https://api.school.example"
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /exact non-local HTTPS origins/);
+});
+
+test("production config rejects trusted origins that contain a path", () => {
+  const result = runConfig({
+    TRUSTED_ORIGINS: "https://school.example/admin,https://api.school.example"
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /exact non-local HTTPS origins/);
+});
+
+test("production config rejects trusted origins with a trailing slash", () => {
+  const result = runConfig({
+    TRUSTED_ORIGINS: "https://school.example/,https://api.school.example"
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /exact non-local HTTPS origins/);
+});
+
 test("production config requires the Better Auth origin in the trusted-origin allowlist", () => {
   const result = runConfig({
     BETTER_AUTH_URL: "https://auth.school.example",
