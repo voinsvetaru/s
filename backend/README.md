@@ -6,7 +6,7 @@
 ## Implemented
 
 - Node.js 26 LTS + Fastify 5.
-- Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, HttpOnly session cookie and 8-hour expiry baseline. A separate operator-only Better Auth Admin config is imported only by the local provisioning CLI; the HTTP runtime does not mount Admin plugin routes.
+- Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, HttpOnly/SameSite=Lax session cookie, Secure in production, 8-hour expiry and explicit database-backed session validation (cookie cache disabled). A separate operator-only Better Auth Admin config is imported only by the local provisioning CLI; the HTTP runtime does not mount Admin plugin routes.
 - PostgreSQL 17 local Compose stack bootstrapped by the built-in `postgres` operator, plus separate non-superuser roles: `school_owner` for DDL/migrations/data maintenance under an explicit RLS operator policy, `school_auth` for Auth CRUD, `school_runtime` for school API without DDL, role mutation, superuser or RLS bypass.
 - Versioned API: health/readiness, public lead ingress, server identity, owner/admin CRM, RLS-scoped current-user families/pupils/groups/sessions/attendance, group member listing, and trainer attendance update.
 - Lead create + optional booking + audit entry in one PostgreSQL transaction; idempotency key and strict request whitelist.
@@ -85,7 +85,7 @@ Self-signup is disabled. There is no public owner bootstrap endpoint and no defa
 
 `npm run check` runs backend syntax checks and unit/API-injection tests with a fake DB pool. The tests cover input normalization, malformed contacts, invalid product, date/time pairing, honeypot, protected-field rejection, anonymous denial, parent-vs-owner API authorization, stable idempotency and frontend adapter isolation.
 
-`RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS tests against a disposable PostgreSQL database after applying migrations, including public-lead write-only access, guardian/student scope, cross-trainer group isolation, and attendance write permissions. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
+`RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS/auth tests against a disposable PostgreSQL database after applying migrations, including public-lead write-only access, guardian/student scope, cross-trainer group isolation, attendance write permissions, Better Auth account provisioning, same-origin HTTP sign-in, HttpOnly cookie handling, sign-out revocation and expired-session denial. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
 
 The PostgreSQL integration suites test synthetic owner/parent identities, public write-only lead insert, family/pupil/group isolation, trainer cross-group denial, trainer-scoped attendance update/audit, operator Auth account + role provisioning, transaction-local context reset and denied runtime role/DDL operations. They are not a full security audit. Full group/family/student policy tests, production cookie/session tests, password recovery, MFA, email verification, restore drill, accessibility and browser E2E remain future work.
 
