@@ -57,6 +57,8 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const attendanceOne = randomUUID();
   const attendanceTwo = randomUUID();
   const attendanceThree = randomUUID();
+  const attendancePaused = randomUUID();
+  const attendanceCompleted = randomUUID();
   const guardianLinkOne = randomUUID();
   const guardianLinkTwo = randomUUID();
   const familyPupilLinkOne = randomUUID();
@@ -135,7 +137,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         "INSERT INTO school.attendance_records (attendance_id, session_id, pupil_id, status) VALUES " +
         "($1, $2, $3, 'present'), ($4, $2, $5, 'absent'), ($6, $7, $8, 'present'), " +
         "($9, $2, $10, 'absent'), ($11, $2, $12, 'late')",
-        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree, randomUUID(), pupilPaused, randomUUID(), pupilCompleted]
+        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree, attendancePaused, pupilPaused, attendanceCompleted, pupilCompleted]
       );
       await admin.query("COMMIT");
       fixturesCreated = true;
@@ -274,6 +276,14 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         "RLS must reject attendance inserts for " + membershipStatus + " memberships"
       );
       await runtime.query("ROLLBACK TO SAVEPOINT " + membershipStatus + "_attendance");
+    }
+
+    for (const [attendanceId, membershipStatus] of [[attendancePaused, "paused"], [attendanceCompleted, "completed"]]) {
+      const deniedUpdate = await runtime.query(
+        "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
+        [attendanceId]
+      );
+      assert.equal(deniedUpdate.rowCount, 0, "RLS must reject attendance updates for " + membershipStatus + " memberships");
     }
 
     await runtime.query("SAVEPOINT cross_group_attendance");
@@ -485,7 +495,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     runtime.release();
     admin.release();
     if (fixturesCreated) {
-      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, guardianLinkOne, trainerAssignmentOne, studentLinkId, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
+      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, attendancePaused, attendanceCompleted, guardianLinkOne, trainerAssignmentOne, studentLinkId, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
       await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
