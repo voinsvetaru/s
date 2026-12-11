@@ -56,7 +56,7 @@ export function createDataAdapter(runtimeConfig = {}, dependencies = {}) {
       }
     },
 
-    async submitPublicLead(payload) {
+    async submitPublicLead(payload, idempotencyKey = uuid()) {
       if (mode !== "server") throw new Error("Public API adapter is available only in server mode.");
       if (typeof fetchImpl !== "function") throw new Error("Fetch API is unavailable.");
       const response = await fetchImpl(apiBaseUrl + "/api/v1/public/leads", {
@@ -66,7 +66,7 @@ export function createDataAdapter(runtimeConfig = {}, dependencies = {}) {
         cache: "no-store",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": uuid()
+          "Idempotency-Key": idempotencyKey
         },
         body: JSON.stringify(payload)
       });
