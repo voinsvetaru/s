@@ -26,7 +26,7 @@ MVP находится в feature-ветке pass-5-multifunctional-site-2026-12
 ## Архитектура и ограничения
 
 - Статический HTML/CSS/vanilla JS; обязательных runtime npm-пакетов нет.
-- Десять общих JSON seed-наборов BD и s входят в deterministic seed sync: products, pricing options, schedule groups, trainers, FAQ, programs, SEO pages, content plan, analytics catalog и media-assets. Текущий снимок закреплён в data/seed-manifest.json на exact BD commit.
+- Десять общих JSON seed-наборов BD и s синхронизированы из BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97: products, pricing options, schedule groups, trainers, FAQ, programs, SEO pages, content plan, analytics catalog и media-assets. Снимок закреплён в data/seed-manifest.json.
 - Синхронизация BD → s воспроизводится через npm run sync:seed; npm run check включает drift verification по Git blob SHA в data/seed-manifest.json. Public CI проверяет только зафиксированный снимок: он не читает private BD и не узнаёт автоматически о новом BD commit.
 - Рабочие записи хранятся в localStorage текущего браузера. Общей серверной БД и синхронизации между пользователями/устройствами нет.
 - Форма использует UUID lead ID и поля contact_name, source_channel, created_at, updated_at, согласованные с BD lead schema. POST /api/leads — только необязательная интеграционная точка; реальный backend не развёрнут и не проверен.
@@ -42,7 +42,7 @@ MVP находится в feature-ветке pass-5-multifunctional-site-2026-12
 npm run check
 python -m http.server 8080
 
-Откройте http://localhost:8080. CI использует Node.js 22 и запускает node --check и smoke-test. Это не полноценные browser E2E, security tests, Lighthouse или проверка backend.
+Откройте http://localhost:8080. CI использует Node.js 22 и запускает JS syntax check, smoke-test и seed-manifest drift check. Проверка сверяет s snapshot с последним явно одобренным BD commit; она не читает private BD live. Это не полноценные browser E2E, security tests, Lighthouse или проверка backend.
 
 ## Публикация
 

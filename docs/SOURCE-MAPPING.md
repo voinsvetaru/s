@@ -41,3 +41,12 @@ OWNER-CONFIRMED, SOURCE-FACT, HISTORICAL, PROPOSAL, TODO-OWNER, IMPLEMENTED, CI-
 - Snapshot manifest: data/seed-manifest.json.
 - Verification: node scripts/sync-seed.mjs --check.
 - Public s CI has no private BD token; it cannot auto-fetch newer BD commits. Advance snapshot via docs/BD-TO-S-SEED-SYNC.md.
+
+
+## Pass 2 seed snapshot
+
+- Ten shared datasets are synchronized from BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97.
+- See data/seed-manifest.json for Git blob hashes and source metadata.
+- See docs/BD-TO-S-SEED-SYNC.md for the explicit sync and drift-check procedure.
+- Public CI validates the approved manifest only; it has no private BD credential and cannot automatically fetch a newer private branch head.
+- SEO hash_route maps the current SPA router; it does not assert clean-path crawlability.

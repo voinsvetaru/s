@@ -42,9 +42,21 @@
 
 ## Критерий продолжения
 
-Pass 1 завершён в части сквозного аудита, исправлений низкого риска и фиксации дефектов. Следующий этап — Pass 2: данные/продуктовая логика, воспроизводимая BD → s sync, SEO route mapping и source/owner status alignment. Не переписывать MVP. Pass 5 нового цикла остаётся обязательным финальным QA, а не smoke-test.
+Pass 1 и Pass 2 завершены. Следующий этап — Pass 3: backend/Auth/инфраструктура. Не переписывать MVP. Pass 5 нового цикла остаётся обязательным финальным QA, а не smoke-test.
 
 
 ## Pass 2 data status
 
 Десять общих BD → s dataset files синхронизированы на BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97. Source commit и Git blob SHA каждой записи находятся в data/seed-manifest.json. npm run check включает drift verifier. Public CI не подключается к private BD и подтверждает approved snapshot, не latest live BD.
+
+
+## Pass 2 — completed
+
+Branch application/data HEAD: eab3fa59c4e6019df29d77348ed129b4cfba3444.
+- Push CI success: https://github.com/voinsvetaru/s/actions/runs/48694140503
+- Pull request CI success: https://github.com/voinsvetaru/s/actions/runs/48694146482
+- Ten shared seed files and manifest synced from BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97.
+- Added deterministic sync-seed CLI and CI snapshot drift check.
+- Added 12 current SPA SEO hash route bindings and master route record; dynamic page metadata uses SEO registry.
+- P1 public program cards are limited to approved records; P2 price table labelled as a legacy snapshot.
+- Clean URLs, sitemap/canonical, backend, real Auth, browser E2E, Lighthouse and production deployment remain unverified/not implemented.
