@@ -40,6 +40,13 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     mark("insert public lead and audit event under public policy");
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.access_mode', $1, true)", ["public_lead"]);
+    const context = await client.query(
+      "SELECT current_user AS current_user, session_user AS session_user, current_setting('app.access_mode', true) AS access_mode"
+    );
+    mark("runtime transaction context " + JSON.stringify(context.rows[0]));
+    assert.equal(context.rows[0]?.current_user, "school_runtime", "Public route must use the restricted runtime role");
+    assert.equal(context.rows[0]?.session_user, "school_runtime", "Runtime session identity must be preserved");
+    assert.equal(context.rows[0]?.access_mode, "public_lead", "Transaction-local public lead context must be set");
     const inserted = await client.query(
       "INSERT INTO school.leads (idempotency_key, contact_name, phone, product_id, source_channel) " +
       "VALUES ($1, 'Synthetic RLS test', '+7 900 000-00-00', 'P1', 'website') RETURNING lead_id",
