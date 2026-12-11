@@ -149,6 +149,11 @@ for (const route of ["/api/v1/admin/family-guardians", "/api/v1/admin/group-trai
   assert.ok(schoolAccessRoutes.includes(route), "Missing typed account relationship creation route: " + route);
 }
 assert.ok(schoolAccessRoutes.includes("school.can_assign_active_school_role"), "Account assignment must check the pre-provisioned school role inside PostgreSQL");
+const accountLinkMigration = readText("backend/db/migrations/010-admin-account-relationships.sql");
+assert.ok(accountLinkMigration.includes("SECURITY DEFINER") && accountLinkMigration.includes("REVOKE ALL ON FUNCTION"), "Account role assertion must be narrow and non-public");
+assert.ok(accountLinkMigration.includes("GRANT EXECUTE ON FUNCTION school.can_assign_active_school_role(text, text) TO school_runtime"), "Runtime can use only the boolean relationship role assertion");
+assert.ok(serverWorkspace.includes("ID заранее созданной учётной записи"), "Admin forms must explicitly require pre-provisioned accounts");
+
 
 
 
