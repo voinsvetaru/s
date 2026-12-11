@@ -122,8 +122,8 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         [trainerAssignmentOne, groupId, trainer, trainerAssignmentTwo, groupTwoId, trainerTwo]
       );
       await admin.query(
-        "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES " +
-        "($1, $2), ($1, $3), ($4, $5), ($1, $6, 'paused'), ($1, $7, 'completed')",
+        "INSERT INTO school.group_memberships (group_id, pupil_id, status) VALUES " +
+        "($1, $2, 'active'), ($1, $3, 'active'), ($4, $5, 'active'), ($1, $6, 'paused'), ($1, $7, 'completed')",
         [groupId, pupilOne, pupilTwo, groupTwoId, pupilThree, pupilPaused, pupilCompleted]
       );
       await admin.query(
