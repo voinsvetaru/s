@@ -1,0 +1,154 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildApp } from "../src/server.mjs";
+
+function fakePool({ roles = [], rows = [] } = {}) {
+  const calls = [];
+  let connectCount = 0;
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql: String(sql), values });
+      if (String(sql).includes("INSERT INTO school.leads")) {
+        return { rowCount: 1, rows: [{ lead_id: "4f8ebd5a-c0e3-4b8f-a776-2ec571e14b62" }] };
+      }
+      if (String(sql).includes("SELECT role FROM school.user_role_assignments")) {
+        return { rowCount: roles.length, rows: roles.map((role) => ({ role })) };
+      }
+      if (String(sql).includes("SELECT lead_id, contact_name")) return { rowCount: rows.length, rows };
+      if (String(sql).includes("UPDATE school.leads")) {
+        return { rowCount: 1, rows: [{ lead_id: values[1], stage: values[0], updated_at: "2026-12-11T00:00:00.000Z" }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() {}
+  };
+  return {
+    calls,
+    get connectCount() { return connectCount; },
+    async connect() { connectCount += 1; return client; },
+    async query() { return { rowCount: 1, rows: [{ ok: 1 }] }; },
+    async end() {}
+  };
+}
+
+const ownerAuth = {
+  api: {
+    async getSession() {
+      return {
+        user: { id: "synthetic-owner-id", name: "Synthetic Owner", email: "owner@example.invalid" },
+        session: { expiresAt: "2026-12-11T10:00:00.000Z" }
+      };
+    }
+  }
+};
+
+test("health endpoint is available without touching private data", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/healthz" });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), { ok: true });
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
+test("public lead persists through a scoped transaction and creates no client-controlled state", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false, trustedOrigins: ["http://localhost:8080"] });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/public/leads",
+    headers: {
+      origin: "http://localhost:8080",
+      "content-type": "application/json",
+      "idempotency-key": "d2720938-9d9e-4e74-b83a-f5658255fe7f"
+    },
+    payload: {
+      contact_name: "Синтетический тест",
+      phone: "+7 900 000-00-00",
+      product_id: "P1",
+      audience: "Для себя",
+      booking_date: "2026-12-20",
+      booking_time: "18:30"
+    }
+  });
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().accepted, true);
+  assert.equal(response.json().booking_created, true);
+  assert.ok(pool.calls.some((call) => call.sql.includes("set_config('app.access_mode'")));
+  const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO school.leads"));
+  assert.ok(insert);
+  assert.equal(insert.values.includes("owner"), false);
+  assert.equal(insert.values.includes("paid"), false);
+  await app.close();
+});
+
+test("unknown and protected client fields are rejected before database access", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/public/leads",
+    payload: {
+      contact_name: "Synthetic",
+      phone: "+7 900 000-00-00",
+      product_id: "P1",
+      stage: "paid",
+      role: "owner"
+    }
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
+test("honeypot requests are accepted without database writes", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/public/leads",
+    payload: {
+      contact_name: "Bot",
+      phone: "+7 900 000-00-00",
+      product_id: "P1",
+      website: "https://spam.example"
+    }
+  });
+  assert.equal(response.statusCode, 202);
+  assert.deepEqual(response.json(), { accepted: true });
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
+test("private endpoints deny anonymous requests", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/api/v1/admin/leads" });
+  assert.equal(response.statusCode, 401);
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
+test("parent role cannot read the owner-only leads collection", async () => {
+  const pool = fakePool({ roles: ["parent"] });
+  const parentAuth = {
+    api: { async getSession() { return { user: { id: "synthetic-parent-id", name: "Parent", email: "p@example.invalid" } }; } }
+  };
+  const app = await buildApp({ dbPool: pool, authInstance: parentAuth, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/api/v1/admin/leads" });
+  assert.equal(response.statusCode, 403);
+  assert.equal(pool.calls.some((call) => call.sql.includes("SELECT lead_id, contact_name")), false);
+  await app.close();
+});
+
+test("owner role reads scoped leads after server-derived session identity", async () => {
+  const pool = fakePool({ roles: ["owner"], rows: [{ lead_id: "4f8ebd5a-c0e3-4b8f-a776-2ec571e14b62", contact_name: "Synthetic" }] });
+  const app = await buildApp({ dbPool: pool, authInstance: ownerAuth, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/api/v1/admin/leads" });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().items.length, 1);
+  const contextCall = pool.calls.find((call) => call.sql.includes("set_config('app.user_id'"));
+  assert.deepEqual(contextCall.values, ["synthetic-owner-id"]);
+  await app.close();
+});
