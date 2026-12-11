@@ -457,7 +457,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     runtime.release();
     admin.release();
     if (fixturesCreated) {
-      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
+      await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, guardianLinkOne, trainerAssignmentOne, studentLinkId, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
       await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
