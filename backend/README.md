@@ -58,7 +58,7 @@ The CLI prompts for name, e-mail, school role, related family/group/pupil ID and
 
 The temporary password is entered twice with terminal echo disabled (minimum 16 characters). It is passed to Better Auth's server-side create-user API, which hashes/stores the credential. It is never included in CLI arguments, Git, or output. Share it with the recipient through a separate secure channel; password reset delivery is not yet implemented.
 
-The school role and relation row are written in one DB transaction and an audit event is recorded. The Better Auth account is created immediately before that transaction; if the school transaction fails, the account remains unassigned and therefore has no school data access. The script prints that status and does not grant partial access.
+The school role and relation row are written in one DB transaction and an audit event is recorded. The Better Auth account is created immediately before that transaction; if the school transaction fails, the account remains unassigned and therefore has no school data access. The script prints that status and does not grant partial access. It does not automatically ban or delete the unassigned Auth account; an operator must review and remove/ban it manually.
 
 Important separation:
 - Better Auth's internal role is always `user` for this script.
