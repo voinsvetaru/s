@@ -6,14 +6,16 @@
 ## Implemented
 
 - Node.js 26 LTS + Fastify 5.
-- Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, session cookie and 8-hour expiry baseline.
+- Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, HttpOnly session cookie and 8-hour expiry baseline. A separate operator-only Better Auth Admin config is imported only by the local provisioning CLI; the HTTP runtime does not mount Admin plugin routes.
 - PostgreSQL 17 local Compose stack bootstrapped by the built-in `postgres` operator, plus separate non-superuser roles: `school_owner` for DDL/migrations/data maintenance under an explicit RLS operator policy, `school_auth` for Auth CRUD, `school_runtime` for school API without DDL, role mutation, superuser or RLS bypass.
-- Versioned API: health/readiness, `/api/v1/public/leads`, `/api/v1/me`, owner/admin lead list and stage update.
+- Versioned API: health/readiness, public lead ingress, server identity, owner/admin CRM, RLS-scoped current-user families/pupils/groups/sessions/attendance, group member listing, and trainer attendance update.
 - Lead create + optional booking + audit entry in one PostgreSQL transaction; idempotency key and strict request whitelist.
 - Forced RLS for role assignments, leads, bookings and audit; transaction-local user/access context.
 - Static site adapters: `demo` remains local-only; `server` avoids localStorage, sends public leads to API and does not silently fall back when server fails.
 - Server workspace login/logout and owner/admin lead screen; server-derived role capability; CRM stages saved through API. Unsupported parent/trainer/student portals intentionally remain unavailable.
-- PostgreSQL integration test and a dedicated GitHub Actions workflow.
+- Terminal-only account provisioning with hidden password input, explicit operator confirmation, separate school roles, relationship link + audit transaction.
+- Partial unique indexes for active roles, guardian links and trainer assignments.
+- PostgreSQL integration tests for family/pupil/trainer scoping and a dedicated GitHub Actions workflow.
 
 ## Local setup (Windows PowerShell)
 
@@ -40,6 +42,30 @@ For local server-mode testing, edit the public `assets/js/runtime-config.js` to 
 
 Health checks: `http://127.0.0.1:4010/healthz` and `http://127.0.0.1:4010/readyz`.
 
+## Controlled user provisioning (Windows PowerShell)
+
+This command is local/operator-only; there is no public owner bootstrap or registration endpoint.
+
+1. Ensure the local PostgreSQL database is running and migrations (including Better Auth schema) are applied.
+2. Set `MIGRATION_DATABASE_URL` to the non-superuser `school_owner` connection in the ignored `.env`. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and exact `TRUSTED_ORIGINS` too.
+3. From `backend/`, run:
+
+```powershell
+npm run user:provision
+```
+
+The CLI prompts for name, e-mail, school role, related family/group/pupil ID and the current owner/admin operator ID. For the very first owner only, leave the operator ID empty; the command verifies no active school owner exists and requires the exact phrase `GRANT SCHOOL OWNER`. Later grants must be approved by an active school owner/admin and have role-specific confirmation. Trainer requires an active group UUID; parent requires an active family UUID; student requires an active pupil UUID.
+
+The temporary password is entered twice with terminal echo disabled (minimum 16 characters). It is passed to Better Auth's server-side create-user API, which hashes/stores the credential. It is never included in CLI arguments, Git, or output. Share it with the recipient through a separate secure channel; password reset delivery is not yet implemented.
+
+The school role and relation row are written in one DB transaction and an audit event is recorded. The Better Auth account is created immediately before that transaction; if the school transaction fails, the account remains unassigned and therefore has no school data access. The script prints that status and does not grant partial access.
+
+Important separation:
+- Better Auth's internal role is always `user` for this script.
+- School roles (`owner/admin/trainer/parent/student`) live in `school.user_role_assignments`.
+- Parent/trainer/student data scope comes from family/pupil/group relationship rows and database RLS, never from the internal Better Auth role.
+- `auth-operator.mjs` is used only by the CLI and schema migration; the public API imports `auth.mjs` without the Admin plugin.
+
 ## Database identities and migration rules
 
 - `postgres` is used only during local Docker/CI bootstrap. The HTTP service never connects as this built-in superuser.
@@ -59,7 +85,7 @@ Self-signup is disabled. There is no public owner bootstrap endpoint and no defa
 
 `npm run check` runs backend syntax checks and unit/API-injection tests with a fake DB pool. The tests cover input normalization, malformed contacts, invalid product, date/time pairing, honeypot, protected-field rejection, anonymous denial, parent-vs-owner API authorization, stable idempotency and frontend adapter isolation.
 
-`RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS test against a disposable PostgreSQL database after applying migrations. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
+`RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS tests against a disposable PostgreSQL database after applying migrations, including public-lead write-only access, guardian/student scope, cross-trainer group isolation, and attendance write permissions. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
 
 The PostgreSQL integration slice tests synthetic owner/parent identities, public lead insert, isolation, transaction-local context reset, staff audit writes and denied role/DDL operations. It is not a full security audit. Full group/family/student policy tests, production cookie/session tests, password recovery, MFA, email verification, restore drill, accessibility and browser E2E remain future work.
 
@@ -67,8 +93,8 @@ The PostgreSQL integration slice tests synthetic owner/parent identities, public
 
 - No cloud/server resources, paid resources, production domain changes or deployment.
 - No production credentials or real student/family/contact data.
-- No pupil/family/group/membership/attendance modules or their RLS policies.
-- No invitation-management UI, email delivery, password reset, MFA or email verification.
+- Family/pupil/group/session/attendance tables and RLS exist. Authenticated read/attendance routes are implemented, but full CRUD, guardian invitations and complete parent/student/trainer portals remain incomplete.
+- No invitation UI/email delivery, password reset, MFA or email verification. Operator CLI account provisioning is implemented.
 - No payment gateway, file uploads, external CRM/SMS/email/analytics integrations.
 - Process-local rate limiting needs shared storage/edge protection before a multi-instance production deployment.
 - No legal compliance conclusion or automatic legal gate is introduced.
