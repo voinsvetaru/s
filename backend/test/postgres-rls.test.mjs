@@ -20,6 +20,13 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
   const client = await runtimePool.connect();
 
   try {
+    const operatorFlags = await adminPool.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
+    assert.equal(operatorFlags.rows[0]?.rolsuper, false, "Migration/operator connection must not be superuser");
+    assert.equal(operatorFlags.rows[0]?.rolbypassrls, false, "Migration/operator connection must not bypass RLS");
+    const runtimeFlags = await runtimePool.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
+    assert.equal(runtimeFlags.rows[0]?.rolsuper, false, "Runtime connection must not be superuser");
+    assert.equal(runtimeFlags.rows[0]?.rolbypassrls, false, "Runtime connection must not bypass RLS");
+
     await adminPool.query(
       "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
       "($1, 'owner', 'school', 'ci-fixture'), ($2, 'parent', 'school', 'ci-fixture')",
