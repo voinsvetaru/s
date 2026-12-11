@@ -128,6 +128,53 @@ async function ensureRelationship(pool, role, relationshipId) {
   }
 }
 
+async function recheckGrantInsideTransaction(client, data) {
+  if (!data.actorUserId) {
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('voinsvetaru:first-school-owner'))"
+    );
+    const ownerCount = await client.query(
+      "SELECT count(*)::int AS count FROM school.user_role_assignments " +
+      "WHERE role = 'owner' AND scope_type = 'school' AND revoked_at IS NULL"
+    );
+    if (ownerCount.rows[0]?.count !== 0) {
+      throw new Error("Первичный owner уже создан другим оператором.");
+    }
+  } else {
+    const actor = await client.query(
+      'SELECT ura.assignment_id FROM school.user_role_assignments ura ' +
+      'JOIN auth."user" u ON u.id = ura.user_id ' +
+      "WHERE ura.user_id = $1 AND ura.scope_type = 'school' AND ura.revoked_at IS NULL " +
+      "AND ura.role IN ('owner', 'admin') AND COALESCE(u.banned, false) = false " +
+      "LIMIT 1 FOR UPDATE OF ura",
+      [data.actorUserId]
+    );
+    if (!actor.rowCount) {
+      throw new Error("Полномочия owner/admin были отозваны до завершения операции.");
+    }
+  }
+
+  if (data.role === "trainer") {
+    const group = await client.query(
+      "SELECT group_id FROM school.training_groups WHERE group_id = $1 AND status = 'active' FOR SHARE",
+      [data.relationshipId]
+    );
+    if (!group.rowCount) throw new Error("Группа стала недоступна до завершения назначения.");
+  } else if (data.role === "parent") {
+    const family = await client.query(
+      "SELECT family_id FROM school.families WHERE family_id = $1 AND status = 'active' FOR SHARE",
+      [data.relationshipId]
+    );
+    if (!family.rowCount) throw new Error("Семья стала недоступна до завершения назначения.");
+  } else if (data.role === "student") {
+    const pupil = await client.query(
+      "SELECT pupil_id FROM school.pupils WHERE pupil_id = $1 AND status = 'active' FOR SHARE",
+      [data.relationshipId]
+    );
+    if (!pupil.rowCount) throw new Error("Ученик стал недоступен до завершения назначения.");
+  }
+}
+
 export async function provisionSchoolUser({ authApi, pool, input, password }) {
   if (!authApi || !pool) throw new Error("Auth API and operator pool are required.");
   if (typeof password !== "string" || password.length < 16 || password.length > 128) {
@@ -161,6 +208,7 @@ export async function provisionSchoolUser({ authApi, pool, input, password }) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      await recheckGrantInsideTransaction(client, data);
       const assignment = await client.query(
         "INSERT INTO school.user_role_assignments " +
         "(user_id, role, scope_type, scope_id, granted_by) " +
