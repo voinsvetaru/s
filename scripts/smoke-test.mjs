@@ -47,6 +47,14 @@ for (const token of [
 
 const html = readText("index.html");
 
+
+assert.ok(app.includes("lead_id: uuid()"), "Lead identifier must be a UUID for the BD lead schema");
+assert.ok(app.includes("contact_name: String(data.get(\"name\")"), "Lead payload must use schema property contact_name");
+assert.ok(app.includes('source_channel: "website"'), "Lead payload must use schema property source_channel");
+assert.ok(app.includes("updated_at: createdAt"), "Lead payload must include updated_at");
+assert.ok(app.includes('state.faq.filter(item => item.public_status === "published")'), "Public FAQ must not render draft or archived entries");
+assert.ok(!app.includes('lead_id: uid("lead")'), "Legacy non-UUID lead IDs must not be generated");
+
 const homeStart = app.indexOf("function renderHome()");
 const masterStart = app.indexOf("function renderMaster()");
 assert.ok(homeStart >= 0 && masterStart > homeStart, "Home renderer must exist");

@@ -46,6 +46,14 @@ const currency = (value, code = "RUB") => {
   catch { return String(value || 0) + " " + code; }
 };
 const uid = prefix => prefix + "-" + Math.random().toString(36).slice(2, 10);
+
+const uuid = () => {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+    const value = Math.random() * 16 | 0;
+    return (char === "x" ? value : (value & 3 | 8)).toString(16);
+  });
+};
 const currentRoute = () => {
   const raw = (location.hash || "#/home").replace(/^#\/?/, "");
   return decodeURIComponent(raw.split("?")[0] || "home");
@@ -373,9 +381,11 @@ function renderGallery() {
 }
 
 function renderFaq() {
+  const publicFaq = state.faq.filter(item => item.public_status === "published");
   return pageHero("ВОПРОСЫ И ОТВЕТЫ", "Частые вопросы", "Ответы о пробной тренировке, расписании, программах и формате школы.") +
     '<section class="site-section"><div class="container faq-list">' +
-    state.faq.map((item, index) => '<details class="faq-entry" ' + (index === 0 ? "open" : "") + '><summary>' + escapeHtml(item.question) + '</summary><div>' + escapeHtml(item.answer) + '</div></details>').join("") +
+    (publicFaq.length ? publicFaq.map((item, index) => '<details class="faq-entry" ' + (index === 0 ? "open" : "") + '><summary>' + escapeHtml(item.question) + '</summary><div>' + escapeHtml(item.answer) + '</div></details>').join("") :
+      '<p class="workspace-empty">Ответы на вопросы скоро появятся.</p>') +
     '</div></section>';
 }
 
@@ -420,10 +430,10 @@ const moduleDefinitions = {
     title: "Обращения", collection: "leads", idField: "lead_id",
     description: "Запись на пробное занятие, консультации и входящие обращения.",
     fields: [
-      ["name", "Имя", "text"], ["phone", "Телефон", "text"], ["email", "E-mail", "email"],
+      ["contact_name", "Имя", "text"], ["phone", "Телефон", "text"], ["email", "E-mail", "email"],
       ["product_id", "Продукт", "select", ["P1","P2","P3","P4","P5"]],
       ["audience", "Для кого", "text"], ["stage", "Этап", "select", ["new","contacted","trial_booked","consultation_booked","offer_sent","paid","lost"]],
-      ["source", "Источник", "text"], ["message", "Сообщение", "textarea"], ["created_at", "Дата создания", "text"]
+      ["source_channel", "Источник", "select", ["website","telegram","vk","max","phone","referral","other"]], ["message", "Сообщение", "textarea"], ["created_at", "Дата создания", "text"], ["updated_at", "Обновлено", "text"]
     ]
   },
   bookings: {
@@ -884,9 +894,10 @@ function importBackup(file) {
 
 async function submitLead(form) {
   const data = new FormData(form);
+  const createdAt = new Date().toISOString();
   const payload = {
-    lead_id: uid("lead"),
-    name: String(data.get("name") || "").trim(),
+    lead_id: uuid(),
+    contact_name: String(data.get("name") || "").trim(),
     phone: String(data.get("phone") || "").trim(),
     product_id: String(data.get("product_id") || form.dataset.product || "P1"),
     audience: String(data.get("audience") || ""),
@@ -894,20 +905,16 @@ async function submitLead(form) {
     booking_time: String(data.get("booking_time") || ""),
     message: String(data.get("message") || ""),
     stage: "new",
-    source: "website",
-    created_at: new Date().toISOString()
+    source_channel: "website",
+    guardian_contact_required: ["Для ребёнка", "Для семьи"].includes(String(data.get("audience") || "")),
+    created_at: createdAt,
+    updated_at: createdAt
   };
-  if (!payload.name || !payload.phone) {
+  if (!payload.contact_name || !payload.phone) {
     showToast("Заполните имя и телефон");
     return;
   }
-  state.leads.push(payload);
-  if (payload.booking_date || payload.booking_time) {
-    state.bookings.push({ booking_id: uid("booking"), lead_id: payload.lead_id, name: payload.name, phone: payload.phone,
-      product_id: payload.product_id, booking_date: payload.booking_date, booking_time: payload.booking_time,
-      status: "new", notes: payload.message });
-  }
-  saveState();
+
   const apiBase = String(state.settings.apiBaseUrl || "").trim().replace(/\/+$/, "");
   if (apiBase) {
     try {
@@ -922,14 +929,34 @@ async function submitLead(form) {
       return;
     } catch (error) {
       console.warn("Lead API unavailable", error);
-      showToast("API не ответил. Заявка сохранена локально; откроется письмо.");
+      showToast("API не ответил. Используется локальный демонстрационный режим и письмо.");
     }
-  } else {
-    showToast("Заявка сохранена в этом браузере. Открываем письмо для отправки.");
+  }
+
+  const leadsBefore = state.leads.slice();
+  const bookingsBefore = state.bookings.slice();
+  state.leads.push(payload);
+  if (payload.booking_date || payload.booking_time) {
+    state.bookings.push({ booking_id: uid("booking"), lead_id: payload.lead_id, name: payload.contact_name, phone: payload.phone,
+      product_id: payload.product_id, booking_date: payload.booking_date, booking_time: payload.booking_time,
+      status: "new", notes: payload.message });
+  }
+  const locallySaved = saveState();
+  if (!locallySaved) {
+    state.leads = leadsBefore;
+    state.bookings = bookingsBefore;
+  }
+
+  if (!apiBase) {
+    showToast(locallySaved
+      ? "Заявка сохранена в этом браузере. Открываем письмо."
+      : "Не удалось сохранить заявку в браузере. Можно отправить её письмом.");
+  } else if (!locallySaved) {
+    showToast("Локальное сохранение недоступно. Можно отправить обращение письмом.");
   }
   const subject = encodeURIComponent("Обращение в школу «Воин Света» — " + payload.product_id);
   const body = encodeURIComponent(
-    "Имя: " + payload.name + "\nТелефон: " + payload.phone + "\nНаправление: " + payload.product_id +
+    "Имя: " + payload.contact_name + "\nТелефон: " + payload.phone + "\nНаправление: " + payload.product_id +
     "\nДля кого: " + payload.audience + "\nКомментарий: " + payload.message
   );
   location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
