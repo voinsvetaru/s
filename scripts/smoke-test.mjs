@@ -10,7 +10,7 @@ const required = [
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
-  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/auth-operator.mjs", "backend/src/school-access-routes.mjs", "backend/src/lead-contract.mjs", "backend/src/config.mjs", "backend/src/db.mjs", "backend/src/migrate.mjs", "backend/db/init/001-local-roles.sql", "backend/db/migrations/001-school-leads-and-access.sql", "backend/db/migrations/002-dedicated-operator-rls.sql", "backend/db/migrations/003-family-pupil-group-rls.sql", "backend/db/migrations/004-provisioning-uniqueness.sql", "backend/db/migrations/005-trainer-attendance-audit.sql", "backend/db/migrations/006-student-identity-unique.sql", "backend/db/migrations/007-trainer-attendance-insert.sql", "backend/db/migrations/008-admin-school-create.sql", "backend/db/migrations/009-admin-school-update.sql", "backend/scripts/provision-school-user.mjs", "backend/test/provision-user.test.mjs", "backend/test/provision-user-postgres.test.mjs", "backend/test/admin-school-crud-postgres.test.mjs", "backend/test/admin-timezone.test.mjs", "backend/test/auth-session-postgres.test.mjs", "backend/test/school-access-routes.test.mjs", "backend/test/postgres-rls.test.mjs", "backend/test/family-group-rls.test.mjs", ".github/workflows/backend-ci.yml",
+  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/auth-operator.mjs", "backend/src/school-access-routes.mjs", "backend/src/lead-contract.mjs", "backend/src/config.mjs", "backend/src/db.mjs", "backend/src/migrate.mjs", "backend/db/init/001-local-roles.sql", "backend/db/migrations/001-school-leads-and-access.sql", "backend/db/migrations/002-dedicated-operator-rls.sql", "backend/db/migrations/003-family-pupil-group-rls.sql", "backend/db/migrations/004-provisioning-uniqueness.sql", "backend/db/migrations/005-trainer-attendance-audit.sql", "backend/db/migrations/006-student-identity-unique.sql", "backend/db/migrations/007-trainer-attendance-insert.sql", "backend/db/migrations/008-admin-school-create.sql", "backend/db/migrations/009-admin-school-update.sql", "backend/db/migrations/010-admin-account-relationships.sql", "backend/scripts/provision-school-user.mjs", "backend/test/provision-user.test.mjs", "backend/test/provision-user-postgres.test.mjs", "backend/test/admin-school-crud-postgres.test.mjs", "backend/test/admin-timezone.test.mjs", "backend/test/auth-session-postgres.test.mjs", "backend/test/school-access-routes.test.mjs", "backend/test/postgres-rls.test.mjs", "backend/test/family-group-rls.test.mjs", ".github/workflows/backend-ci.yml",
   "assets/media-gallery.json", "package.json"
 ];
 for (const path of required) assert.ok(existsSync(new URL(path, root)), "Missing file: " + path);
@@ -137,6 +137,11 @@ assert.ok(schoolAccessRoutes.includes("/api/v1/me/family-pupils"), "Admin relati
 assert.ok(schoolAccessRoutes.includes("/api/v1/me/family-guardians"), "Admin relation list must include guardian links");
 assert.ok(schoolAccessRoutes.includes("/api/v1/me/group-trainer-assignments"), "Admin relation list must include trainer assignments");
 assert.ok(schoolAccessRoutes.includes("/api/v1/me/student-identities"), "Admin relation list must include student identity links");
+for (const route of ["/api/v1/admin/family-guardians", "/api/v1/admin/group-trainer-assignments", "/api/v1/admin/student-identities"]) {
+  assert.ok(schoolAccessRoutes.includes(route), "Missing typed account relationship creation route: " + route);
+}
+assert.ok(schoolAccessRoutes.includes("school.can_assign_active_school_role"), "Account assignment must check the pre-provisioned school role inside PostgreSQL");
+
 
 
 assert.ok(serverWorkspace.includes("/api/v1/me/families") && serverWorkspace.includes("/api/v1/me/attendance"), "Family/student portal must load scoped records");
