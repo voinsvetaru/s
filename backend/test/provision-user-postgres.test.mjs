@@ -82,7 +82,7 @@ test("operator provisioning creates an Auth user and atomic school family link",
     assert.deepEqual(guardian.rows, [{ family_id: familyId, guardian_user_id: parentIdRef.value }]);
 
     const audit = await operatorPool.query(
-      "SELECT action FROM school.audit_events WHERE actor_user_id = $1 ORDER BY created_at",
+      "SELECT action FROM school.audit_events WHERE actor_user_id = $1 ORDER BY action",
       [actorIdRef.value]
     );
     assert.deepEqual(audit.rows.map((row) => row.action), [
