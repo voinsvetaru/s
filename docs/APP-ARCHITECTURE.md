@@ -53,9 +53,11 @@ Supabase project WARCHESS2 относится к отдельному проду
 
 ## SEO и deployment
 
-- Текущие URL — hash routes (#/...), а seo-pages.json содержит path routes (/about/, /kitai/ и т. п.). Соответствие не реализовано.
-- /privacy/ и /offer/ присутствуют в SEO dataset, но отсутствуют в public router.
-- В index.html есть общий title/description/OG metadata; canonical, sitemap, robots, structured data и уникальные crawlable page URLs не подтверждены.
+- Текущая навигация работает через hash routes (#/...). SEO registry хранит path и optional hash_route; 12 действующих SPA routes связаны с SEO-записями, включая master.
+- renderPublic использует SEO registry для document.title, meta description, og:title, og:description и robots.
+- Все записи сейчас draft/noindex, поэтому robots остаётся noindex,nofollow до явного редакционного статуса index + published. Это SEO metadata, а не legal gate.
+- /privacy/ и /offer/ остаются SEO drafts без hash_route и без реализованных страниц.
+- Hash mapping не создаёт clean URLs и отдельные indexable HTML pages. canonical, sitemap, structured data и crawler crawlability не реализованы/не проверены.
 - GitHub Pages workflow есть в feature branch, но merge/deployment/Settings/target URL не проверены.
 
 ## Проверки
