@@ -1,5 +1,6 @@
 const allowedProducts = new Set(["GENERAL", "P1", "P2", "P3", "P4", "P5"]);
 const phonePattern = /^[+0-9(). -]{7,32}$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export const publicLeadSchema = {
@@ -37,9 +38,7 @@ export function normalizePublicLead(input) {
   if (!allowedProducts.has(productId)) throw new TypeError("Неизвестный продукт.");
   if (!phone && !email) throw new TypeError("Укажите телефон или e-mail.");
   if (phone && !phonePattern.test(phone)) throw new TypeError("Проверьте номер телефона.");
-  if (email && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)) {
-    throw new TypeError("Проверьте e-mail.");
-  }
+  if (email && (!emailPattern.test(email) || email.length > 254)) throw new TypeError("Проверьте e-mail.");
   if (audience.length > 60 || message.length > 2000) throw new TypeError("Слишком длинное поле.");
   if (Boolean(bookingDate) !== Boolean(bookingTime)) throw new TypeError("Дата и время записи должны быть указаны вместе.");
   if (bookingDate) {
