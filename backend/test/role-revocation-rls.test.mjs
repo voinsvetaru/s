@@ -49,6 +49,7 @@ test("revoking a school role immediately disables still-active relationship acce
   const trainerAssignmentId = randomUUID();
   const studentLinkId = randomUUID();
   const apps = [];
+  const fixtureClient = await operatorPool.connect();
   let fixturesCreated = false;
 
   const withApp = async (userId, callback) => {
@@ -63,56 +64,56 @@ test("revoking a school role immediately disables still-active relationship acce
   };
 
   try {
-    await operatorPool.query("BEGIN");
+    await fixtureClient.query("BEGIN");
     try {
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
         "($1, 'parent', 'school', 'ci-role-revocation'), " +
         "($2, 'trainer', 'school', 'ci-role-revocation'), " +
         "($3, 'student', 'school', 'ci-role-revocation')",
         [parentId, trainerId, studentId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.families (family_id, family_label) VALUES ($1, 'Synthetic role-revocation family')",
         [familyId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.pupils (pupil_id, display_name) VALUES ($1, 'Synthetic role-revocation pupil')",
         [pupilId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.family_guardians (guardian_link_id, family_id, guardian_user_id, relationship_label) " +
         "VALUES ($1, $2, $3, 'parent')",
         [guardianLinkId, familyId, parentId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.family_pupils (family_pupil_link_id, family_id, pupil_id, relationship_label) " +
         "VALUES ($1, $2, $3, 'child')",
         [familyPupilLinkId, familyId, pupilId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.student_identity_links (student_link_id, user_id, pupil_id) VALUES ($1, $2, $3)",
         [studentLinkId, studentId, pupilId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.training_groups (group_id, group_name) VALUES ($1, 'Synthetic role-revocation group')",
         [groupId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.group_trainer_assignments (trainer_assignment_id, group_id, trainer_user_id) " +
         "VALUES ($1, $2, $3)",
         [trainerAssignmentId, groupId, trainerId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.group_memberships (group_id, pupil_id, status) VALUES ($1, $2, 'active')",
         [groupId, pupilId]
       );
-      await operatorPool.query(
+      await fixtureClient.query(
         "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) " +
         "VALUES ($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z')",
         [sessionId, groupId]
       );
-      await operatorPool.query("COMMIT");
+      await fixtureClient.query("COMMIT");
       fixturesCreated = true;
     } catch (error) {
       await operatorPool.query("ROLLBACK");
@@ -209,6 +210,7 @@ test("revoking a school role immediately disables still-active relationship acce
     for (const app of apps) {
       try { await app.close(); } catch { /* Preserve the originating test failure. */ }
     }
+    fixtureClient.release();
     if (fixturesCreated) {
       await operatorPool.query(
         "DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])",
