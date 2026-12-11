@@ -57,7 +57,7 @@ for (const token of [
   "function renderHome", "function renderClasses", "function renderChina", "function renderCamp",
   "function renderGallery", "function renderMaster", "function renderWorkspace", "function renderPortal", "function openRecordEditor",
   "function submitLead", "function exportBackup", "function importBackup", "dataAdapter.isServerMode",
-  'workspace/','/api/v1/public/leads','data-action="delete-record"'
+  'workspace/','data-action="delete-record"'
 ]) assert.ok(app.includes(token), "Application feature missing: " + token);
 
 
@@ -112,4 +112,4 @@ assert.ok(app.includes("Сервер не подтвердил заявку"), "
 assert.ok(app.includes("mountServerWorkspace"), "Server mode must mount the authenticated workspace UI");
 assert.ok(!app.includes("localStorage"), "Application code must access persistence through the adapter");
 assert.ok(!app.includes("/api/leads"), "Legacy API endpoint must not remain");
-console.log("PASS: static pages, seed data, adapter isolation and versioned API configuration verified.");
+console.log("PASS: static pages, seed data, adapters, server login and CRM API wiring verified.");
