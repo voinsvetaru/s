@@ -1,0 +1,38 @@
+name: Browser, mobile and accessibility QA
+
+on:
+  push:
+    branches: ["pass-5-multifunctional-site-2026-12-11"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned browser test dependencies
+        run: npm install --no-save --package-lock=false playwright@1.57.0 axe-core@4.11.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop, mobile and accessibility checks
+        run: npm run test:browser
+      - name: Upload accessibility report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-report
+          path: artifacts/accessibility.json
+          if-no-files-found: warn
+          retention-days: 14
