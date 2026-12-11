@@ -181,24 +181,35 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(group.statusCode, 201, group.body);
     created.groupId = group.json().item.group_id;
 
-    const guardian = await operatorPool.query(
-      "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) " +
-      "VALUES ($1, $2, 'parent') RETURNING guardian_link_id",
-      [created.familyId, parentId]
-    );
-    created.guardianLinkId = guardian.rows[0].guardian_link_id;
-    const trainerAssignment = await operatorPool.query(
-      "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) " +
-      "VALUES ($1, $2) RETURNING trainer_assignment_id",
-      [created.groupId, trainerId]
-    );
-    created.trainerAssignmentId = trainerAssignment.rows[0].trainer_assignment_id;
-    const studentIdentity = await operatorPool.query(
-      "INSERT INTO school.student_identity_links (user_id, pupil_id) " +
-      "VALUES ($1, $2) RETURNING student_link_id",
-      [studentId, created.pupilId]
-    );
-    created.studentLinkId = studentIdentity.rows[0].student_link_id;
+    const wrongRoleGuardian = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/family-guardians",
+      payload: { family_id: created.familyId, guardian_user_id: studentId, relationship_label: "parent" }
+    });
+    assert.equal(wrongRoleGuardian.statusCode, 404, wrongRoleGuardian.body);
+    const guardian = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/family-guardians",
+      payload: { family_id: created.familyId, guardian_user_id: parentId, relationship_label: "parent" }
+    });
+    assert.equal(guardian.statusCode, 201, guardian.body);
+    created.guardianLinkId = guardian.json().item.guardian_link_id;
+
+    const trainerAssignment = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-trainer-assignments",
+      payload: { group_id: created.groupId, trainer_user_id: trainerId }
+    });
+    assert.equal(trainerAssignment.statusCode, 201, trainerAssignment.body);
+    created.trainerAssignmentId = trainerAssignment.json().item.trainer_assignment_id;
+
+    const studentIdentity = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/student-identities",
+      payload: { user_id: studentId, pupil_id: created.pupilId }
+    });
+    assert.equal(studentIdentity.statusCode, 201, studentIdentity.body);
+    created.studentLinkId = studentIdentity.json().item.student_link_id;
 
     const membership = await adminApp.inject({
       method: "POST",
@@ -362,10 +373,12 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.deepEqual(audit.rows.map((row) => row.action).sort(), [
       "school.family.created",
       "school.family.updated",
+      "school.family_guardian.linked",
       "school.family_pupil.linked",
       "school.family_guardian.revoked",
       "school.family_pupil.revoked",
       "school.group.created",
+      "school.group_trainer_assignment.linked",
       "school.group_trainer_assignment.revoked",
       "school.group.updated",
       "school.group_membership.created",
@@ -374,6 +387,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
       "school.group_session.updated",
       "school.pupil.created",
       "school.pupil.updated",
+      "school.student_identity.linked",
       "school.student_identity.revoked"
     ].sort());
 
