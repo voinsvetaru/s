@@ -98,33 +98,34 @@ The PostgreSQL integration suites test synthetic owner/parent identities, public
 - No payment gateway, file uploads, external CRM/SMS/email/analytics integrations.
 - Process-local rate limiting needs shared storage/edge protection before a multi-instance production deployment.
 - No legal compliance conclusion or automatic legal gate is introduced.
-## Latest verified CRUD / RLS checkpoint — 11.12.2026
 
-Exact s feature HEAD: 75f2a7180fd71e6a34b9990108e26aaebd61f7e3. PR #1 OPEN / Draft / not merged. All four static/backend push/PR workflows succeeded:
-- Backend push #201: 48799416389
-- Static push #292: 48799416463
-- Backend PR #202: 48799427704
-- Static PR #293: 48799427768
+## Latest verified backend checkpoint — 11.12.2026
 
-### Implemented API surface
-- Public lead creation, health/readiness, Better Auth sign-in/session and current identity.
-- Owner/admin leads list and stage update.
-- RLS-scoped current-user reads: pupils, families, groups, group members, group sessions, group memberships and attendance.
-- Trainer attendance create/update through PATCH with active-group/member RLS and same-transaction audit.
-- Owner/admin POST create: families, pupils, family-pupil links, groups, group memberships, group sessions.
-- Owner/admin PATCH update: families, pupils, groups, group memberships, group sessions.
-- Audited soft-revoke: family-pupil links, family-guardian links, trainer assignments, student identity links.
-- No generic table endpoint and no physical DELETE endpoint.
+Exact s feature HEAD: \`f56f7ebd0d2413b60fae3a4fbe11b08c37afa646\`. PR #1 OPEN/Draft/unmerged; main unchanged; runtime demo; not deployed.
+
+### API and database
+- Migrations 001–010; separate non-superuser DB roles; FORCE RLS; narrow column grants; forward-only SHA-256 migration runner.
+- Better Auth sign-in/session, self-signup disabled, 8-hour DB-backed session, HttpOnly/SameSite=Lax, Secure in production, cookie cache disabled.
+- Operator-only CLI creates Auth accounts and grants initial school role; no public signup/account/role endpoint.
+- Owner/admin CRUD: families, pupils, groups, family-pupil links, group memberships and sessions.
+- Parent/trainer/student assignment routes link pre-provisioned accounts only. Migration 010 uses SECURITY DEFINER boolean role check with pinned search_path, owner/admin actor validation and expected active target role; PostgreSQL INSERT RLS repeats the check. No role catalogue/PII is returned.
+- Active relationship lists and audited soft revoke for family-pupil, family-guardian, trainer assignment and student identity links.
+- RLS-filtered reads for current-user pupils/families/groups/members/sessions/attendance.
+- Trainer attendance upsert for active member of assigned group; cross-group insert/update denied.
+- Admin membership date and session date/time/location edits use Europe/Moscow formatting and explicit +03:00 submission.
+- Same-origin HTTP Auth test covers sign-in, cookie flags, /me, sign-out and expired-session denial.
 
 ### Workspace
-Owner/admin: lead CRM plus typed create forms and status controls for families, pupils, groups, memberships and sessions. Parent/student: relation-filtered pupils/families/groups/schedule/attendance. Trainer: assigned groups, roster and attendance controls. More complete text-field editing and relationship-management UI remain open.
+Owner/admin: CRM plus typed family/pupil/group/membership/session forms, relation assignment, lists, status/date/time editing and confirm-before-revoke controls. Parent/student: relation-filtered pupils/families/groups/schedule/attendance. Trainer: assigned groups, roster and attendance controls.
 
-### Database / security boundary
-Migrations 001–009; separate non-superuser roles; FORCE RLS; restricted column grants; soft revocation preserves relationship history. Auth uses 8-hour DB-backed session, HttpOnly + SameSite=Lax, Secure in production and cookie cache disabled. Account creation is operator CLI only; signup remains disabled.
+### Exact CI — all SUCCESS on SHA f56f7ebd...
+- Backend push #260: 48813431328
+- Static push #357: 48813431324
+- Backend PR #261: 48813447990
+- Static PR #358: 48813448004
 
-### Verification on exact SHA
-Backend CI passed migrations 001–009, Better Auth schema, 32 unit/API tests, 37 PostgreSQL integration tests/checks, and static/seed checks. Parent create/update is denied through API and direct SQL RLS; owner/admin create/update/revoke is audited; trainer cross-group attendance write is denied; Auth sign-in, sign-out and expiry tests pass.
+PostgreSQL 17 bootstrap, migrations 001–010, Better Auth schema, unit/API suite, public-lead/RLS/family-group/attendance/admin CRUD/account-link/session integration and root static/seed checks passed. Tests use synthetic identities and fixtures only.
 
-### Still not implemented
-No production service/deployment, real school records or owner account. No in-app invitation/email delivery, password recovery, MFA or verification. Booking calendar/capacity, membership/payment ledger, P2–P5, CMS/media/FAQ/SEO/analytics APIs, shared rate limiting, production reverse proxy/TLS/secrets, backups/restore, browser reverse-proxy E2E, accessibility/mobile/performance QA remain open. Runtime config remains demo. CI is not a security certification.
+### Remaining
+No invite/email delivery, password recovery/MFA, booking calendar/capacity, membership/payment ledger, P2–P5, CMS/media/analytics backend, shared rate limiter, production proxy/TLS/secrets, backup/restore, reverse-proxy browser E2E or final accessibility/mobile/performance QA. No real owner account or school records. Runtime stays demo; PR stays Draft; no merge/deployment. CI is not a security certification.
 
