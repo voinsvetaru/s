@@ -23,17 +23,22 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
 
   const parentOne = "synthetic-parent-one-" + randomUUID();
   const parentTwo = "synthetic-parent-two-" + randomUUID();
-  const trainer = "synthetic-trainer-" + randomUUID();
+  const trainer = "synthetic-trainer-one-" + randomUUID();
+  const trainerTwo = "synthetic-trainer-two-" + randomUUID();
   const student = "synthetic-student-" + randomUUID();
 
   const familyOne = randomUUID();
   const familyTwo = randomUUID();
   const pupilOne = randomUUID();
   const pupilTwo = randomUUID();
+  const pupilThree = randomUUID();
   const groupId = randomUUID();
+  const groupTwoId = randomUUID();
   const sessionId = randomUUID();
+  const sessionTwoId = randomUUID();
   const attendanceOne = randomUUID();
   const attendanceTwo = randomUUID();
+  const attendanceThree = randomUUID();
 
   const runtime = await runtimePool.connect();
   const admin = await adminPool.connect();
@@ -48,16 +53,18 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         "($1, 'parent', 'school', 'ci-family-fixture'), " +
         "($2, 'parent', 'school', 'ci-family-fixture'), " +
         "($3, 'trainer', 'school', 'ci-family-fixture'), " +
-        "($4, 'student', 'school', 'ci-family-fixture')",
-        [parentOne, parentTwo, trainer, student]
+        "($4, 'trainer', 'school', 'ci-family-fixture'), " +
+        "($5, 'student', 'school', 'ci-family-fixture')",
+        [parentOne, parentTwo, trainer, trainerTwo, student]
       );
       await admin.query(
         "INSERT INTO school.families (family_id, family_label) VALUES ($1, 'Synthetic family one'), ($2, 'Synthetic family two')",
         [familyOne, familyTwo]
       );
       await admin.query(
-        "INSERT INTO school.pupils (pupil_id, display_name) VALUES ($1, 'Synthetic pupil one'), ($2, 'Synthetic pupil two')",
-        [pupilOne, pupilTwo]
+        "INSERT INTO school.pupils (pupil_id, display_name) VALUES " +
+        "($1, 'Synthetic pupil one'), ($2, 'Synthetic pupil two'), ($3, 'Synthetic pupil three')",
+        [pupilOne, pupilTwo, pupilThree]
       );
       await admin.query(
         "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES " +
@@ -67,33 +74,37 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       await admin.query(
         "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES " +
         "($1, $2, 'child'), ($3, $4, 'child')",
-        [familyOne, pupilOne, familyTwo, pupilTwo]
+        [familyOne, pupilOne, familyTwo, pupilThree]
       );
       await admin.query(
         "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
         [student, pupilOne]
       );
       await admin.query(
-        "INSERT INTO school.training_groups (group_id, group_name) VALUES ($1, 'Synthetic group')",
-        [groupId]
+        "INSERT INTO school.training_groups (group_id, group_name) VALUES " +
+        "($1, 'Synthetic group one'), ($2, 'Synthetic group two')",
+        [groupId, groupTwoId]
       );
       await admin.query(
-        "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES ($1, $2)",
-        [groupId, trainer]
+        "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES " +
+        "($1, $2), ($3, $4)",
+        [groupId, trainer, groupTwoId, trainerTwo]
       );
       await admin.query(
-        "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES ($1, $2), ($1, $3)",
-        [groupId, pupilOne, pupilTwo]
+        "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES " +
+        "($1, $2), ($1, $3), ($4, $5)",
+        [groupId, pupilOne, pupilTwo, groupTwoId, pupilThree]
       );
       await admin.query(
-        "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) " +
-        "VALUES ($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z')",
-        [sessionId, groupId]
+        "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) VALUES " +
+        "($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z'), " +
+        "($3, $4, '2026-12-13T18:00:00Z', '2026-12-13T19:00:00Z')",
+        [sessionId, groupId, sessionTwoId, groupTwoId]
       );
       await admin.query(
         "INSERT INTO school.attendance_records (attendance_id, session_id, pupil_id, status) VALUES " +
-        "($1, $2, $3, 'present'), ($4, $2, $5, 'absent')",
-        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo]
+        "($1, $2, $3, 'present'), ($4, $2, $5, 'absent'), ($6, $7, $8, 'present')",
+        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo, attendanceThree, sessionTwoId, pupilThree]
       );
       await admin.query("COMMIT");
       fixturesCreated = true;
@@ -163,6 +174,30 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       "pupil_id"
     );
     assert.deepEqual(trainerAttendance, [pupilOne, pupilTwo].sort());
+    const trainerGroups = await readIds(
+      trainer,
+      "SELECT group_id FROM school.training_groups",
+      "group_id"
+    );
+    assert.deepEqual(trainerGroups, [groupId]);
+    const secondTrainerRoster = await readIds(
+      trainerTwo,
+      "SELECT pupil_id FROM school.group_memberships",
+      "pupil_id"
+    );
+    assert.deepEqual(secondTrainerRoster, [pupilThree]);
+    const secondTrainerGroups = await readIds(
+      trainerTwo,
+      "SELECT group_id FROM school.training_groups",
+      "group_id"
+    );
+    assert.deepEqual(secondTrainerGroups, [groupTwoId]);
+    const secondTrainerAttendance = await readIds(
+      trainerTwo,
+      "SELECT pupil_id FROM school.attendance_records",
+      "pupil_id"
+    );
+    assert.deepEqual(secondTrainerAttendance, [pupilThree]);
 
     mark("verify student can see only their linked pupil and own attendance");
     const studentPupils = await readIds(
@@ -211,19 +246,19 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     runtime.release();
     admin.release();
     if (fixturesCreated) {
-      await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = $1", [sessionId]);
-      await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = $1", [sessionId]);
-      await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = $1", [groupId]);
-      await adminPool.query("DELETE FROM school.group_trainer_assignments WHERE group_id = $1", [groupId]);
-      await adminPool.query("DELETE FROM school.training_groups WHERE group_id = $1", [groupId]);
-      await adminPool.query("DELETE FROM school.student_identity_links WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo]]);
-      await adminPool.query("DELETE FROM school.family_pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo]]);
+        await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId]]);
+      await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId]]);
+      await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
+      await adminPool.query("DELETE FROM school.group_trainer_assignments WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
+      await adminPool.query("DELETE FROM school.training_groups WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
+      await adminPool.query("DELETE FROM school.student_identity_links WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree]]);
+      await adminPool.query("DELETE FROM school.family_pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree]]);
       await adminPool.query("DELETE FROM school.family_guardians WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
-      await adminPool.query("DELETE FROM school.pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo]]);
+      await adminPool.query("DELETE FROM school.pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo, pupilThree]]);
       await adminPool.query("DELETE FROM school.families WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
       await adminPool.query(
         "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
-        [[parentOne, parentTwo, trainer, student]]
+        [[parentOne, parentTwo, trainer, trainerTwo, student]]
       );
     }
     await runtimePool.end();
