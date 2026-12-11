@@ -22,7 +22,7 @@ products, pricingOptions, scheduleGroups, trainers, faq, trainingPrograms, seoPa
 
 ## Lead API contract
 
-Форма генерирует UUID и передаёт schema-aligned поля lead_id, contact_name, phone, product_id, source_channel, stage, created_at, updated_at, а также дополнительные контекстные поля бронирования/сообщения. Это клиентская интеграционная форма, а не доказательство существования API. Реальный endpoint, серверная валидация, anti-spam/rate limits, хранение, уведомления и ошибки должны быть проверены при разработке backend.
+Форма генерирует UUID и передаёт поля lead_id, contact_name, phone, product_id, source_channel, stage, created_at, updated_at, audience и message; непустые booking_date/booking_time передаются как optional поля, добавленные в BD lead schema. Это клиентская интеграционная форма, а не доказательство существования API. Реальный endpoint, серверная валидация, anti-spam/rate limits, хранение, уведомления и ошибки должны быть проверены при разработке backend.
 
 При заданном API Base URL форма сначала делает POST. При успехе заявка не дублируется в localStorage. Если API отсутствует или недоступен — включается local-first demo и mailto fallback. При localStorage quota error состояние откатывается и интерфейс сообщает о проблеме.
 

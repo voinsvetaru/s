@@ -1,11 +1,11 @@
 # Текущий статус реализации
 
-Снимок аудита: 11.12.2026. Рабочая ветка pass-5-multifunctional-site-2026-12-11, PR #1 OPEN / Draft / не merged. Проверенный application/test commit Pass 1: fdbf830f83123c2709c2b59aeffb01fd5949f796.
+Снимок аудита: 11.12.2026. Рабочая ветка pass-5-multifunctional-site-2026-12-11, PR #1 OPEN / Draft / не merged. Проверенный application/test commit Pass 1: 10bade325babd4330acf5a171e83a800b92d7ac1.
 
 ## CI
 
-- Push: success — https://github.com/voinsvetaru/s/actions/runs/48691386697
-- Pull request: success — https://github.com/voinsvetaru/s/actions/runs/48691394186
+- Push: success — https://github.com/voinsvetaru/s/actions/runs/48691809974
+- Pull request: success — https://github.com/voinsvetaru/s/actions/runs/48691819598
 
 Документационные коммиты после этого audited code commit требуют повторной проверки актуального PR head. Live SHA всегда брать из GitHub.
 

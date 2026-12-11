@@ -5,11 +5,11 @@
 
 ## Текущий статус
 
-MVP находится в feature-ветке pass-5-multifunctional-site-2026-12-11, Draft PR #1: https://github.com/voinsvetaru/s/pull/1. PR не слит в main. Проверенный application/test commit Pass 1: fdbf830f83123c2709c2b59aeffb01fd5949f796.
+MVP находится в feature-ветке pass-5-multifunctional-site-2026-12-11, Draft PR #1: https://github.com/voinsvetaru/s/pull/1. PR не слит в main. Проверенный application/test commit Pass 1: 10bade325babd4330acf5a171e83a800b92d7ac1.
 
 На этом SHA успешно завершились обе CI-проверки:
-- Push: https://github.com/voinsvetaru/s/actions/runs/48691386697
-- Pull request: https://github.com/voinsvetaru/s/actions/runs/48691394186
+- Push: https://github.com/voinsvetaru/s/actions/runs/48691809974
+- Pull request: https://github.com/voinsvetaru/s/actions/runs/48691819598
 
 Последующие изменения документации могут создать новый HEAD; всегда проверяйте live SHA/PR через GitHub Connector. GitHub Pages deployment и настройки Pages не подтверждены. Не объявлять сайт опубликованным до проверки реального deployment и URL.
 
