@@ -13,7 +13,7 @@
 - Forced RLS for role assignments, leads, bookings and audit; transaction-local user/access context.
 - Static site adapters: `demo` remains local-only; `server` avoids localStorage, sends public leads to API and does not silently fall back when server fails.
 - Server workspace login/logout and owner/admin lead screen; server-derived role capability; CRM stages saved through API. Unsupported parent/trainer/student portals intentionally remain unavailable.
-- Terminal-only account provisioning with hidden password input, explicit operator confirmation, separate school roles, relationship link + audit transaction.
+- Terminal-only account provisioning with hidden password input, explicit operator confirmation, separate school roles, relationship link + audit transaction. The Auth Admin plugin is loaded only by the operator CLI/schema config, not by the public HTTP runtime.
 - Partial unique indexes for active roles, guardian links and trainer assignments.
 - PostgreSQL integration tests for family/pupil/trainer scoping and a dedicated GitHub Actions workflow.
 
@@ -87,13 +87,13 @@ Self-signup is disabled. There is no public owner bootstrap endpoint and no defa
 
 `RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS tests against a disposable PostgreSQL database after applying migrations, including public-lead write-only access, guardian/student scope, cross-trainer group isolation, and attendance write permissions. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
 
-The PostgreSQL integration slice tests synthetic owner/parent identities, public lead insert, isolation, transaction-local context reset, staff audit writes and denied role/DDL operations. It is not a full security audit. Full group/family/student policy tests, production cookie/session tests, password recovery, MFA, email verification, restore drill, accessibility and browser E2E remain future work.
+The PostgreSQL integration suites test synthetic owner/parent identities, public write-only lead insert, family/pupil/group isolation, trainer cross-group denial, trainer-scoped attendance update/audit, operator Auth account + role provisioning, transaction-local context reset and denied runtime role/DDL operations. They are not a full security audit. Full group/family/student policy tests, production cookie/session tests, password recovery, MFA, email verification, restore drill, accessibility and browser E2E remain future work.
 
 ## Not implemented
 
 - No cloud/server resources, paid resources, production domain changes or deployment.
 - No production credentials or real student/family/contact data.
-- Family/pupil/group/session/attendance tables and RLS exist. Authenticated read/attendance routes are implemented, but full CRUD, guardian invitations and complete parent/student/trainer portals remain incomplete.
+- Family/pupil/group/session/attendance tables and RLS exist. Read endpoints for current-user families/pupils/groups/sessions/attendance, group members and trainer attendance update are implemented. Full CRUD, guardian invitations and complete parent/student/trainer portals remain incomplete.
 - No invitation UI/email delivery, password reset, MFA or email verification. Operator CLI account provisioning is implemented.
 - No payment gateway, file uploads, external CRM/SMS/email/analytics integrations.
 - Process-local rate limiting needs shared storage/edge protection before a multi-instance production deployment.
