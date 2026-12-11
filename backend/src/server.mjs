@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { LogController } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { randomUUID } from "node:crypto";
@@ -72,7 +72,7 @@ export async function buildApp({
         remove: true
       }
     } : false,
-    logController: { disableRequestLogging: true },
+    logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 16_384,
     requestIdHeader: false,
     genReqId: () => randomUUID()
