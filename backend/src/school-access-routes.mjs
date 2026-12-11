@@ -606,6 +606,58 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     })
   );
 
+  app.get("/api/v1/me/family-pupils", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client) => {
+      const result = await client.query(
+        "SELECT fp.family_pupil_link_id, fp.family_id, f.family_label, fp.pupil_id, " +
+        "p.display_name, fp.relationship_label, fp.created_at " +
+        "FROM school.family_pupils fp " +
+        "JOIN school.families f ON f.family_id = fp.family_id " +
+        "JOIN school.pupils p ON p.pupil_id = fp.pupil_id " +
+        "WHERE fp.revoked_at IS NULL ORDER BY f.family_label, p.display_name LIMIT 100"
+      );
+      return { items: result.rows };
+    })
+  );
+
+  app.get("/api/v1/me/family-guardians", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client) => {
+      const result = await client.query(
+        "SELECT fg.guardian_link_id, fg.family_id, f.family_label, fg.guardian_user_id, " +
+        "fg.relationship_label, fg.created_at " +
+        "FROM school.family_guardians fg " +
+        "JOIN school.families f ON f.family_id = fg.family_id " +
+        "WHERE fg.revoked_at IS NULL ORDER BY f.family_label, fg.guardian_user_id LIMIT 100"
+      );
+      return { items: result.rows };
+    })
+  );
+
+  app.get("/api/v1/me/group-trainer-assignments", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client) => {
+      const result = await client.query(
+        "SELECT gta.trainer_assignment_id, gta.group_id, g.group_name, " +
+        "gta.trainer_user_id, gta.created_at " +
+        "FROM school.group_trainer_assignments gta " +
+        "JOIN school.training_groups g ON g.group_id = gta.group_id " +
+        "WHERE gta.revoked_at IS NULL ORDER BY g.group_name, gta.trainer_user_id LIMIT 100"
+      );
+      return { items: result.rows };
+    })
+  );
+
+  app.get("/api/v1/me/student-identities", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client) => {
+      const result = await client.query(
+        "SELECT sil.student_link_id, sil.user_id, sil.pupil_id, p.display_name, sil.created_at " +
+        "FROM school.student_identity_links sil " +
+        "JOIN school.pupils p ON p.pupil_id = sil.pupil_id " +
+        "WHERE sil.revoked_at IS NULL ORDER BY p.display_name, sil.user_id LIMIT 100"
+      );
+      return { items: result.rows };
+    })
+  );
+
   app.get("/api/v1/me/attendance", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
