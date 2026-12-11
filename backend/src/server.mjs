@@ -91,6 +91,17 @@ export async function buildApp({
   });
   if (enableRateLimit) await app.register(rateLimit, { global: false });
 
+  // CORS controls browser response visibility; this Origin guard also rejects
+  // cross-site state-changing requests before authentication or database access.
+  // Requests without Origin remain available to non-browser clients/operators.
+  app.addHook("onRequest", async (request) => {
+    if (!["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) return;
+    const origin = request.headers.origin;
+    if (origin !== undefined && (typeof origin !== "string" || !origins.includes(origin))) {
+      throw new ApiError(403, "ORIGIN_DENIED", "Источник запроса не разрешён.");
+    }
+  });
+
   app.addHook("onSend", async (request, reply, payload) => {
     reply.header("X-Request-Id", request.id);
     reply.header("X-Content-Type-Options", "nosniff");
