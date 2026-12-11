@@ -53,26 +53,6 @@ function appendAttendanceAudit(client, identity, attendanceId, requestId) {
 }
 
 export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) {
-  app.setErrorHandler((error, request, reply) => {
-    if (error.validation) {
-      return reply.code(400).send({
-        error: { code: "VALIDATION_ERROR", message: "Проверьте поля запроса.", request_id: request.id }
-      });
-    }
-    const status = Number(error.statusCode) >= 400 && Number(error.statusCode) < 500
-      ? Number(error.statusCode) : 500;
-    if (status >= 500) {
-      request.log.error({ request_id: request.id, error_code: error.code || "INTERNAL_ERROR" }, "School access request failed");
-    }
-    return reply.code(status).send({
-      error: {
-        code: error.code || (status === 500 ? "INTERNAL_ERROR" : "REQUEST_FAILED"),
-        message: status === 500 ? "Внутренняя ошибка сервера." : error.message,
-        request_id: request.id
-      }
-    });
-  });
-
   app.get("/api/v1/me/pupils", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
