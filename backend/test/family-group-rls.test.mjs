@@ -59,6 +59,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const runtime = await runtimePool.connect();
   const admin = await adminPool.connect();
   let fixturesCreated = false;
+  const scopedRequests = [];
 
   try {
     mark("provision isolated synthetic family, pupils, group and role links");
@@ -283,7 +284,6 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     await runtime.query("COMMIT");
 
     mark("verify HTTP API preserves parent, student and trainer RLS scopes");
-    const scopedRequests = [];
     const withApp = async (userId, callback) => {
       const app = await buildApp({
         dbPool: runtimePool,
@@ -369,8 +369,6 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       assert.equal(crossGroupAttendance.statusCode, 404, crossGroupAttendance.body);
     });
 
-    for (const app of scopedRequests) await app.close();
-
     mark("verify transaction-local identity does not leak between pooled requests");
     await runtime.query("BEGIN");
     const afterCommit = await runtime.query("SELECT pupil_id FROM school.pupils");
@@ -381,6 +379,9 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     throw error;
   } finally {
     mark("cleanup synthetic relational fixtures");
+    for (const app of scopedRequests) {
+      try { await app.close(); } catch { /* Preserve the originating test failure. */ }
+    }
     runtime.release();
     admin.release();
     if (fixturesCreated) {
