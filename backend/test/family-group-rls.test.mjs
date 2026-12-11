@@ -1,0 +1,229 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+
+const { Pool } = pg;
+const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
+
+test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", { skip: !enabled, timeout: 45_000 }, async () => {
+  const mark = (message) => process.stdout.write("[family-rls] " + message + "\n");
+  assert.ok(process.env.DATABASE_URL);
+  assert.ok(process.env.MIGRATION_DATABASE_URL);
+
+  const poolOptions = {
+    max: 2,
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 5_000,
+    statement_timeout: 8_000,
+    query_timeout: 10_000
+  };
+  const adminPool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL, ...poolOptions });
+  const runtimePool = new Pool({ connectionString: process.env.DATABASE_URL, ...poolOptions });
+
+  const parentOne = "synthetic-parent-one-" + randomUUID();
+  const parentTwo = "synthetic-parent-two-" + randomUUID();
+  const trainer = "synthetic-trainer-" + randomUUID();
+  const student = "synthetic-student-" + randomUUID();
+
+  const familyOne = randomUUID();
+  const familyTwo = randomUUID();
+  const pupilOne = randomUUID();
+  const pupilTwo = randomUUID();
+  const groupId = randomUUID();
+  const sessionId = randomUUID();
+  const attendanceOne = randomUUID();
+  const attendanceTwo = randomUUID();
+
+  const runtime = await runtimePool.connect();
+  let fixturesCreated = false;
+
+  try {
+    mark("provision isolated synthetic family, pupils, group and role links");
+    await adminPool.query("BEGIN");
+    try {
+      await adminPool.query(
+        "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
+        "($1, 'parent', 'school', 'ci-family-fixture'), " +
+        "($2, 'parent', 'school', 'ci-family-fixture'), " +
+        "($3, 'trainer', 'school', 'ci-family-fixture'), " +
+        "($4, 'student', 'school', 'ci-family-fixture')",
+        [parentOne, parentTwo, trainer, student]
+      );
+      await adminPool.query(
+        "INSERT INTO school.families (family_id, family_label) VALUES ($1, 'Synthetic family one'), ($2, 'Synthetic family two')",
+        [familyOne, familyTwo]
+      );
+      await adminPool.query(
+        "INSERT INTO school.pupils (pupil_id, display_name) VALUES ($1, 'Synthetic pupil one'), ($2, 'Synthetic pupil two')",
+        [pupilOne, pupilTwo]
+      );
+      await adminPool.query(
+        "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES " +
+        "($1, $2, 'guardian'), ($3, $4, 'guardian')",
+        [familyOne, parentOne, familyTwo, parentTwo]
+      );
+      await adminPool.query(
+        "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES " +
+        "($1, $2, 'child'), ($3, $4, 'child')",
+        [familyOne, pupilOne, familyTwo, pupilTwo]
+      );
+      await adminPool.query(
+        "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
+        [student, pupilOne]
+      );
+      await adminPool.query(
+        "INSERT INTO school.training_groups (group_id, group_name) VALUES ($1, 'Synthetic group')",
+        [groupId]
+      );
+      await adminPool.query(
+        "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES ($1, $2)",
+        [groupId, trainer]
+      );
+      await adminPool.query(
+        "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES ($1, $2), ($1, $3)",
+        [groupId, pupilOne, pupilTwo]
+      );
+      await adminPool.query(
+        "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) " +
+        "VALUES ($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z')",
+        [sessionId, groupId]
+      );
+      await adminPool.query(
+        "INSERT INTO school.attendance_records (attendance_id, session_id, pupil_id, status) VALUES " +
+        "($1, $2, $3, 'present'), ($4, $2, $5, 'absent')",
+        [attendanceOne, sessionId, pupilOne, attendanceTwo, pupilTwo]
+      );
+      await adminPool.query("COMMIT");
+      fixturesCreated = true;
+    } catch (error) {
+      await adminPool.query("ROLLBACK");
+      throw error;
+    }
+
+    const readIds = async (userId, query, valueKey) => {
+      await runtime.query("BEGIN");
+      await runtime.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      const result = await runtime.query(query);
+      const values = result.rows.map((row) => row[valueKey]).sort();
+      await runtime.query("COMMIT");
+      return values;
+    };
+
+    mark("verify guardian can see only linked family and pupil");
+    const guardianFamilies = await readIds(
+      parentOne,
+      "SELECT family_id FROM school.families",
+      "family_id"
+    );
+    assert.deepEqual(guardianFamilies, [familyOne]);
+    const guardianPupils = await readIds(
+      parentOne,
+      "SELECT pupil_id FROM school.pupils",
+      "pupil_id"
+    );
+    assert.deepEqual(guardianPupils, [pupilOne]);
+    const guardianRoster = await readIds(
+      parentOne,
+      "SELECT pupil_id FROM school.group_memberships",
+      "pupil_id"
+    );
+    assert.deepEqual(guardianRoster, [pupilOne]);
+    const guardianAttendance = await readIds(
+      parentOne,
+      "SELECT pupil_id FROM school.attendance_records",
+      "pupil_id"
+    );
+    assert.deepEqual(guardianAttendance, [pupilOne]);
+    const forbiddenPupil = await readIds(
+      parentOne,
+      "SELECT pupil_id FROM school.pupils WHERE pupil_id = $1".replace("$1", "'" + pupilTwo + "'"),
+      "pupil_id"
+    );
+    assert.deepEqual(forbiddenPupil, []);
+
+    mark("verify assigned trainer can see assigned group roster and attendance");
+    const trainerPupils = await readIds(
+      trainer,
+      "SELECT pupil_id FROM school.pupils",
+      "pupil_id"
+    );
+    assert.deepEqual(trainerPupils, [pupilOne, pupilTwo].sort());
+    const trainerRoster = await readIds(
+      trainer,
+      "SELECT pupil_id FROM school.group_memberships",
+      "pupil_id"
+    );
+    assert.deepEqual(trainerRoster, [pupilOne, pupilTwo].sort());
+    const trainerAttendance = await readIds(
+      trainer,
+      "SELECT pupil_id FROM school.attendance_records",
+      "pupil_id"
+    );
+    assert.deepEqual(trainerAttendance, [pupilOne, pupilTwo].sort());
+
+    mark("verify student can see only their linked pupil and own attendance");
+    const studentPupils = await readIds(
+      student,
+      "SELECT pupil_id FROM school.pupils",
+      "pupil_id"
+    );
+    assert.deepEqual(studentPupils, [pupilOne]);
+    const studentAttendance = await readIds(
+      student,
+      "SELECT pupil_id FROM school.attendance_records",
+      "pupil_id"
+    );
+    assert.deepEqual(studentAttendance, [pupilOne]);
+
+    mark("verify trainer attendance update and guardian write denial");
+    await runtime.query("BEGIN");
+    await runtime.query("SELECT set_config('app.user_id', $1, true)", [trainer]);
+    const trainerUpdate = await runtime.query(
+      "UPDATE school.attendance_records SET status = 'present', recorded_by_user_id = $1, recorded_at = now() " +
+      "WHERE attendance_id = $2",
+      [trainer, attendanceTwo]
+    );
+    assert.equal(trainerUpdate.rowCount, 1, "Assigned trainer can update attendance in their group");
+    await runtime.query("COMMIT");
+
+    await runtime.query("BEGIN");
+    await runtime.query("SELECT set_config('app.user_id', $1, true)", [parentOne]);
+    const parentUpdate = await runtime.query(
+      "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
+      [attendanceOne]
+    );
+    assert.equal(parentUpdate.rowCount, 0, "Guardian cannot modify attendance");
+    await runtime.query("COMMIT");
+
+    mark("verify transaction-local identity does not leak between pooled requests");
+    await runtime.query("BEGIN");
+    const afterCommit = await runtime.query("SELECT pupil_id FROM school.pupils");
+    assert.equal(afterCommit.rowCount, 0);
+    await runtime.query("COMMIT");
+  } catch (error) {
+    try { await runtime.query("ROLLBACK"); } catch { /* Keep originating failure. */ }
+    throw error;
+  } finally {
+    mark("cleanup synthetic relational fixtures");
+    runtime.release();
+    if (fixturesCreated) {
+      await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = $1", [sessionId]);
+      await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = $1", [sessionId]);
+      await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = $1", [groupId]);
+      await adminPool.query("DELETE FROM school.group_trainer_assignments WHERE group_id = $1", [groupId]);
+      await adminPool.query("DELETE FROM school.training_groups WHERE group_id = $1", [groupId]);
+      await adminPool.query("DELETE FROM school.student_identity_links WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo]]);
+      await adminPool.query("DELETE FROM school.family_pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo]]);
+      await adminPool.query("DELETE FROM school.family_guardians WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
+      await adminPool.query("DELETE FROM school.pupils WHERE pupil_id = ANY($1::uuid[])", [[pupilOne, pupilTwo]]);
+      await adminPool.query("DELETE FROM school.families WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
+      await adminPool.query(
+        "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
+        [[parentOne, parentTwo, trainer, student]]
+      );
+    }
+    await runtimePool.end();
+    await adminPool.end();
+  }
+});
