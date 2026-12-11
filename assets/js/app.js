@@ -1,6 +1,8 @@
 import { createDataAdapter } from "./data-adapter.js";
+import { mountServerWorkspace } from "./server-workspace.js";
 
-const dataAdapter = createDataAdapter(globalThis.SCHOOL_RUNTIME_CONFIG || {});
+const runtimeConfig = globalThis.SCHOOL_RUNTIME_CONFIG || {};
+const dataAdapter = createDataAdapter(runtimeConfig);
 const IMAGE_BASE = "https://274418.selcdn.ru/cv08300-33250f0d-0664-43fc-9dbf-9d89738d114e/uploads/690152/";
 const STORAGE_KEY = "voinsvetaru-app-v2";
 const DATA_FILES = {
@@ -996,8 +998,8 @@ function navigate() {
   const route = currentRoute();
   const workspaceRoute = route.startsWith("workspace/") ? route.split("/")[1] : route === "workspace" ? "dashboard" : null;
   if (workspaceRoute && dataAdapter.isServerMode) {
-    $("#app").innerHTML = '<main class="fatal-error"><h1>Рабочее пространство временно недоступно</h1><p>Серверный режим включён, но защищённый интерфейс после входа ещё не подключён. Демонстрационные данные и переключение ролей заблокированы.</p><a class="site-btn site-btn-primary" href="#/home">Вернуться на сайт</a></main>';
-    document.title = "Рабочее пространство — Воин Света";
+    mountServerWorkspace($("#app"), runtimeConfig);
+    document.title = "Защищённое рабочее пространство — Воин Света";
     return;
   }
   if (workspaceRoute) renderWorkspace(workspaceRoute);
