@@ -37,12 +37,17 @@ test("owner/admin school directory creation is audited and denied to parent", {
   });
   const adminId = "synthetic-school-admin-" + randomUUID();
   const parentId = "synthetic-school-parent-" + randomUUID();
+  const trainerId = "synthetic-school-trainer-" + randomUUID();
+  const studentId = "synthetic-school-student-" + randomUUID();
   let adminApp = null;
   let parentApp = null;
   const created = {
     familyId: null,
     pupilId: null,
     familyPupilLinkId: null,
+    guardianLinkId: null,
+    trainerAssignmentId: null,
+    studentLinkId: null,
     groupId: null,
     groupMembershipId: null,
     sessionId: null
@@ -51,7 +56,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
   const cleanup = async () => {
     await operatorPool.query(
       "DELETE FROM school.audit_events WHERE actor_user_id = ANY($1::text[])",
-      [[adminId, parentId]]
+      [[adminId, parentId, trainerId, studentId]]
     );
     if (created.sessionId) {
       await operatorPool.query("DELETE FROM school.group_sessions WHERE session_id = $1", [created.sessionId]);
@@ -61,6 +66,15 @@ test("owner/admin school directory creation is audited and denied to parent", {
     }
     if (created.familyPupilLinkId) {
       await operatorPool.query("DELETE FROM school.family_pupils WHERE family_pupil_link_id = $1", [created.familyPupilLinkId]);
+    }
+    if (created.guardianLinkId) {
+      await operatorPool.query("DELETE FROM school.family_guardians WHERE guardian_link_id = $1", [created.guardianLinkId]);
+    }
+    if (created.trainerAssignmentId) {
+      await operatorPool.query("DELETE FROM school.group_trainer_assignments WHERE trainer_assignment_id = $1", [created.trainerAssignmentId]);
+    }
+    if (created.studentLinkId) {
+      await operatorPool.query("DELETE FROM school.student_identity_links WHERE student_link_id = $1", [created.studentLinkId]);
     }
     if (created.groupId) {
       await operatorPool.query("DELETE FROM school.training_groups WHERE group_id = $1", [created.groupId]);
@@ -73,15 +87,16 @@ test("owner/admin school directory creation is audited and denied to parent", {
     }
     await operatorPool.query(
       "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
-      [[adminId, parentId]]
+      [[adminId, parentId, trainerId, studentId]]
     );
   };
 
   try {
     await operatorPool.query(
       "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
-      "($1, 'admin', 'school', 'ci-admin-crud'), ($2, 'parent', 'school', 'ci-admin-crud')",
-      [adminId, parentId]
+      "($1, 'admin', 'school', 'ci-admin-crud'), ($2, 'parent', 'school', 'ci-admin-crud'), " +
+      "($3, 'trainer', 'school', 'ci-admin-crud'), ($4, 'student', 'school', 'ci-admin-crud')",
+      [adminId, parentId, trainerId, studentId]
     );
 
     adminApp = await buildApp({
@@ -165,6 +180,25 @@ test("owner/admin school directory creation is audited and denied to parent", {
     });
     assert.equal(group.statusCode, 201, group.body);
     created.groupId = group.json().item.group_id;
+
+    const guardian = await operatorPool.query(
+      "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) " +
+      "VALUES ($1, $2, 'parent') RETURNING guardian_link_id",
+      [created.familyId, parentId]
+    );
+    created.guardianLinkId = guardian.rows[0].guardian_link_id;
+    const trainerAssignment = await operatorPool.query(
+      "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) " +
+      "VALUES ($1, $2) RETURNING trainer_assignment_id",
+      [created.groupId, trainerId]
+    );
+    created.trainerAssignmentId = trainerAssignment.rows[0].trainer_assignment_id;
+    const studentIdentity = await operatorPool.query(
+      "INSERT INTO school.student_identity_links (user_id, pupil_id) " +
+      "VALUES ($1, $2) RETURNING student_link_id",
+      [studentId, created.pupilId]
+    );
+    created.studentLinkId = studentIdentity.rows[0].student_link_id;
 
     const membership = await adminApp.inject({
       method: "POST",
@@ -256,6 +290,36 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(relationRevoke.statusCode, 200, relationRevoke.body);
     assert.equal(relationRevoke.json().revoked, true);
 
+    const [familyPupils, guardians, trainerAssignments, studentIdentities] = await Promise.all([
+      adminApp.inject({ method: "GET", url: "/api/v1/me/family-pupils" }),
+      adminApp.inject({ method: "GET", url: "/api/v1/me/family-guardians" }),
+      adminApp.inject({ method: "GET", url: "/api/v1/me/group-trainer-assignments" }),
+      adminApp.inject({ method: "GET", url: "/api/v1/me/student-identities" })
+    ]);
+    assert.ok(familyPupils.json().items.some((row) => row.family_pupil_link_id === created.familyPupilLinkId));
+    assert.ok(guardians.json().items.some((row) => row.guardian_link_id === created.guardianLinkId));
+    assert.ok(trainerAssignments.json().items.some((row) => row.trainer_assignment_id === created.trainerAssignmentId));
+    assert.ok(studentIdentities.json().items.some((row) => row.student_link_id === created.studentLinkId));
+
+    for (const [url, resultId] of [
+      ["/api/v1/admin/family-guardians/" + created.guardianLinkId + "/revoke", created.guardianLinkId],
+      ["/api/v1/admin/group-trainer-assignments/" + created.trainerAssignmentId + "/revoke", created.trainerAssignmentId],
+      ["/api/v1/admin/student-identities/" + created.studentLinkId + "/revoke", created.studentLinkId]
+    ]) {
+      const revoked = await adminApp.inject({ method: "PATCH", url, payload: {} });
+      assert.equal(revoked.statusCode, 200, revoked.body);
+      assert.equal(revoked.json().revoked, true);
+    }
+
+    const [guardiansAfterRevoke, trainerAfterRevoke, studentsAfterRevoke] = await Promise.all([
+      adminApp.inject({ method: "GET", url: "/api/v1/me/family-guardians" }),
+      adminApp.inject({ method: "GET", url: "/api/v1/me/group-trainer-assignments" }),
+      adminApp.inject({ method: "GET", url: "/api/v1/me/student-identities" })
+    ]);
+    assert.ok(!guardiansAfterRevoke.json().items.some((row) => row.guardian_link_id === created.guardianLinkId));
+    assert.ok(!trainerAfterRevoke.json().items.some((row) => row.trainer_assignment_id === created.trainerAssignmentId));
+    assert.ok(!studentsAfterRevoke.json().items.some((row) => row.student_link_id === created.studentLinkId));
+
     const invalidSession = await adminApp.inject({
       method: "POST",
       url: "/api/v1/admin/group-sessions",
@@ -287,15 +351,18 @@ test("owner/admin school directory creation is audited and denied to parent", {
       "school.family.created",
       "school.family.updated",
       "school.family_pupil.linked",
+      "school.family_guardian.revoked",
       "school.family_pupil.revoked",
       "school.group.created",
+      "school.group_trainer_assignment.revoked",
       "school.group.updated",
       "school.group_membership.created",
       "school.group_membership.updated",
       "school.group_session.created",
       "school.group_session.updated",
       "school.pupil.created",
-      "school.pupil.updated"
+      "school.pupil.updated",
+      "school.student_identity.revoked"
     ]);
 
     parentApp = await buildApp({
