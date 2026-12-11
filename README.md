@@ -54,7 +54,7 @@ Committed runtime config остаётся `mode: "demo"`. Не переключ�
 - Attendance PATCH for assigned trainer/owner/admin; trainer action is audited.
 - Terminal-only user provisioning with hidden password input. First owner bootstrap is allowed only when no active owner exists; later grants require an active owner/admin actor and explicit confirmation.
 - Separate Better Auth internal role and school role/relationship records. Admin plugin is not mounted by the HTTP runtime.
-- CI now includes provisioning unit tests and scoped API tests in addition to PostgreSQL RLS integration.
+- CI now includes provisioning unit tests, real Better Auth account + school relationship provisioning on PostgreSQL, scoped API tests and trainer audit policy tests in addition to PostgreSQL RLS integration.
 
 Family/pupil/group CRUD management UI, guardian invitations, fully featured parent/student/trainer portals, password reset, MFA, email verification, calendar booking and memberships/payments remain incomplete. This is still not a production CRM.
 
