@@ -108,6 +108,22 @@ assert.ok(serverWorkspace.includes("function renderFamilyPortal"), "Server works
 assert.ok(serverWorkspace.includes("function renderTrainerPortal"), "Server workspace must render the trainer portal");
 assert.ok(serverWorkspace.includes("function loadAdminSchoolPanel"), "Owner/admin workspace must load school directory forms");
 assert.ok(serverWorkspace.includes("function submitAdminSchoolForm"), "Owner/admin workspace must submit typed creation operations");
+assert.ok(serverWorkspace.includes("function appendAdminStatusList") && serverWorkspace.includes("data-admin-update-resource"), "Owner/admin workspace must expose status update controls");
+assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships"), "Admin panel must load RLS-scoped group membership rows");
+const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
+for (const route of [
+  "/api/v1/admin/families/:familyId",
+  "/api/v1/admin/pupils/:pupilId",
+  "/api/v1/admin/groups/:groupId",
+  "/api/v1/admin/group-memberships/:membershipId",
+  "/api/v1/admin/group-sessions/:sessionId",
+  "/api/v1/admin/family-pupils/:linkId/revoke",
+  "/api/v1/admin/family-guardians/:linkId/revoke",
+  "/api/v1/admin/group-trainer-assignments/:assignmentId/revoke",
+  "/api/v1/admin/student-identities/:linkId/revoke"
+]) assert.ok(schoolAccessRoutes.includes(route), "Missing protected admin route: " + route);
+assert.ok(readText("backend/db/migrations/009-admin-school-update.sql").includes("school_admin_update_"), "Admin update paths must have a database RLS policy");
+
 
 assert.ok(serverWorkspace.includes("/api/v1/me/families") && serverWorkspace.includes("/api/v1/me/attendance"), "Family/student portal must load scoped records");
 assert.ok(serverWorkspace.includes("/api/v1/me/groups/") && serverWorkspace.includes("/api/v1/trainer/attendance"), "Trainer portal must load assigned groups and update attendance");
@@ -120,4 +136,4 @@ assert.ok(app.includes("Сервер не подтвердил заявку"), "
 assert.ok(app.includes("mountServerWorkspace"), "Server mode must mount the authenticated workspace UI");
 assert.ok(!app.includes("localStorage"), "Application code must access persistence through the adapter");
 assert.ok(!app.includes("/api/leads"), "Legacy API endpoint must not remain");
-console.log("PASS: static pages, seed data, adapters, server login and CRM API wiring verified.");
+console.log("PASS: static pages, seed data, adapters, server login, CRM and protected school administration wiring verified.");
