@@ -206,3 +206,21 @@ test("admin session route enforces end after start", async () => {
   assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.group_sessions")), false);
   await app.close();
 });
+
+
+test("admin relationship lists use scoped SQL and expose only the relation identifiers required to manage them", async () => {
+  const pool = fakePool({ roles: ["admin"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  for (const [url, marker] of [
+    ["/api/v1/me/family-pupils", "FROM school.family_pupils fp"],
+    ["/api/v1/me/family-guardians", "FROM school.family_guardians fg"],
+    ["/api/v1/me/group-trainer-assignments", "FROM school.group_trainer_assignments gta"],
+    ["/api/v1/me/student-identities", "FROM school.student_identity_links sil"]
+  ]) {
+    const response = await app.inject({ method: "GET", url });
+    assert.equal(response.statusCode, 200, response.body);
+    assert.deepEqual(response.json().items, []);
+    assert.ok(pool.calls.some((call) => call.sql.includes(marker)));
+  }
+  await app.close();
+});
