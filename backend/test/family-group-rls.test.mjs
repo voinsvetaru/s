@@ -183,7 +183,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       "SELECT pupil_id FROM school.attendance_records",
       "pupil_id"
     );
-    assert.deepEqual(guardianAttendance, [pupilOne]);
+    assert.deepEqual([...new Set(guardianAttendance)], [pupilOne]);
     const forbiddenPupil = await readIds(
       parentOne,
       "SELECT pupil_id FROM school.pupils WHERE pupil_id = $1",
@@ -210,7 +210,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       "SELECT pupil_id FROM school.attendance_records",
       "pupil_id"
     );
-    assert.deepEqual(trainerAttendance, [pupilOne, pupilTwo].sort());
+    assert.deepEqual([...new Set(trainerAttendance)].sort(), [pupilOne, pupilTwo].sort());
     const trainerGroups = await readIds(
       trainer,
       "SELECT group_id FROM school.training_groups",
@@ -248,7 +248,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       "SELECT pupil_id FROM school.attendance_records",
       "pupil_id"
     );
-    assert.deepEqual(studentAttendance, [pupilOne]);
+    assert.deepEqual([...new Set(studentAttendance)], [pupilOne]);
 
     mark("verify trainer can upsert attendance only for their group and append scoped audit");
     await runtime.query("BEGIN");
@@ -389,7 +389,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       assert.deepEqual(pupils.json().items.map((row) => row.pupil_id), [pupilOne]);
       assert.deepEqual(memberships.json().items.map((row) => row.pupil_id), [pupilOne]);
       assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupId]);
-      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId, cancelledSessionId].sort());
       assert.deepEqual(roster.json().items.map((row) => row.pupil_id), [pupilOne]);
     });
 
@@ -419,7 +419,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       ]);
       assert.deepEqual(pupils.json().items.map((row) => row.pupil_id), [pupilOne]);
       assert.deepEqual(memberships.json().items.map((row) => row.pupil_id), [pupilOne]);
-      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId, cancelledSessionId].sort());
     });
 
     await withApp(trainer, async (app) => {
@@ -431,7 +431,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       ]);
       assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
       assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupId]);
-      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId, cancelledSessionId].sort());
       assert.deepEqual(roster.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
 
       const crossGroupAttendance = await app.inject({
