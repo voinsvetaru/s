@@ -600,6 +600,33 @@ function renderAdminSchoolPanel(content, data) {
   ]);
   grid.append(linkForm);
 
+  const guardianForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(guardianForm, "Назначить родителя семье", "family-guardian", [
+    makeAdminField("Семья", "family_id", "select", { required: true, options: familyOptions }),
+    makeAdminField("ID учётной записи родителя", "guardian_user_id", "text", { required: true, minLength: 8, maxLength: 128 }),
+    makeAdminField("Тип связи", "relationship_label", "select", {
+      options: [{ value: "parent", label: "Родитель" }, { value: "guardian", label: "Опекун" }, { value: "other", label: "Другое" }]
+    })
+  ]);
+  guardianForm.append(createNode("p", "server-admin-form-note", "Укажите ID заранее созданной учётной записи с ролью parent. Пароль или email здесь не запрашиваются."));
+  grid.append(guardianForm);
+
+  const trainerForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(trainerForm, "Назначить тренера группе", "trainer-assignment", [
+    makeAdminField("Группа", "group_id", "select", { required: true, options: groupOptions }),
+    makeAdminField("ID учётной записи тренера", "trainer_user_id", "text", { required: true, minLength: 8, maxLength: 128 })
+  ]);
+  trainerForm.append(createNode("p", "server-admin-form-note", "Укажите ID заранее созданной учётной записи с ролью trainer."));
+  grid.append(trainerForm);
+
+  const studentForm = createNode("div", "server-admin-form-slot");
+  appendAdminForm(studentForm, "Связать ученика с учётной записью", "student-identity", [
+    makeAdminField("Ученик", "pupil_id", "select", { required: true, options: pupilOptions }),
+    makeAdminField("ID учётной записи ученика", "user_id", "text", { required: true, minLength: 8, maxLength: 128 })
+  ]);
+  studentForm.append(createNode("p", "server-admin-form-note", "Укажите ID заранее созданной учётной записи с ролью student."));
+  grid.append(studentForm);
+
   const groupForm = createNode("div", "server-admin-form-slot");
   appendAdminForm(groupForm, "Новая группа", "group", [
     makeAdminField("Название группы", "group_name", "text", { required: true, minLength: 2, maxLength: 100 })
@@ -707,6 +734,19 @@ async function submitAdminSchoolForm(form, api, message, content) {
   } else if (action === "family-pupil") {
     path = "/api/v1/admin/family-pupils";
     body = { family_id: value("family_id"), pupil_id: value("pupil_id"), relationship_label: value("relationship_label") || "child" };
+  } else if (action === "family-guardian") {
+    path = "/api/v1/admin/family-guardians";
+    body = {
+      family_id: value("family_id"),
+      guardian_user_id: value("guardian_user_id"),
+      relationship_label: value("relationship_label") || "parent"
+    };
+  } else if (action === "trainer-assignment") {
+    path = "/api/v1/admin/group-trainer-assignments";
+    body = { group_id: value("group_id"), trainer_user_id: value("trainer_user_id") };
+  } else if (action === "student-identity") {
+    path = "/api/v1/admin/student-identities";
+    body = { user_id: value("user_id"), pupil_id: value("pupil_id") };
   } else if (action === "group") {
     path = "/api/v1/admin/groups";
     body = { group_name: value("group_name") };
