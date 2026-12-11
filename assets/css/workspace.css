@@ -254,3 +254,8 @@
 .portal-picker select{border:1px solid #dfe5dc;border-radius:9px;padding:11px 12px;background:#fff;font:400 11px Manrope,Arial,sans-serif;color:#242922}
 @media(max-width:900px){.timeline-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.timeline-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Accessibility contrast corrections from axe-core audit (WCAG AA). */
+.site-nav .site-brand small{color:#5d6258}
+.site-section .eyebrow,.contact-panel .eyebrow{color:#6f542c}
+.site-section .section-heading p,.contact-panel p{color:#5c6058}
