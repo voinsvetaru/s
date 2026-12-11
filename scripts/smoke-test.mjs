@@ -6,7 +6,7 @@ const readText = path => readFileSync(new URL(path, root), "utf8");
 const readJson = path => JSON.parse(readText(path));
 
 const required = [
-  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/favicon.svg",
+  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/js/server-workspace.js", "assets/css/server-workspace.css", "assets/favicon.svg",
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
@@ -100,11 +100,16 @@ assert.ok(adapter.includes('mode === "server"'), "Server mode must be explicit")
 assert.ok(adapter.includes('if (mode === "server") return {};'), "Server mode must not read browser state");
 assert.ok(adapter.includes('credentials: "omit"'), "Public lead request must not forward browser cookies");
 assert.ok(adapter.includes("/api/v1/public/leads"), "Adapter must use the versioned API");
+const serverWorkspace = readText("assets/js/server-workspace.js");
+assert.ok(serverWorkspace.includes("/api/auth/sign-in/email"), "Server workspace must use Better Auth email sign-in");
+assert.ok(serverWorkspace.includes("/api/v1/me"), "Server workspace must request server identity");
+assert.ok(serverWorkspace.includes("/api/v1/admin/leads"), "CRM listing must use the protected API");
+assert.ok(serverWorkspace.includes('credentials: "include"'), "Auth requests must send HttpOnly session cookies");
 assert.ok(app.includes("if (dataAdapter.isServerMode) {"), "Server mode needs a separate lead submission path");
 assert.ok(app.includes("delete form.dataset.idempotencyKey"), "Successful form submission must clear idempotency key");
 assert.ok(app.includes("form.dataset.idempotencyKey ||= uuid()"), "Retry must preserve idempotency key");
 assert.ok(app.includes("Сервер не подтвердил заявку"), "Server errors must not silently fall back to local storage");
-assert.ok(app.includes("Демонстрационные данные и переключение ролей заблокированы"), "Server mode must block demo workspace");
+assert.ok(app.includes("mountServerWorkspace"), "Server mode must mount the authenticated workspace UI");
 assert.ok(!app.includes("localStorage"), "Application code must access persistence through the adapter");
 assert.ok(!app.includes("/api/leads"), "Legacy API endpoint must not remain");
 console.log("PASS: static pages, seed data, adapter isolation and versioned API configuration verified.");
