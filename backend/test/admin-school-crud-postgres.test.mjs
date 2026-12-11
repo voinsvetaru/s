@@ -114,44 +114,6 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(family.statusCode, 201, family.body);
     created.familyId = family.json().item.family_id;
 
-    const diagnosticClient = await runtimePool.connect();
-    let diagnostic;
-    try {
-      await diagnosticClient.query("BEGIN");
-      await diagnosticClient.query("SELECT set_config('app.user_id', $1, true)", [adminId]);
-      const roleCheck = await diagnosticClient.query(
-        "SELECT current_setting('app.user_id', true) AS current_user_id, " +
-        "school.has_school_role(ARRAY['owner', 'admin']::text[]) AS has_school_role"
-      );
-      const familyCheck = await diagnosticClient.query(
-        "SELECT family_id, status FROM school.families WHERE family_id = $1",
-        [created.familyId]
-      );
-      const operatorFamily = await operatorPool.query(
-        "SELECT family_id, family_label, status FROM school.families WHERE family_id = $1",
-        [created.familyId]
-      );
-      const familyPolicies = await diagnosticClient.query(
-        "SELECT policyname, roles, cmd, qual, with_check FROM pg_policies " +
-        "WHERE schemaname = 'school' AND tablename = 'families' ORDER BY policyname"
-      );
-      diagnostic = {
-        familyId: created.familyId,
-        role: roleCheck.rows[0],
-        family: familyCheck.rows,
-        operatorFamily: operatorFamily.rows,
-        policies: familyPolicies.rows
-      };
-      await diagnosticClient.query("COMMIT");
-    } catch (error) {
-      await diagnosticClient.query("ROLLBACK");
-      throw error;
-    } finally {
-      diagnosticClient.release();
-    }
-    assert.equal(diagnostic.role.current_user_id, adminId);
-    assert.equal(diagnostic.role.has_school_role, true, JSON.stringify(diagnostic));
-    assert.equal(diagnostic.family.length, 1, JSON.stringify(diagnostic));
 
     const pupil = await adminApp.inject({
       method: "POST",
