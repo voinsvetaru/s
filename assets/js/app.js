@@ -983,14 +983,9 @@ async function submitLead(form) {
     : "Локальное сохранение недоступно. Можно отправить обращение письмом.");
   const subject = encodeURIComponent("Обращение в школу «Воин Света» — " + demoPayload.product_id);
   const body = encodeURIComponent(
-    "Имя: " + demoPayload.contact_name + "
-Телефон: " + demoPayload.phone + "
-Направление: " + demoPayload.product_id +
-    "
-Для кого: " + demoPayload.audience + "
-Комментарий: " + demoPayload.message
-  );
-  location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
+    "Имя: " + demoPayload.contact_name + "\nТелефон: " + demoPayload.phone + "\nНаправление: " + demoPayload.product_id +
+    "\nДля кого: " + demoPayload.audience + "\nКомментарий: " + demoPayload.message
+  );  location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
   form.reset();
 }
 
