@@ -130,7 +130,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         [groupId, pupilOne, pupilTwo, groupTwoId, pupilThree, pupilPaused, pupilCompleted]
       );
       await admin.query(
-        "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at) VALUES " +
+        "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at, status) VALUES " +
         "($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z'), " +
         "($3, $4, '2026-12-13T18:00:00Z', '2026-12-13T19:00:00Z'), " +
         "($5, $2, '2026-12-14T18:00:00Z', '2026-12-14T19:00:00Z'), " +
