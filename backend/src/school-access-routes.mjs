@@ -170,10 +170,12 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
   }, async (request, reply) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const familyLabel = request.body.family_label.trim();
+      if (familyLabel.length < 2) throw new SchoolAccessError(400, "INVALID_LABEL", "Название семьи слишком короткое.");
       const result = await client.query(
         "INSERT INTO school.families (family_label, status) VALUES ($1, COALESCE($2, 'active')) " +
         "RETURNING family_id, family_label, status, created_at",
-        [request.body.family_label.trim(), request.body.status || null]
+        [familyLabel, request.body.status || null]
       );
       const item = result.rows[0];
       await appendSchoolAdminAudit(client, identity, "school.family.created", "family", item.family_id, request.id);
@@ -194,10 +196,12 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
   }, async (request, reply) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const displayName = request.body.display_name.trim();
+      if (displayName.length < 2) throw new SchoolAccessError(400, "INVALID_NAME", "Имя ученика слишком короткое.");
       const result = await client.query(
         "INSERT INTO school.pupils (display_name, status) VALUES ($1, COALESCE($2, 'active')) " +
         "RETURNING pupil_id, display_name, status, created_at",
-        [request.body.display_name.trim(), request.body.status || null]
+        [displayName, request.body.status || null]
       );
       const item = result.rows[0];
       await appendSchoolAdminAudit(client, identity, "school.pupil.created", "pupil", item.pupil_id, request.id);
@@ -222,10 +226,12 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
       await requireActiveRow(client, "families", "family_id", request.body.family_id, "Семья");
       await requireActiveRow(client, "pupils", "pupil_id", request.body.pupil_id, "Ученик");
+      const relationshipLabel = request.body.relationship_label === undefined ? "child" : request.body.relationship_label.trim();
+      if (!relationshipLabel) throw new SchoolAccessError(400, "INVALID_RELATIONSHIP", "Укажите тип родственной связи.");
       const result = await client.query(
         "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) " +
         "VALUES ($1, $2, $3) RETURNING family_pupil_link_id, family_id, pupil_id, relationship_label, created_at",
-        [request.body.family_id, request.body.pupil_id, request.body.relationship_label || "child"]
+        [request.body.family_id, request.body.pupil_id, relationshipLabel]
       );
       const item = result.rows[0];
       await appendSchoolAdminAudit(client, identity, "school.family_pupil.linked", "family_pupil", item.family_pupil_link_id, request.id);
@@ -250,11 +256,13 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
       await requireActiveRow(client, "families", "family_id", request.body.family_id, "Семья");
       await requireAssignableAccount(client, request.body.guardian_user_id, "parent");
+      const relationshipLabel = request.body.relationship_label === undefined ? "parent" : request.body.relationship_label.trim();
+      if (!relationshipLabel) throw new SchoolAccessError(400, "INVALID_RELATIONSHIP", "Укажите тип родственной связи.");
       const result = await client.query(
         "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) " +
         "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING " +
         "RETURNING guardian_link_id, family_id, guardian_user_id, relationship_label, created_at",
-        [request.body.family_id, request.body.guardian_user_id, request.body.relationship_label || "parent"]
+        [request.body.family_id, request.body.guardian_user_id, relationshipLabel]
       );
       if (!result.rowCount) throw new SchoolAccessError(409, "DUPLICATE_RELATIONSHIP", "Эта учётная запись уже связана с семьёй.");
       const item = result.rows[0];
@@ -334,10 +342,12 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
   }, async (request, reply) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const groupName = request.body.group_name.trim();
+      if (groupName.length < 2) throw new SchoolAccessError(400, "INVALID_NAME", "Название группы слишком короткое.");
       const result = await client.query(
         "INSERT INTO school.training_groups (group_name, status) VALUES ($1, COALESCE($2, 'active')) " +
         "RETURNING group_id, group_name, status, created_at",
-        [request.body.group_name.trim(), request.body.status || null]
+        [groupName, request.body.status || null]
       );
       const item = result.rows[0];
       await appendSchoolAdminAudit(client, identity, "school.group.created", "group", item.group_id, request.id);
