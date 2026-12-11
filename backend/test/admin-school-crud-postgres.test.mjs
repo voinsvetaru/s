@@ -269,6 +269,13 @@ test("owner/admin school directory creation is audited and denied to parent", {
     );
     assert.equal(noInsert.rows[0].count, 0);
 
+    const deniedUpdate = await parentApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/families/" + created.familyId,
+      payload: { family_label: "Parent must not edit" }
+    });
+    assert.equal(deniedUpdate.statusCode, 403);
+
     const parentClient = await runtimePool.connect();
     try {
       await parentClient.query("BEGIN");
@@ -280,6 +287,11 @@ test("owner/admin school directory creation is audited and denied to parent", {
         /row-level security/i,
         "A parent must be denied by PostgreSQL RLS even if the route check is bypassed"
       );
+      const directUpdate = await parentClient.query(
+        "UPDATE school.families SET family_label = 'Parent must not edit' WHERE family_id = $1 RETURNING family_id",
+        [created.familyId]
+      );
+      assert.equal(directUpdate.rowCount, 0, "RLS must hide owner-only UPDATE rows from parents");
       await parentClient.query("ROLLBACK");
     } finally {
       parentClient.release();
