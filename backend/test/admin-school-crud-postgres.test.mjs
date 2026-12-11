@@ -269,18 +269,30 @@ test("owner/admin school directory creation is audited and denied to parent", {
     const membershipUpdate = await adminApp.inject({
       method: "PATCH",
       url: "/api/v1/admin/group-memberships/" + created.groupMembershipId,
-      payload: { status: "paused" }
+      payload: {
+        status: "paused",
+        starts_on: "2026-12-16",
+        ends_on: "2027-01-16"
+      }
     });
     assert.equal(membershipUpdate.statusCode, 200, membershipUpdate.body);
     assert.equal(membershipUpdate.json().item.status, "paused");
+    assert.equal(String(membershipUpdate.json().item.starts_on).slice(0, 10), "2026-12-16");
+    assert.equal(String(membershipUpdate.json().item.ends_on).slice(0, 10), "2027-01-16");
 
     const sessionUpdate = await adminApp.inject({
       method: "PATCH",
       url: "/api/v1/admin/group-sessions/" + created.sessionId,
-      payload: { location_label: null }
+      payload: {
+        starts_at: "2026-12-16T18:15:00+03:00",
+        ends_at: "2026-12-16T19:15:00+03:00",
+        location_label: "Synthetic updated training hall"
+      }
     });
     assert.equal(sessionUpdate.statusCode, 200, sessionUpdate.body);
-    assert.equal(sessionUpdate.json().item.location_label, null);
+    assert.equal(new Date(sessionUpdate.json().item.starts_at).toISOString(), "2026-12-16T15:15:00.000Z");
+    assert.equal(new Date(sessionUpdate.json().item.ends_at).toISOString(), "2026-12-16T16:15:00.000Z");
+    assert.equal(sessionUpdate.json().item.location_label, "Synthetic updated training hall");
 
     const [familyPupils, guardians, trainerAssignments, studentIdentities] = await Promise.all([
       adminApp.inject({ method: "GET", url: "/api/v1/me/family-pupils" }),
