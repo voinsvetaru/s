@@ -25,3 +25,27 @@
 .server-table-summary span{color:#939087}
 .server-leads-table td{vertical-align:middle}
 @media(max-width:640px){.server-workspace-header{padding:12px 16px;align-items:flex-start}.server-workspace-user{flex-direction:column;align-items:flex-end;gap:8px}.server-workspace-main{padding:24px 14px 40px}.server-login-card{padding:26px 20px}.server-leads-table{min-width:680px}}
+
+.server-role-intro{margin:10px 0 28px;padding:24px 26px;background:#fff;border:1px solid #e5e1d8;border-radius:16px}
+.server-role-intro h2{font-size:clamp(23px,3vw,30px);margin:8px 0}
+.server-role-intro p:last-child{margin:8px 0 0;color:#77766f;line-height:1.55}
+.server-role-section{margin:26px 0}
+.server-role-section>h2{font-size:20px;margin:0 0 14px}
+.server-role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.server-role-card{padding:18px;background:#fff;border:1px solid #e5e1d8;border-radius:13px;min-width:0}
+.server-role-card h3{font-size:16px;margin:0 0 12px;overflow-wrap:anywhere}
+.server-state-chip{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:#f0eee8;color:#68665d;font-size:11px;font-weight:600}
+.server-empty-state{padding:18px;background:#fff;border:1px dashed #d9d5cb;border-radius:12px;color:#77766f}
+.server-role-table{min-width:600px}
+.server-role-table th,.server-role-table td{vertical-align:middle}
+.server-trainer-group{padding:22px;background:#fff;border:1px solid #e5e1d8;border-radius:16px}
+.server-trainer-group-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.server-trainer-group-heading h2{margin:0;font-size:21px}
+.server-session-card{margin-top:14px;padding:16px;background:#faf9f6;border:1px solid #e8e4db;border-radius:12px}
+.server-session-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
+.server-session-heading b,.server-session-heading small{display:block}
+.server-session-heading small{margin-top:4px;color:#77766f}
+.server-attendance-select{min-width:170px;max-width:220px;padding:8px 10px;border:1px solid #ddd8cd;border-radius:8px;background:#fff;font:inherit}
+.server-attendance-select:disabled{opacity:.55;cursor:wait}
+.server-no-attendance{font-size:12px;color:#88847a}
+@media(max-width:640px){.server-role-intro{padding:18px}.server-trainer-group{padding:15px}.server-session-card{padding:12px}.server-trainer-group-heading{align-items:flex-start}.server-role-table{min-width:580px}.server-attendance-select{min-width:150px}}
