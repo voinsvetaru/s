@@ -1,0 +1,191 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { buildApp } from "../src/server.mjs";
+import { createPool } from "../src/db.mjs";
+
+const { Pool } = pg;
+const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
+
+function authAs(userId) {
+  return {
+    api: {
+      async getSession() {
+        return {
+          user: { id: userId, name: "Synthetic operator", email: "operator@example.invalid" },
+          session: { expiresAt: new Date(Date.now() + 60_000).toISOString() }
+        };
+      }
+    }
+  };
+}
+
+test("owner/admin school directory creation is audited and denied to parent", {
+  skip: !enabled,
+  timeout: 45_000
+}, async () => {
+  assert.ok(process.env.DATABASE_URL);
+  assert.ok(process.env.MIGRATION_DATABASE_URL);
+  const runtimePool = createPool(process.env.DATABASE_URL, { max: 3 });
+  const operatorPool = new Pool({
+    connectionString: process.env.MIGRATION_DATABASE_URL,
+    max: 2,
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 5_000,
+    statement_timeout: 8_000
+  });
+  const adminId = "synthetic-school-admin-" + randomUUID();
+  const parentId = "synthetic-school-parent-" + randomUUID();
+  let adminApp = null;
+  let parentApp = null;
+  const created = {
+    familyId: null,
+    pupilId: null,
+    familyPupilLinkId: null,
+    groupId: null,
+    groupMembershipId: null,
+    sessionId: null
+  };
+
+  const cleanup = async () => {
+    await operatorPool.query(
+      "DELETE FROM school.audit_events WHERE actor_user_id = ANY($1::text[])",
+      [[adminId, parentId]]
+    );
+    if (created.sessionId) {
+      await operatorPool.query("DELETE FROM school.group_sessions WHERE session_id = $1", [created.sessionId]);
+    }
+    if (created.groupMembershipId) {
+      await operatorPool.query("DELETE FROM school.group_memberships WHERE group_membership_id = $1", [created.groupMembershipId]);
+    }
+    if (created.familyPupilLinkId) {
+      await operatorPool.query("DELETE FROM school.family_pupils WHERE family_pupil_link_id = $1", [created.familyPupilLinkId]);
+    }
+    if (created.groupId) {
+      await operatorPool.query("DELETE FROM school.training_groups WHERE group_id = $1", [created.groupId]);
+    }
+    if (created.familyId) {
+      await operatorPool.query("DELETE FROM school.families WHERE family_id = $1", [created.familyId]);
+    }
+    if (created.pupilId) {
+      await operatorPool.query("DELETE FROM school.pupils WHERE pupil_id = $1", [created.pupilId]);
+    }
+    await operatorPool.query(
+      "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
+      [[adminId, parentId]]
+    );
+  };
+
+  try {
+    await operatorPool.query(
+      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
+      "($1, 'admin', 'school', 'ci-admin-crud'), ($2, 'parent', 'school', 'ci-admin-crud')",
+      [adminId, parentId]
+    );
+
+    adminApp = await buildApp({
+      dbPool: runtimePool,
+      authInstance: authAs(adminId),
+      trustedOrigins: [],
+      enableRateLimit: false
+    });
+
+    const family = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/families",
+      payload: { family_label: "Synthetic integration family" }
+    });
+    assert.equal(family.statusCode, 201, family.body);
+    created.familyId = family.json().item.family_id;
+
+    const pupil = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/pupils",
+      payload: { display_name: "Synthetic integration pupil" }
+    });
+    assert.equal(pupil.statusCode, 201, pupil.body);
+    created.pupilId = pupil.json().item.pupil_id;
+
+    const familyPupil = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/family-pupils",
+      payload: {
+        family_id: created.familyId,
+        pupil_id: created.pupilId,
+        relationship_label: "child"
+      }
+    });
+    assert.equal(familyPupil.statusCode, 201, familyPupil.body);
+    created.familyPupilLinkId = familyPupil.json().item.family_pupil_link_id;
+
+    const group = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/groups",
+      payload: { group_name: "Synthetic integration group" }
+    });
+    assert.equal(group.statusCode, 201, group.body);
+    created.groupId = group.json().item.group_id;
+
+    const membership = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-memberships",
+      payload: {
+        group_id: created.groupId,
+        pupil_id: created.pupilId,
+        starts_on: "2026-12-15"
+      }
+    });
+    assert.equal(membership.statusCode, 201, membership.body);
+    created.groupMembershipId = membership.json().item.group_membership_id;
+
+    const session = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-sessions",
+      payload: {
+        group_id: created.groupId,
+        starts_at: "2026-12-16T18:00:00+03:00",
+        ends_at: "2026-12-16T19:00:00+03:00",
+        location_label: "Synthetic test hall"
+      }
+    });
+    assert.equal(session.statusCode, 201, session.body);
+    created.sessionId = session.json().item.session_id;
+
+    const audit = await operatorPool.query(
+      "SELECT action FROM school.audit_events WHERE actor_user_id = $1 ORDER BY action",
+      [adminId]
+    );
+    assert.deepEqual(audit.rows.map((row) => row.action), [
+      "school.family.created",
+      "school.family_pupil.linked",
+      "school.group.created",
+      "school.group_membership.created",
+      "school.group_session.created",
+      "school.pupil.created"
+    ]);
+
+    parentApp = await buildApp({
+      dbPool: runtimePool,
+      authInstance: authAs(parentId),
+      trustedOrigins: [],
+      enableRateLimit: false
+    });
+    const denied = await parentApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/families",
+      payload: { family_label: "Must not exist" }
+    });
+    assert.equal(denied.statusCode, 403);
+    const noInsert = await operatorPool.query(
+      "SELECT count(*)::int AS count FROM school.families WHERE family_label = 'Must not exist'"
+    );
+    assert.equal(noInsert.rows[0].count, 0);
+  } finally {
+    if (adminApp) await adminApp.close();
+    if (parentApp) await parentApp.close();
+    await cleanup();
+    await runtimePool.end();
+    await operatorPool.end();
+  }
+});
