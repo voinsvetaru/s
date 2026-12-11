@@ -425,6 +425,12 @@ test("owner/admin school directory creation is audited and denied to parent", {
     try {
       await parentClient.query("BEGIN");
       await parentClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      const forgedRoleCheck = await parentClient.query(
+        "SELECT school.can_assign_active_school_role($1, 'trainer') AS allowed",
+        [trainerId]
+      );
+      assert.equal(forgedRoleCheck.rows[0].allowed, false,
+        "A parent must not use the role-check function to assign relationships.");
       await parentClient.query("SAVEPOINT deny_parent_insert");
       await assert.rejects(
         parentClient.query(
@@ -434,6 +440,40 @@ test("owner/admin school directory creation is audited and denied to parent", {
         "A parent must be denied by PostgreSQL RLS even if the route check is bypassed"
       );
       await parentClient.query("ROLLBACK TO SAVEPOINT deny_parent_insert");
+
+      await parentClient.query("SAVEPOINT deny_parent_guardian_insert");
+      await assert.rejects(
+        parentClient.query(
+          "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES ($1, $2, 'parent')",
+          [created.familyId, parentId]
+        ),
+        /row-level security/i,
+        "A parent must not grant guardian links through direct SQL"
+      );
+      await parentClient.query("ROLLBACK TO SAVEPOINT deny_parent_guardian_insert");
+
+      await parentClient.query("SAVEPOINT deny_parent_trainer_insert");
+      await assert.rejects(
+        parentClient.query(
+          "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES ($1, $2)",
+          [created.groupId, trainerId]
+        ),
+        /row-level security/i,
+        "A parent must not create trainer assignments through direct SQL"
+      );
+      await parentClient.query("ROLLBACK TO SAVEPOINT deny_parent_trainer_insert");
+
+      await parentClient.query("SAVEPOINT deny_parent_student_insert");
+      await assert.rejects(
+        parentClient.query(
+          "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
+          [studentId, created.pupilId]
+        ),
+        /row-level security/i,
+        "A parent must not create student identity links through direct SQL"
+      );
+      await parentClient.query("ROLLBACK TO SAVEPOINT deny_parent_student_insert");
+
       const directUpdate = await parentClient.query(
         "UPDATE school.families SET family_label = 'Parent must not edit' WHERE family_id = $1 RETURNING family_id",
         [created.familyId]
