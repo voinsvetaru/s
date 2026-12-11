@@ -438,6 +438,37 @@ function dateTimeMoscow(value) {
   return value.length === 16 ? value + ":00+03:00" : value;
 }
 
+
+function appendAdminStatusList(panel, heading, records, resource, idKey, labelKey, statuses) {
+  const section = createNode("section", "server-admin-records-section");
+  section.append(createNode("h3", "", heading));
+  if (!records.length) {
+    section.append(createNode("p", "server-empty-state", "Записей пока нет."));
+    panel.append(section);
+    return;
+  }
+  const list = createNode("div", "server-admin-record-list");
+  for (const record of records) {
+    const row = createNode("div", "server-admin-record-row");
+    const label = createNode("b", "", record[labelKey] || "—");
+    const select = createNode("select", "server-admin-control server-admin-status-control");
+    select.dataset.adminUpdateResource = resource;
+    select.dataset.adminUpdateId = record[idKey];
+    select.dataset.currentStatus = record.status || "";
+    select.setAttribute("aria-label", heading + ": " + (record[labelKey] || "запись"));
+    for (const status of statuses) {
+      const option = createNode("option", "", status.label);
+      option.value = status.value;
+      option.selected = status.value === record.status;
+      select.append(option);
+    }
+    row.append(label, select);
+    list.append(row);
+  }
+  section.append(list);
+  panel.append(section);
+}
+
 function renderAdminSchoolPanel(content, data) {
   content.querySelector("[data-admin-school-panel]")?.remove();
   const panel = createNode("section", "server-admin-school-panel");
@@ -499,19 +530,33 @@ function renderAdminSchoolPanel(content, data) {
   grid.append(sessionForm);
 
   panel.append(grid);
+  appendAdminStatusList(panel, "Семьи", data.families, "families", "family_id", "family_label", [
+    { value: "active", label: "Активна" }, { value: "archived", label: "В архиве" }
+  ]);
+  appendAdminStatusList(panel, "Ученики", data.pupils, "pupils", "pupil_id", "display_name", [
+    { value: "active", label: "Активен" }, { value: "paused", label: "Приостановлен" }, { value: "archived", label: "В архиве" }
+  ]);
+  appendAdminStatusList(panel, "Группы", data.groups, "groups", "group_id", "group_name", [
+    { value: "active", label: "Активна" }, { value: "paused", label: "Приостановлена" }, { value: "archived", label: "В архиве" }
+  ]);
+  appendAdminStatusList(panel, "Занятия", data.sessions, "sessions", "session_id", "starts_at", [
+    { value: "scheduled", label: "Запланировано" }, { value: "cancelled", label: "Отменено" }, { value: "completed", label: "Завершено" }
+  ]);
   content.append(panel);
 }
 
 async function loadAdminSchoolPanel(content, api) {
-  const [families, pupils, groups] = await Promise.all([
+  const [families, pupils, groups, sessions] = await Promise.all([
     api("/api/v1/me/families"),
     api("/api/v1/me/pupils"),
-    api("/api/v1/me/groups")
+    api("/api/v1/me/groups"),
+    api("/api/v1/me/sessions")
   ]);
   renderAdminSchoolPanel(content, {
     families: families.items || [],
     pupils: pupils.items || [],
-    groups: groups.items || []
+    groups: groups.items || [],
+    sessions: sessions.items || []
   });
 }
 
@@ -648,6 +693,35 @@ async function loadWorkspace(root, api) {
   });
 
   content.addEventListener("change", async (event) => {
+    const adminSelect = event.target.closest("[data-admin-update-resource]");
+    if (adminSelect) {
+      const endpoints = {
+        families: "/api/v1/admin/families/",
+        pupils: "/api/v1/admin/pupils/",
+        groups: "/api/v1/admin/groups/",
+        sessions: "/api/v1/admin/group-sessions/"
+      };
+      const path = endpoints[adminSelect.dataset.adminUpdateResource];
+      if (!path) return;
+      const previous = adminSelect.dataset.currentStatus;
+      adminSelect.disabled = true;
+      message.textContent = "Сохраняем состояние записи…";
+      try {
+        await api(path + encodeURIComponent(adminSelect.dataset.adminUpdateId), {
+          method: "PATCH",
+          body: { status: adminSelect.value }
+        });
+        adminSelect.dataset.currentStatus = adminSelect.value;
+        message.textContent = "Изменение сохранено и записано в журнал действий.";
+      } catch (error) {
+        adminSelect.value = previous;
+        message.textContent = error.message;
+        if (error.status === 401) renderLogin(root, api, "Сессия завершилась. Войдите снова.");
+      } finally {
+        adminSelect.disabled = false;
+      }
+      return;
+    }
     const select = event.target.closest("[data-lead-id]");
     if (!select) return;
     select.disabled = true;
