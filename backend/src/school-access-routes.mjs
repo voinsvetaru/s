@@ -33,12 +33,6 @@ function isValidDateOnly(value) {
     date.getUTCDate() === day;
 }
 
-function dateOnlyFromDatabase(value) {
-  if (value === null || value === undefined) return null;
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value).slice(0, 10);
-}
-
 function isoTimestampWithOffset(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
