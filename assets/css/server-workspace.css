@@ -76,3 +76,9 @@
 .server-admin-text-control{min-width:180px;max-width:260px;font-weight:500}
 .server-admin-text-control:focus{outline:2px solid #a99b7e;outline-offset:1px}
 @media(max-width:760px){.server-admin-text-control{min-width:120px;max-width:100%}}
+
+.server-admin-relation-row{align-items:center}
+.server-admin-relation-label{display:grid;gap:3px;min-width:0}
+.server-admin-relation-label b{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.server-admin-relation-row button{flex:0 0 auto;min-height:34px}
+@media(max-width:640px){.server-admin-relation-row{align-items:flex-start;flex-direction:column}.server-admin-relation-row button{align-self:flex-end}}
