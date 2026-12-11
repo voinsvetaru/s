@@ -44,7 +44,7 @@
     "included": [
       "4 посещений — предложение для теста, не подтверждённый тариф."
     ],
-    "source_ref": "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/pricing-policy.md",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
     "owner_confirmation_required": true
   },
   {
@@ -59,7 +59,7 @@
     "included": [
       "8 посещений — предложение для теста, не подтверждённый тариф."
     ],
-    "source_ref": "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/pricing-policy.md",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
     "owner_confirmation_required": true
   },
   {
@@ -74,7 +74,7 @@
     "included": [
       "12 посещений — предложение для теста, не подтверждённый тариф."
     ],
-    "source_ref": "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/pricing-policy.md",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
     "owner_confirmation_required": true
   },
   {
@@ -83,13 +83,12 @@
     "name": "Разовое групповое занятие (гипотеза)",
     "amount": 1000,
     "currency": "RUB",
-    "duration_days": 30,
     "billing_period": "per_session",
     "status": "proposed",
     "included": [
       "1 посещений — предложение для теста, не подтверждённый тариф."
     ],
-    "source_ref": "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/pricing-policy.md",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
     "owner_confirmation_required": true
   },
   {
@@ -297,7 +296,7 @@
     "duration_days": 14,
     "billing_period": "per_program",
     "status": "proposed",
-    "source_ref": "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/camp-2027.md",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/camp-2027.md",
     "owner_confirmation_required": true
   },
   {
@@ -309,7 +308,7 @@
     "duration_days": 14,
     "billing_period": "per_program",
     "status": "proposed",
-    "source_ref": "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/camp-2027.md",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/camp-2027.md",
     "owner_confirmation_required": true
   }
 ]

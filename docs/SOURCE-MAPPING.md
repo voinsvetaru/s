@@ -30,3 +30,14 @@ s — public GitHub repository. Не размещать персональные
 ## Статусы
 
 OWNER-CONFIRMED, SOURCE-FACT, HISTORICAL, PROPOSAL, TODO-OWNER, IMPLEMENTED, CI-PASS, DEPLOYED и UNVERIFIED имеют разные значения. Workflow/public statuses — управляемые редакторские значения; не добавлять скрытые legal gates.
+
+
+## Seed sync snapshot
+
+- Shared BD datasets: 10.
+- Source repository: voinsvetaru/BD.
+- Source branch: pass-3-data-models-2026-12-10.
+- Source commit: ed00cc51c2c49955dc8781f7f4facd74bcf9ba97.
+- Snapshot manifest: data/seed-manifest.json.
+- Verification: node scripts/sync-seed.mjs --check.
+- Public s CI has no private BD token; it cannot auto-fetch newer BD commits. Advance snapshot via docs/BD-TO-S-SEED-SYNC.md.

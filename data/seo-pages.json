@@ -8,7 +8,8 @@
     "description": "Традиционное ушу и кунг-фу для детей и взрослых. Бесплатная пробная тренировка.",
     "index_status": "draft",
     "content_status": "owner_review",
-    "primary_keyword": "ушу Солнечногорск"
+    "primary_keyword": "ушу Солнечногорск",
+    "hash_route": "#/home"
   },
   {
     "page_id": "about",
@@ -18,7 +19,23 @@
     "title": "О школе ушу «Воин Света»",
     "description": "История школы, направления, тренеры и принципы обучения.",
     "index_status": "draft",
-    "content_status": "draft"
+    "content_status": "draft",
+    "hash_route": "#/about"
+  },
+  {
+    "page_id": "master",
+    "path": "/master/",
+    "page_type": "about",
+    "hash_route": "#/master",
+    "h1": "Школа мастера Ши Янчена",
+    "title": "Школа мастера Ши Янчена — Воин Света",
+    "description": "Сведения о школе мастера и программах обучения, основанные на материалах прежнего сайта.",
+    "index_status": "draft",
+    "content_status": "owner_review",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ],
+    "notes": "Hash route maps to the existing SPA page. Legacy source claims require attribution and owner review."
   },
   {
     "page_id": "schedule",
@@ -29,7 +46,8 @@
     "description": "Площадки, группы и расписание занятий школы «Воин Света».",
     "index_status": "draft",
     "content_status": "owner_review",
-    "primary_keyword": "расписание ушу Солнечногорск"
+    "primary_keyword": "расписание ушу Солнечногорск",
+    "hash_route": "#/schedule"
   },
   {
     "page_id": "subscriptions",
@@ -40,7 +58,8 @@
     "description": "Направления, программы тренировок и варианты абонементов.",
     "index_status": "draft",
     "content_status": "owner_review",
-    "primary_keyword": "секция ушу Солнечногорск"
+    "primary_keyword": "секция ушу Солнечногорск",
+    "hash_route": "#/classes"
   },
   {
     "page_id": "china",
@@ -50,7 +69,8 @@
     "title": "Обучение кунг-фу в Китае — программы",
     "description": "Краткосрочные и длительные программы в школе мастера Ши Янчена.",
     "index_status": "draft",
-    "content_status": "owner_review"
+    "content_status": "owner_review",
+    "hash_route": "#/china"
   },
   {
     "page_id": "camp",
@@ -60,7 +80,8 @@
     "title": "«Зарница» — летняя программа школы",
     "description": "Ушу, кино, ремёсла и командные активности. Программа и варианты участия.",
     "index_status": "draft",
-    "content_status": "draft"
+    "content_status": "draft",
+    "hash_route": "#/camp"
   },
   {
     "page_id": "merch",
@@ -70,7 +91,8 @@
     "title": "Мерч школы «Воин Света»",
     "description": "Фирменные товары школы: модели, материалы, размеры и варианты получения.",
     "index_status": "draft",
-    "content_status": "draft"
+    "content_status": "draft",
+    "hash_route": "#/merch"
   },
   {
     "page_id": "individual",
@@ -80,7 +102,8 @@
     "title": "Индивидуальные тренировки по ушу",
     "description": "Индивидуальные занятия и варианты выезда тренера.",
     "index_status": "draft",
-    "content_status": "draft"
+    "content_status": "draft",
+    "hash_route": "#/individual"
   },
   {
     "page_id": "gallery",
@@ -90,7 +113,8 @@
     "title": "Фото и видео школы «Воин Света»",
     "description": "Тренировки, мероприятия, поездки и творческие проекты школы.",
     "index_status": "draft",
-    "content_status": "owner_review"
+    "content_status": "owner_review",
+    "hash_route": "#/gallery"
   },
   {
     "page_id": "faq",
@@ -100,7 +124,8 @@
     "title": "Вопросы об обучении ушу — «Воин Света»",
     "description": "Ответы о пробном занятии, расписании и программах школы.",
     "index_status": "draft",
-    "content_status": "draft"
+    "content_status": "draft",
+    "hash_route": "#/faq"
   },
   {
     "page_id": "contacts",
@@ -110,7 +135,8 @@
     "title": "Контакты школы «Воин Света»",
     "description": "Как связаться со школой, записаться на занятие или консультацию.",
     "index_status": "draft",
-    "content_status": "owner_review"
+    "content_status": "owner_review",
+    "hash_route": "#/contacts"
   },
   {
     "page_id": "privacy",

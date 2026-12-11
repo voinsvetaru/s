@@ -12,8 +12,8 @@
 
 - data/*.json загружаются fetch-запросами относительно корня GitHub Pages.
 - loadState() формирует состояние из defaults, затем seed, затем пользовательского localStorage; сохранённые пользователем значения имеют приоритет.
-- Девять общих seed-наборов BD/s были сверены и идентичны на audited refs.
-- assets/media-gallery.json — отдельный manifest внешних изображений; он не является BD media-assets dataset.
+- Десять общих seed-наборов BD/s входят в deterministic sync: products, prices, schedule, trainers, FAQ, programs, SEO, content, analytics and media-assets. Точное происхождение задаёт data/seed-manifest.json.
+- assets/media-gallery.json — отдельный manifest внешних изображений; он не является BD media-assets dataset. data/media-assets.json — отдельный metadata seed и сейчас пуст.
 - data/bookings.json — пустой начальный журнал для локального демо; это не отдельный runtime backend.
 
 ## Операционные коллекции

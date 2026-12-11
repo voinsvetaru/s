@@ -43,3 +43,8 @@
 ## Критерий продолжения
 
 Pass 1 завершён в части сквозного аудита, исправлений низкого риска и фиксации дефектов. Следующий этап — Pass 2: данные/продуктовая логика, воспроизводимая BD → s sync, SEO route mapping и source/owner status alignment. Не переписывать MVP. Pass 5 нового цикла остаётся обязательным финальным QA, а не smoke-test.
+
+
+## Pass 2 data status
+
+Десять общих BD → s dataset files синхронизированы на BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97. Source commit и Git blob SHA каждой записи находятся в data/seed-manifest.json. npm run check включает drift verifier. Public CI не подключается к private BD и подтверждает approved snapshot, не latest live BD.

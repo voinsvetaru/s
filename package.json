@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check assets/js/app.js && node scripts/smoke-test.mjs"
+    "check": "node --check assets/js/app.js && node scripts/smoke-test.mjs && node scripts/sync-seed.mjs --check",
+    "sync:seed": "node scripts/sync-seed.mjs"
   }
 }

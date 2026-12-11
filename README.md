@@ -26,8 +26,8 @@ MVP находится в feature-ветке pass-5-multifunctional-site-2026-12
 ## Архитектура и ограничения
 
 - Статический HTML/CSS/vanilla JS; обязательных runtime npm-пакетов нет.
-- Девять общих JSON seed-наборов BD и s проверены на равенство: products, pricing options, schedule groups, trainers, FAQ, programs, SEO pages, content plan, analytics catalog.
-- Автоматической синхронизации BD → s пока нет; перенос данных выполняется явно вручную. Зафиксированный source snapshot находится в docs/SOURCE-MAPPING.md.
+- Десять общих JSON seed-наборов BD и s входят в deterministic seed sync: products, pricing options, schedule groups, trainers, FAQ, programs, SEO pages, content plan, analytics catalog и media-assets. Текущий снимок закреплён в data/seed-manifest.json на exact BD commit.
+- Синхронизация BD → s воспроизводится через npm run sync:seed; npm run check включает drift verification по Git blob SHA в data/seed-manifest.json. Public CI проверяет только зафиксированный снимок: он не читает private BD и не узнаёт автоматически о новом BD commit.
 - Рабочие записи хранятся в localStorage текущего браузера. Общей серверной БД и синхронизации между пользователями/устройствами нет.
 - Форма использует UUID lead ID и поля contact_name, source_channel, created_at, updated_at, согласованные с BD lead schema. POST /api/leads — только необязательная интеграционная точка; реальный backend не развёрнут и не проверен.
 - При отсутствии backend форма сохраняет демонстрационную заявку локально и предлагает отправку через mailto. При настроенном API сначала отправляет запрос на сервер; успешная заявка не дублируется в localStorage.
@@ -35,7 +35,7 @@ MVP находится в feature-ветке pass-5-multifunctional-site-2026-12
 - Импорт JSON проверяет базовую структуру backup, но ещё не выполняет полную версионированную schema-валидацию всех коллекций.
 - JSON export — локальная выгрузка, не серверный backup и не audit trail.
 
-Подробности: docs/APP-ARCHITECTURE.md, docs/SOURCE-MAPPING.md, docs/PROJECT-STATUS.md.
+Подробности: docs/APP-ARCHITECTURE.md, docs/SOURCE-MAPPING.md, docs/PROJECT-STATUS.md, docs/BD-TO-S-SEED-SYNC.md.
 
 ## Локальная проверка
 

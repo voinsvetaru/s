@@ -8,7 +8,8 @@
     "answer_status": "source_fact",
     "public_status": "published",
     "source_refs": [
-      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/MASTER-CONTEXT-v2.1-OWNER-UPDATE.md"
     ],
     "owner_confirmation_required": false
   },
@@ -47,7 +48,7 @@
     "answer_status": "source_fact",
     "public_status": "draft",
     "source_refs": [
-      "Owner confirmation, 2026-12-10"
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/MASTER-CONTEXT-v2.1-OWNER-UPDATE.md"
     ],
     "owner_confirmation_required": false
   },

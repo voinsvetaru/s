@@ -10,6 +10,7 @@ const DATA_FILES = {
   seoPages: "./data/seo-pages.json",
   contentPlan: "./data/content-plan.json",
   analyticsEvents: "./data/analytics-event-catalog.json",
+  mediaAssets: "./data/media-assets.json",
   bookings: "./data/bookings.json"
 };
 
@@ -73,6 +74,15 @@ const labelStatus = value => ({
   proposed_status: "Предложение", noindex: "Не индексировать", index: "Индексировать"
 }[value] || value || "—");
 const statusPill = value => '<span class="ws-status">' + escapeHtml(labelStatus(value)) + "</span>";
+function setMetaTag(attribute, key, value) {
+  let node = document.head.querySelector('meta[' + attribute + '="' + key + '"]');
+  if (!node) {
+    node = document.createElement("meta");
+    node.setAttribute(attribute, key);
+    document.head.append(node);
+  }
+  node.setAttribute("content", value);
+}
 const safeJson = value => JSON.stringify(value, null, 2);
 
 async function loadSeedData() {
@@ -96,6 +106,7 @@ function loadState() {
   return {
     ...structuredClone(defaults),
     products: structuredClone(seed.products || []),
+    mediaAssets: structuredClone(seed.mediaAssets || []),
     bookings: structuredClone(seed.bookings || []),
     pricingOptions: structuredClone(seed.pricingOptions || []),
     scheduleGroups: structuredClone(seed.scheduleGroups || []),
@@ -279,14 +290,15 @@ function renderClasses() {
   const entries = currentPrices("P1");
   const byId = id => entries.find(p => p.price_id === id);
   const price = id => byId(id) ? currency(byId(id).amount, byId(id).currency) + " / месяц" : "Уточнить";
+  const publicPrograms = state.trainingPrograms.filter(p => p.product_id === "P1" && p.status === "approved");
   return pageHero("P1 · ОЧНЫЕ ТРЕНИРОВКИ", "Ушу для детей<br>и взрослых", "Три направления практики, система шести ступеней и бесплатная пробная тренировка.") +
-    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Суммы воспроизводят текущий сайт. Количество посещений в месячном абонементе в источнике не указано.</p></div><div class="site-cards">' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Суммы перенесены с прежней версии сайта и не подтверждают актуальную стоимость. Количество посещений в месячном абонементе в источнике не указано.</p></div><div class="site-cards">' +
     productCard("Техника с оружием", "Традиционные виды оружия ушу и работа над точностью движений.", price("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
     productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", price("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
     productCard("Дуйлянь — парная работа", "Парная практика и согласованность движений.", price("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg") +
     '</div><p class="source-note">Бесплатное пробное занятие подтверждено владельцем. Частота занятий и состав абонемента требуют уточнения.</p></div></section>' +
     '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПРОГРАММЫ</span><h2>Учебная последовательность</h2></div><p>Учебные программы в базе BD являются настраиваемыми проектными модулями и могут редактироваться.</p></div><div class="site-cards">' +
-    state.trainingPrograms.filter(p => p.product_id === "P1").map(p => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(p.level || "Программа") + '</span><h3>' + escapeHtml(p.name) + '</h3><p>' + escapeHtml(p.objective) + '</p><ul>' + (p.modules || []).slice(0,4).map(m => "<li>" + escapeHtml(m) + "</li>").join("") + '</ul>' + statusPill(p.status) + '</div></article>').join("") +
+    (publicPrograms.length ? publicPrograms.map(p => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(p.level || "Программа") + '</span><h3>' + escapeHtml(p.name) + '</h3><p>' + escapeHtml(p.objective) + '</p><ul>' + (p.modules || []).slice(0,4).map(m => "<li>" + escapeHtml(m) + "</li>").join("") + '</ul></div></article>').join("") : '<p class="source-note">Публичные учебные программы пока не утверждены. Содержание занятий можно уточнить у тренера.</p>') +
     '</div></div></section>' +
     '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПЛОЩАДКИ</span><h2>Где проходят тренировки</h2></div><p>Расписание перенесено из базы сайта; точное соответствие групп и дней ещё требует подтверждения.</p></div><div class="site-cards">' +
     state.scheduleGroups.map(group => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(group.city) + '</span><h3>' + escapeHtml(group.venue) + '</h3><p>' + escapeHtml(group.address) + '</p><p><b>' + escapeHtml((group.days || []).join(", ")) + '</b><br>Начало: ' + escapeHtml(group.start_time) + '</p>' + statusPill(group.status) + '</div></article>').join("") +
@@ -302,12 +314,12 @@ function renderSchedule() {
 
 function renderChina() {
   const options = currentPrices("P2");
-  return pageHero("P2 · ОБУЧЕНИЕ В КИТАЕ", "Обучение кунг-фу<br>в Китае", "Краткосрочные и длительные программы школы мастера Ши Янчена. Цены на исходном сайте указаны в китайских юанях.") +
-    '<section class="site-section"><div class="container two-col"><div><span class="eyebrow">ШКОЛА МАСТЕРА ШИ ЯНЧЕНА</span><h2>От первого шага<br>до долгого пути</h2><p>На текущем сайте описаны тренировки, проживание, питание, Wi-Fi и дополнительные культурные возможности. Состав конкретного пакета и даты необходимо подтвердить для выбранного заезда.</p><ul class="feature-list"><li>Сроки от 5 дней до 10 месяцев</li><li>Краткосрочные и длительные программы</li><li>Консультация по датам и составу поездки</li></ul><a class="site-btn site-btn-primary" href="#/contacts?product=P2">Получить консультацию</a></div><img class="rounded-photo" src="' + image("f472f7d5-6741-4e1e-b156-0a57f5a1a0d7.jpg") + '" alt="Поездка в Китай"></div></section>' +
-    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ЦЕНЫ ИЗ ТЕКУЩЕГО САЙТА</span><h2>Выбери длительность</h2></div><p>Стоимость приводится в CNY. Это перенос опубликованного прайса, а не подтверждение наличия мест на конкретные даты.</p></div>' +
+  return pageHero("P2 · ОБУЧЕНИЕ В КИТАЕ", "Обучение кунг-фу<br>в Китае", "Краткосрочные и длительные программы школы мастера Ши Янчена. В таблице ниже сохранён ценовой снимок прежней версии сайта в китайских юанях.") +
+    '<section class="site-section"><div class="container two-col"><div><span class="eyebrow">ШКОЛА МАСТЕРА ШИ ЯНЧЕНА</span><h2>От первого шага<br>до долгого пути</h2><p>В прежней версии сайта описаны тренировки, проживание, питание, Wi-Fi и дополнительные культурные возможности. Состав конкретного пакета и даты необходимо подтвердить для выбранного заезда.</p><ul class="feature-list"><li>Сроки от 5 дней до 10 месяцев</li><li>Краткосрочные и длительные программы</li><li>Консультация по датам и составу поездки</li></ul><a class="site-btn site-btn-primary" href="#/contacts?product=P2">Получить консультацию</a></div><img class="rounded-photo" src="' + image("f472f7d5-6741-4e1e-b156-0a57f5a1a0d7.jpg") + '" alt="Поездка в Китай"></div></section>' +
+    '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">АРХИВНЫЙ ПРАЙС ПРЕЖНЕЙ ВЕРСИИ САЙТА</span><h2>Выбери длительность</h2></div><p>Стоимость приводится в CNY как исторический снимок прежней версии сайта. Это не подтверждённая цена принимающей стороны и не предложение с гарантированной доступностью.</p></div>' +
     '<div class="responsive-table"><table class="public-table"><thead><tr><th>Программа</th><th>Срок</th><th>Стоимость</th></tr></thead><tbody>' +
     options.map(p => '<tr><td>' + escapeHtml(p.name.replace("Китай — ", "")) + '</td><td>' + escapeHtml(p.duration_days || "") + ' дней</td><td><b>' + currency(p.amount, p.currency) + '</b></td></tr>').join("") +
-    '</tbody></table></div><p class="source-note">Курс CNY/RUB на странице не фиксируется. Перелёт, страховка, виза, трансфер и дополнительные расходы должны быть указаны отдельно в подтверждённом предложении.</p></div></section>' +
+    '</tbody></table></div><p class="source-note">Цены, даты заездов, расписание, состав включений и наличие мест должен письменно подтвердить принимающий оператор для конкретного периода. Перелёт, страховка, виза, трансфер и личные расходы уточняются отдельно.</p></div></section>' +
     '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ВИДЕО</span><h2>Школа и практика</h2></div></div><div class="video-grid">' + renderVideoCards(3) + '</div></div></section>' +
     '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">ПОДБОР ПРОГРАММЫ</span><h2>Подберём<br>длительность</h2><p>Сообщите желаемый период и опыт в ушу.</p></div><div>' + leadForm("P2") + '</div></div></section>';
 }
@@ -420,9 +432,17 @@ function renderPublic(route) {
     individual: "Индивидуальные занятия — Воин Света", gallery: "Галерея — Воин Света",
     faq: "Вопросы и ответы — Воин Света", contacts: "Контакты — Воин Света"
   };
+  const pageSeo = state.seoPages.find(page => page.hash_route === "#/" + route);
+  const pageTitle = pageSeo?.title || titles[route] || "Страница не найдена — Воин Света";
+  const pageDescription = pageSeo?.description || "Школа ушу «Воин Света»: информация о школе, занятиях и программах.";
+  const isIndexable = Boolean(pageSeo && pageSeo.index_status === "index" && pageSeo.content_status === "published");
   $("#app").innerHTML = publicHeader(route) + "<main>" + renderer() + "</main>" + publicFooter() +
     '<a class="workspace-fab" href="#/workspace/dashboard">⚙ <span>Рабочее пространство</span></a>';
-  document.title = titles[route] || "Страница не найдена — Воин Света";
+  document.title = pageTitle;
+  setMetaTag("name", "description", pageDescription);
+  setMetaTag("property", "og:title", pageTitle);
+  setMetaTag("property", "og:description", pageDescription);
+  setMetaTag("name", "robots", isIndexable ? "index,follow" : "noindex,nofollow");
 }
 
 const moduleDefinitions = {
