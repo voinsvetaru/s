@@ -1,3 +1,6 @@
+import { createDataAdapter } from "./data-adapter.js";
+
+const dataAdapter = createDataAdapter(globalThis.SCHOOL_RUNTIME_CONFIG || {});
 const IMAGE_BASE = "https://274418.selcdn.ru/cv08300-33250f0d-0664-43fc-9dbf-9d89738d114e/uploads/690152/";
 const STORAGE_KEY = "voinsvetaru-app-v2";
 const DATA_FILES = {
@@ -27,7 +30,6 @@ const defaults = {
     email: "lubov.mir@mail.ru",
     phoneMain: "+79636700640",
     phoneBooking: "+79105353240",
-    apiBaseUrl: "",
     role: "owner"
   }
 };
@@ -100,9 +102,7 @@ async function loadSeedData() {
 }
 
 function loadState() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-  catch (error) { console.warn("Local data reset because JSON is invalid", error); }
+  const saved = dataAdapter.loadLocalState(STORAGE_KEY);
   return {
     ...structuredClone(defaults),
     products: structuredClone(seed.products || []),
@@ -122,13 +122,10 @@ function loadState() {
 }
 
 function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    return true;
-  } catch (error) {
-    showToast("Не удалось сохранить данные в браузере. Возможно, заполнено локальное хранилище.");
-    return false;
-  }
+  if (dataAdapter.isServerMode) return false;
+  const persisted = dataAdapter.saveLocalState(STORAGE_KEY, state);
+  if (!persisted) showToast("Не удалось сохранить данные в браузере. Возможно, заполнено локальное хранилище.");
+  return persisted;
 }
 
 function showToast(message) {
@@ -747,13 +744,12 @@ function renderSimpleTable(rows, keys, labels) {
 
 function renderSettings() {
   const s = state.settings;
-  return '<div class="workspace-page-heading"><div><h1>Настройки приложения</h1><p>Контакты, API-интеграция и перенос данных.</p></div></div>' +
+  return '<div class="workspace-page-heading"><div><h1>Настройки приложения</h1><p>Контакты и перенос демонстрационных данных.</p></div></div>' +
     '<form id="settings-form" class="workspace-form-card"><div class="editor-grid">' +
     '<label>Название школы<input name="schoolName" value="' + escapeHtml(s.schoolName) + '"></label>' +
     '<label>E-mail<input type="email" name="email" value="' + escapeHtml(s.email) + '"></label>' +
     '<label>Основной телефон<input name="phoneMain" value="' + escapeHtml(s.phoneMain) + '"></label>' +
     '<label>Телефон записи<input name="phoneBooking" value="' + escapeHtml(s.phoneBooking) + '"></label>' +
-    '<label class="wide-field">Backend API Base URL<input name="apiBaseUrl" value="' + escapeHtml(s.apiBaseUrl) + '" placeholder="https://api.example.com"></label>' +
     '<label>Режим интерфейса<select name="role"><option value="owner">Владелец</option><option value="admin">Администратор</option><option value="trainer">Тренер</option><option value="parent">Родитель</option><option value="student">Ученик</option></select></label>' +
     '</div><div class="workspace-form-actions"><button class="site-btn site-btn-primary" type="submit">Сохранить настройки</button></div></form>' +
     '<div class="workspace-section-heading"><h2>Резервное копирование</h2></div><div class="settings-actions">' +
@@ -913,53 +909,66 @@ function importBackup(file) {
 }
 
 async function submitLead(form) {
+  if (form.dataset.submitting === "true") return;
   const data = new FormData(form);
-  const createdAt = new Date().toISOString();
   const payload = {
-    lead_id: uuid(),
     contact_name: String(data.get("name") || "").trim(),
     phone: String(data.get("phone") || "").trim(),
     product_id: String(data.get("product_id") || form.dataset.product || "P1"),
     audience: String(data.get("audience") || ""),
     ...(String(data.get("booking_date") || "").trim() ? { booking_date: String(data.get("booking_date")).trim() } : {}),
     ...(String(data.get("booking_time") || "").trim() ? { booking_time: String(data.get("booking_time")).trim() } : {}),
-    message: String(data.get("message") || ""),
-    stage: "new",
-    source_channel: "website",
-    guardian_contact_required: ["Для ребёнка", "Для семьи"].includes(String(data.get("audience") || "")),
-    created_at: createdAt,
-    updated_at: createdAt
+    message: String(data.get("message") || "")
   };
   if (!payload.contact_name || !payload.phone) {
     showToast("Заполните имя и телефон");
     return;
   }
 
-  const apiBase = String(state.settings.apiBaseUrl || "").trim().replace(/\/+$/, "");
-  if (apiBase) {
+  if (dataAdapter.isServerMode) {
+    form.dataset.submitting = "true";
+    const submitButton = form.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    form.dataset.idempotencyKey ||= uuid();
     try {
-      const response = await fetch(apiBase + "/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      if (!response.ok) throw new Error("Backend returned " + response.status);
-      showToast("Обращение отправлено в подключённую CRM");
+      const result = await dataAdapter.submitPublicLead(payload, form.dataset.idempotencyKey);
+      delete form.dataset.idempotencyKey;
       form.reset();
-      return;
-    } catch (error) {
-      console.warn("Lead API unavailable", error);
-      showToast("API не ответил. Используется локальный демонстрационный режим и письмо.");
+      showToast(result.booking_created ? "Заявка и запрос на запись приняты сервером." : "Заявка принята сервером.");
+    } catch {
+      showToast("Сервер не подтвердил заявку. Данные не сохранены; повторите отправку.");
+    } finally {
+      form.dataset.submitting = "false";
+      if (submitButton) submitButton.disabled = false;
     }
+    return;
   }
 
+  const createdAt = new Date().toISOString();
+  const demoPayload = {
+    ...payload,
+    lead_id: uuid(),
+    stage: "new",
+    source_channel: "website",
+    guardian_contact_required: ["Для ребёнка", "Для семьи"].includes(payload.audience),
+    created_at: createdAt,
+    updated_at: createdAt
+  };
   const leadsBefore = state.leads.slice();
   const bookingsBefore = state.bookings.slice();
-  state.leads.push(payload);
-  if (payload.booking_date || payload.booking_time) {
-    state.bookings.push({ booking_id: uid("booking"), lead_id: payload.lead_id, name: payload.contact_name, phone: payload.phone,
-      product_id: payload.product_id, booking_date: payload.booking_date, booking_time: payload.booking_time,
-      status: "new", notes: payload.message });
+  state.leads.push(demoPayload);
+  if (demoPayload.booking_date || demoPayload.booking_time) {
+    state.bookings.push({
+      booking_id: uid("booking"),
+      lead_id: demoPayload.lead_id,
+      name: demoPayload.contact_name,
+      phone: demoPayload.phone,
+      product_id: demoPayload.product_id,
+      booking_date: demoPayload.booking_date,
+      booking_time: demoPayload.booking_time,
+      status: "new",
+      notes: demoPayload.message
+    });
   }
   const locallySaved = saveState();
   if (!locallySaved) {
@@ -967,17 +976,17 @@ async function submitLead(form) {
     state.bookings = bookingsBefore;
   }
 
-  if (!apiBase) {
-    showToast(locallySaved
-      ? "Заявка сохранена в этом браузере. Открываем письмо."
-      : "Не удалось сохранить заявку в браузере. Можно отправить её письмом.");
-  } else if (!locallySaved) {
-    showToast("Локальное сохранение недоступно. Можно отправить обращение письмом.");
-  }
-  const subject = encodeURIComponent("Обращение в школу «Воин Света» — " + payload.product_id);
+  showToast(locallySaved
+    ? "Заявка сохранена только в демонстрационном браузере. Открываем письмо."
+    : "Локальное сохранение недоступно. Можно отправить обращение письмом.");
+  const subject = encodeURIComponent("Обращение в школу «Воин Света» — " + demoPayload.product_id);
   const body = encodeURIComponent(
-    "Имя: " + payload.contact_name + "\nТелефон: " + payload.phone + "\nНаправление: " + payload.product_id +
-    "\nДля кого: " + payload.audience + "\nКомментарий: " + payload.message
+    "Имя: " + demoPayload.contact_name + "
+Телефон: " + demoPayload.phone + "
+Направление: " + demoPayload.product_id +
+    "
+Для кого: " + demoPayload.audience + "
+Комментарий: " + demoPayload.message
   );
   location.href = "mailto:" + encodeURIComponent(state.settings.email) + "?subject=" + subject + "&body=" + body;
   form.reset();
@@ -986,6 +995,11 @@ async function submitLead(form) {
 function navigate() {
   const route = currentRoute();
   const workspaceRoute = route.startsWith("workspace/") ? route.split("/")[1] : route === "workspace" ? "dashboard" : null;
+  if (workspaceRoute && dataAdapter.isServerMode) {
+    $("#app").innerHTML = '<main class="fatal-error"><h1>Рабочее пространство временно недоступно</h1><p>Серверный режим включён, но защищённый интерфейс после входа ещё не подключён. Демонстрационные данные и переключение ролей заблокированы.</p><a class="site-btn site-btn-primary" href="#/home">Вернуться на сайт</a></main>';
+    document.title = "Рабочее пространство — Воин Света";
+    return;
+  }
   if (workspaceRoute) renderWorkspace(workspaceRoute);
   else renderPublic(route);
 }
@@ -1020,7 +1034,7 @@ document.addEventListener("click", event => {
   if (action === "import") $("#import-file")?.click();
   if (action === "reset") {
     if (confirm("Восстановить начальные наборы данных BD? Все локальные изменения будут удалены.")) {
-      localStorage.removeItem(STORAGE_KEY);
+      dataAdapter.clearLocalState(STORAGE_KEY);
       state = loadState();
       navigate();
       showToast("Начальная база восстановлена");
