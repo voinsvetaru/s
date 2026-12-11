@@ -7,7 +7,7 @@
 
 - Node.js 26 LTS + Fastify 5.
 - Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, session cookie and 8-hour expiry baseline.
-- PostgreSQL 17 local Compose stack and separate database roles: `school_owner` for DDL/migrations, `school_auth` for Auth CRUD, `school_runtime` for school API without DDL or RLS bypass.
+- PostgreSQL 17 local Compose stack bootstrapped by the built-in `postgres` operator, plus separate non-superuser roles: `school_owner` for DDL/migrations/data maintenance under an explicit RLS operator policy, `school_auth` for Auth CRUD, `school_runtime` for school API without DDL, role mutation, superuser or RLS bypass.
 - Versioned API: health/readiness, `/api/v1/public/leads`, `/api/v1/me`, owner/admin lead list and stage update.
 - Lead create + optional booking + audit entry in one PostgreSQL transaction; idempotency key and strict request whitelist.
 - Forced RLS for role assignments, leads, bookings and audit; transaction-local user/access context.
@@ -42,11 +42,12 @@ Health checks: `http://127.0.0.1:4010/healthz` and `http://127.0.0.1:4010/readyz
 
 ## Database identities and migration rules
 
-- `school_owner` is for migrations/operator maintenance only.
+- `postgres` is used only during local Docker/CI bootstrap. The HTTP service never connects as this built-in superuser.
+- `school_owner` is a dedicated non-superuser/no-BYPASSRLS role for migrations and controlled operator maintenance. RLS remains forced; a narrowly granted operator policy permits this role to manage school data and bootstrap/revoke roles. Never load this connection string into the HTTP server.
 - `school_auth` handles Better Auth CRUD only; the CLI uses the migration-owner connection because it must create its schema.
 - `school_runtime` serves requests and has no role-management grants, DDL grants, table ownership or RLS bypass.
 - Auth tables are in schema `auth`; school data is in schema `school`.
-- `db/init/001-local-roles.sql` is only a local Docker bootstrap for a fresh volume and contains fixed development passwords.
+- `db/init/001-local-roles.sql` is only a local Docker/CI bootstrap for a fresh volume and contains fixed development passwords. If an existing disposable dev volume was initialized using the previous `school_owner` superuser bootstrap, back up/confirm it is disposable before recreating the local volume; do not run `docker compose down -v` against any non-disposable data.
 - `db/migrations/*.sql` are forward-only and checksum-tracked. Never rewrite an applied migration; add a new numbered file.
 - Production roles, passwords, TLS, trusted origins, backup retention and restore procedure require separate verified configuration.
 
