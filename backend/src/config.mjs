@@ -15,6 +15,23 @@ export const config = Object.freeze({
   trustedOrigins: list(process.env.TRUSTED_ORIGINS)
 });
 
+function isExactProductionOrigin(value) {
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.toLowerCase();
+    const isLoopback = hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      /^127(?:\.\d{1,3}){3}$/.test(hostname) ||
+      hostname === "[::1]";
+    return parsed.protocol === "https:" &&
+      parsed.origin === value &&
+      !isLoopback &&
+      !value.includes("*");
+  } catch {
+    return false;
+  }
+}
+
 export function assertProductionConfig() {
   if (config.nodeEnv !== "production") return;
   if (!config.databaseUrl || !config.authDatabaseUrl) throw new Error("DATABASE_URL and AUTH_DATABASE_URL are required.");
@@ -23,7 +40,7 @@ export function assertProductionConfig() {
   }
   if (!config.betterAuthUrl.startsWith("https://")) throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
   if (config.trustedOrigins.length === 0 || config.trustedOrigins.some((origin) =>
-    !origin.startsWith("https://") || origin.includes("*") || origin.includes("localhost")
+    !isExactProductionOrigin(origin)
   )) {
     throw new Error("Production TRUSTED_ORIGINS must contain exact non-local HTTPS origins.");
   }
