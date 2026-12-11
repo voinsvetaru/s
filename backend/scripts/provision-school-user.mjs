@@ -94,12 +94,15 @@ async function ensureOperator(pool, actorUserId, role, confirmation) {
   }
 
   const actor = await pool.query(
-    "SELECT role FROM school.user_role_assignments " +
-    "WHERE user_id = $1 AND scope_type = 'school' AND revoked_at IS NULL " +
-    "AND role IN ('owner', 'admin') LIMIT 1",
+    'SELECT ura.role FROM school.user_role_assignments ura ' +
+    'JOIN auth."user" u ON u.id = ura.user_id ' +
+    "WHERE ura.user_id = $1 AND ura.scope_type = 'school' AND ura.revoked_at IS NULL " +
+    "AND ura.role IN ('owner', 'admin') AND COALESCE(u.banned, false) = false LIMIT 1",
     [actorUserId]
   );
-  if (actor.rowCount !== 1) throw new Error("Операцию должен подтверждать действующий школьный owner/admin.");
+  if (actor.rowCount !== 1) {
+    throw new Error("Операцию должен подтверждать существующий и не заблокированный школьный owner/admin.");
+  }
   return actorUserId;
 }
 
