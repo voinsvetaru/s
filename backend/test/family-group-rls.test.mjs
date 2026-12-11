@@ -2,9 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { buildApp } from "../src/server.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
+
+function authAs(userId) {
+  return {
+    api: {
+      async getSession() {
+        return {
+          user: { id: userId, name: "Synthetic integration user", email: "synthetic@example.invalid" },
+          session: { expiresAt: new Date(Date.now() + 60_000).toISOString() }
+        };
+      }
+    }
+  };
+}
 
 test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", { skip: !enabled, timeout: 45_000 }, async () => {
   const mark = (message) => process.stdout.write("[family-rls] " + message + "\n");
@@ -267,6 +281,95 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     );
     assert.equal(parentUpdate.rowCount, 0, "Guardian cannot modify attendance");
     await runtime.query("COMMIT");
+
+    mark("verify HTTP API preserves parent, student and trainer RLS scopes");
+    const scopedRequests = [];
+    const withApp = async (userId, callback) => {
+      const app = await buildApp({
+        dbPool: runtimePool,
+        authInstance: authAs(userId),
+        trustedOrigins: [],
+        enableRateLimit: false
+      });
+      scopedRequests.push(app);
+      return callback(app);
+    };
+
+    await withApp(parentOne, async (app) => {
+      const [families, pupils, memberships, groups, sessions, roster] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/families" }),
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/group-memberships" }),
+        app.inject({ method: "GET", url: "/api/v1/me/groups" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" }),
+        app.inject({ method: "GET", url: "/api/v1/me/groups/" + groupId + "/members" })
+      ]);
+      for (const response of [families, pupils, memberships, groups, sessions, roster]) {
+        assert.equal(response.statusCode, 200, response.body);
+      }
+      assert.deepEqual(families.json().items.map((row) => row.family_id), [familyOne]);
+      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id), [pupilOne]);
+      assert.deepEqual(memberships.json().items.map((row) => row.pupil_id), [pupilOne]);
+      assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupId]);
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
+      assert.deepEqual(roster.json().items.map((row) => row.pupil_id), [pupilOne]);
+    });
+
+    await withApp(parentTwo, async (app) => {
+      const [families, pupils, sessions] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/families" }),
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" })
+      ]);
+      assert.deepEqual(families.json().items.map((row) => row.family_id), [familyTwo]);
+      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id), [pupilThree]);
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id), [sessionTwoId]);
+    });
+
+    await withApp(student, async (app) => {
+      const [pupils, memberships, sessions] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/group-memberships" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" })
+      ]);
+      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id), [pupilOne]);
+      assert.deepEqual(memberships.json().items.map((row) => row.pupil_id), [pupilOne]);
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
+    });
+
+    await withApp(trainer, async (app) => {
+      const [pupils, groups, sessions, roster] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/groups" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" }),
+        app.inject({ method: "GET", url: "/api/v1/me/groups/" + groupId + "/members" })
+      ]);
+      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
+      assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupId]);
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
+      assert.deepEqual(roster.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
+
+      const crossGroupAttendance = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/trainer/attendance",
+        payload: { session_id: sessionTwoId, pupil_id: pupilThree, status: "present" }
+      });
+      assert.equal(crossGroupAttendance.statusCode, 404, crossGroupAttendance.body);
+      assert.equal(crossGroupAttendance.json().error.code, "NOT_FOUND");
+    });
+
+    await withApp(trainerTwo, async (app) => {
+      const groups = await app.inject({ method: "GET", url: "/api/v1/me/groups" });
+      assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupTwoId]);
+      const crossGroupAttendance = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/trainer/attendance",
+        payload: { session_id: sessionId, pupil_id: pupilOne, status: "absent" }
+      });
+      assert.equal(crossGroupAttendance.statusCode, 404, crossGroupAttendance.body);
+    });
+
+    for (const app of scopedRequests) await app.close();
 
     mark("verify transaction-local identity does not leak between pooled requests");
     await runtime.query("BEGIN");
