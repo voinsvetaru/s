@@ -4,8 +4,8 @@
 
 ## CI
 
-- Push: success — https://github.com/voinsvetaru/s/actions/runs/48691809974
-- Pull request: success — https://github.com/voinsvetaru/s/actions/runs/48691819598
+- Push: success — https://github.com/voinsvetaru/s/actions/runs/48694140503
+- Pull request: success — https://github.com/voinsvetaru/s/actions/runs/48694146482
 
 Документационные коммиты после этого audited code commit требуют повторной проверки актуального PR head. Live SHA всегда брать из GitHub.
 
