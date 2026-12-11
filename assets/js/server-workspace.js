@@ -484,6 +484,30 @@ function appendAdminStatusList(panel, heading, records, resource, idKey, labelKe
   panel.append(section);
 }
 
+function appendAdminRevocableList(panel, heading, records, idKey, labelBuilder, pathBuilder) {
+  const section = createNode("section", "server-admin-records-section");
+  section.append(createNode("h3", "", heading));
+  if (!records.length) {
+    section.append(createNode("p", "server-empty-state", "Активных связей пока нет."));
+    panel.append(section);
+    return;
+  }
+  const list = createNode("div", "server-admin-record-list");
+  for (const record of records) {
+    const row = createNode("div", "server-admin-record-row server-admin-relation-row");
+    const label = createNode("div", "server-admin-relation-label");
+    label.append(createNode("b", "", labelBuilder(record)));
+    const button = createNode("button", "site-btn site-btn-light site-btn-compact", "Отозвать связь");
+    button.type = "button";
+    button.dataset.adminRevokePath = pathBuilder(record[idKey]);
+    button.setAttribute("aria-label", "Отозвать связь: " + labelBuilder(record));
+    row.append(label, button);
+    list.append(row);
+  }
+  section.append(list);
+  panel.append(section);
+}
+
 function renderAdminSchoolPanel(content, data) {
   content.querySelector("[data-admin-school-panel]")?.remove();
   const panel = createNode("section", "server-admin-school-panel");
@@ -564,23 +588,47 @@ function renderAdminSchoolPanel(content, data) {
   appendAdminStatusList(panel, "Занятия", data.sessions, "sessions", "session_id", "starts_at", [
     { value: "scheduled", label: "Запланировано" }, { value: "cancelled", label: "Отменено" }, { value: "completed", label: "Завершено" }
   ]);
+
+  panel.append(createNode("p", "server-admin-description",
+    "Учётные записи родителей, учеников и тренеров создаются через защищённую операторскую процедуру. Здесь можно просматривать и отзывать уже существующие связи."));
+
+  appendAdminRevocableList(panel, "Связи семьи и ученика", data.familyPupils, "family_pupil_link_id",
+    (row) => (row.family_label || "Семья") + " · " + (row.display_name || "Ученик") + " (" + (row.relationship_label || "связь") + ")",
+    (id) => "/api/v1/admin/family-pupils/" + encodeURIComponent(id) + "/revoke");
+  appendAdminRevocableList(panel, "Родители и опекуны", data.guardians, "guardian_link_id",
+    (row) => (row.family_label || "Семья") + " · учётная запись " + row.guardian_user_id,
+    (id) => "/api/v1/admin/family-guardians/" + encodeURIComponent(id) + "/revoke");
+  appendAdminRevocableList(panel, "Назначения тренеров", data.trainerAssignments, "trainer_assignment_id",
+    (row) => (row.group_name || "Группа") + " · учётная запись " + row.trainer_user_id,
+    (id) => "/api/v1/admin/group-trainer-assignments/" + encodeURIComponent(id) + "/revoke");
+  appendAdminRevocableList(panel, "Ученические учётные записи", data.studentIdentities, "student_link_id",
+    (row) => (row.display_name || "Ученик") + " · учётная запись " + row.user_id,
+    (id) => "/api/v1/admin/student-identities/" + encodeURIComponent(id) + "/revoke");
   content.append(panel);
 }
 
 async function loadAdminSchoolPanel(content, api) {
-  const [families, pupils, groups, sessions, memberships] = await Promise.all([
+  const [families, pupils, groups, sessions, memberships, familyPupils, guardians, trainerAssignments, studentIdentities] = await Promise.all([
     api("/api/v1/me/families"),
     api("/api/v1/me/pupils"),
     api("/api/v1/me/groups"),
     api("/api/v1/me/sessions"),
-    api("/api/v1/me/group-memberships")
+    api("/api/v1/me/group-memberships"),
+    api("/api/v1/me/family-pupils"),
+    api("/api/v1/me/family-guardians"),
+    api("/api/v1/me/group-trainer-assignments"),
+    api("/api/v1/me/student-identities")
   ]);
   renderAdminSchoolPanel(content, {
     families: families.items || [],
     pupils: pupils.items || [],
     groups: groups.items || [],
     sessions: sessions.items || [],
-    memberships: memberships.items || []
+    memberships: memberships.items || [],
+    familyPupils: familyPupils.items || [],
+    guardians: guardians.items || [],
+    trainerAssignments: trainerAssignments.items || [],
+    studentIdentities: studentIdentities.items || []
   });
 }
 
@@ -703,6 +751,26 @@ async function loadWorkspace(root, api) {
     }
     message.textContent = error.message;
   }
+
+  content.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-admin-revoke-path]");
+    if (!button) return;
+    const path = button.dataset.adminRevokePath;
+    if (!path) return;
+    if (!window.confirm("Отозвать эту связь? Доступ, основанный на ней, будет прекращён.")) return;
+    button.disabled = true;
+    message.textContent = "Отзываем связь…";
+    try {
+      await api(path, { method: "PATCH", body: {} });
+      message.textContent = "Связь отозвана. Действие записано в журнал.";
+      await loadAdminSchoolPanel(content, api);
+    } catch (error) {
+      message.textContent = error.message;
+      if (error.status === 401) renderLogin(root, api, "Сессия завершилась. Войдите снова.");
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
+  });
 
   content.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-admin-school-action]");
