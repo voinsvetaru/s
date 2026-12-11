@@ -438,8 +438,34 @@ function dateTimeMoscow(value) {
   return value.length === 16 ? value + ":00+03:00" : value;
 }
 
+function dateTimeLocalMoscow(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date);
+  const values = Object.fromEntries(
+    parts.filter((item) => item.type !== "literal").map((item) => [item.type, item.value])
+  );
+  return values.year + "-" + values.month + "-" + values.day + "T" + values.hour + ":" + values.minute;
+}
 
-function appendAdminStatusList(panel, heading, records, resource, idKey, labelKey, statuses, editableField = null) {
+function adminFieldValue(record, field) {
+  const value = record[field.name];
+  if (value === null || value === undefined) return "";
+  if (field.type === "date") return String(value).slice(0, 10);
+  if (field.type === "datetime-local") return dateTimeLocalMoscow(value);
+  return String(value);
+}
+
+function appendAdminStatusList(panel, heading, records, resource, idKey, labelKey, statuses, editableField = null, extraFields = []) {
   const section = createNode("section", "server-admin-records-section");
   section.append(createNode("h3", "", heading));
   if (!records.length) {
@@ -449,7 +475,7 @@ function appendAdminStatusList(panel, heading, records, resource, idKey, labelKe
   }
   const list = createNode("div", "server-admin-record-list");
   for (const record of records) {
-    const row = createNode("div", "server-admin-record-row");
+    const row = createNode("div", "server-admin-record-row server-admin-editable-record");
     if (editableField) {
       const input = createNode("input", "server-admin-control server-admin-text-control");
       input.type = "text";
@@ -457,6 +483,7 @@ function appendAdminStatusList(panel, heading, records, resource, idKey, labelKe
       input.value = record[labelKey] || "";
       input.maxLength = editableField === "family_label" ? 80 : editableField === "display_name" ? 120 : 100;
       input.minLength = 2;
+      input.dataset.minLength = "2";
       input.dataset.adminUpdateResource = resource;
       input.dataset.adminUpdateId = record[idKey];
       input.dataset.adminUpdateField = editableField;
@@ -464,7 +491,7 @@ function appendAdminStatusList(panel, heading, records, resource, idKey, labelKe
       input.setAttribute("aria-label", "Изменить: " + heading + " — " + (record[labelKey] || "запись"));
       row.append(input);
     } else {
-      row.append(createNode("b", "", record[labelKey] || "—"));
+      row.append(createNode("b", "server-admin-record-name", record[labelKey] || "—"));
     }
     const select = createNode("select", "server-admin-control server-admin-status-control");
     select.dataset.adminUpdateResource = resource;
@@ -478,6 +505,29 @@ function appendAdminStatusList(panel, heading, records, resource, idKey, labelKe
       select.append(option);
     }
     row.append(select);
+
+    if (extraFields.length) {
+      const extras = createNode("div", "server-admin-inline-fields");
+      for (const field of extraFields) {
+        const wrapper = createNode("label", "server-admin-inline-field");
+        wrapper.append(createNode("span", "", field.label));
+        const input = createNode("input", "server-admin-control server-admin-extra-control");
+        input.type = field.type;
+        input.name = field.name;
+        input.value = adminFieldValue(record, field);
+        if (field.maxLength) input.maxLength = field.maxLength;
+        if (field.required) input.required = true;
+        if (field.step) input.step = field.step;
+        input.dataset.adminUpdateResource = resource;
+        input.dataset.adminUpdateId = record[idKey];
+        input.dataset.adminUpdateField = field.name;
+        input.dataset.currentValue = input.value;
+        input.setAttribute("aria-label", field.label);
+        extras.append(wrapper);
+        wrapper.append(input);
+      }
+      row.append(extras);
+    }
     list.append(row);
   }
   section.append(list);
@@ -584,9 +634,16 @@ function renderAdminSchoolPanel(content, data) {
   ], "group_name");
   appendAdminStatusList(panel, "Членство в группах", membershipRows, "group-memberships", "group_membership_id", "admin_label", [
     { value: "active", label: "Активно" }, { value: "paused", label: "Приостановлено" }, { value: "completed", label: "Завершено" }
+  ], null, [
+    { name: "starts_on", label: "Начало", type: "date" },
+    { name: "ends_on", label: "Окончание", type: "date" }
   ]);
   appendAdminStatusList(panel, "Занятия", data.sessions, "sessions", "session_id", "starts_at", [
     { value: "scheduled", label: "Запланировано" }, { value: "cancelled", label: "Отменено" }, { value: "completed", label: "Завершено" }
+  ], null, [
+    { name: "starts_at", label: "Начало (МСК)", type: "datetime-local", required: true, step: 900 },
+    { name: "ends_at", label: "Окончание (МСК)", type: "datetime-local", required: true, step: 900 },
+    { name: "location_label", label: "Место", type: "text", maxLength: 120 }
   ]);
 
   panel.append(createNode("p", "server-admin-description",
@@ -797,22 +854,31 @@ async function loadWorkspace(root, api) {
       const path = endpoints[adminSelect.dataset.adminUpdateResource];
       if (!path) return;
       const field = adminSelect.dataset.adminUpdateField || null;
-      const nextValue = field ? adminSelect.value.trim() : adminSelect.value;
+      const rawValue = field ? adminSelect.value.trim() : adminSelect.value;
       const previous = field ? adminSelect.dataset.currentValue : adminSelect.dataset.currentStatus;
-      if (field && nextValue.length < 2) {
+      const minLength = Number(adminSelect.dataset.minLength || 0);
+      if (field && minLength > 0 && rawValue.length < minLength) {
         adminSelect.value = previous;
-        message.textContent = "Значение должно содержать минимум два символа.";
+        message.textContent = "Значение должно содержать минимум " + minLength + " символа.";
         return;
       }
+      if ((field === "starts_at" || field === "ends_at") && !rawValue) {
+        adminSelect.value = previous;
+        message.textContent = "Дата и время занятия обязательны.";
+        return;
+      }
+      let requestValue = rawValue;
+      if (field === "starts_at" || field === "ends_at") requestValue = dateTimeMoscow(rawValue);
+      if (field === "starts_on" || field === "ends_on" || field === "location_label") requestValue = rawValue || null;
       adminSelect.disabled = true;
       message.textContent = "Сохраняем изменение…";
       try {
         await api(path + encodeURIComponent(adminSelect.dataset.adminUpdateId), {
           method: "PATCH",
-          body: field ? { [field]: nextValue } : { status: nextValue }
+          body: field ? { [field]: requestValue } : { status: rawValue }
         });
-        if (field) adminSelect.dataset.currentValue = nextValue;
-        else adminSelect.dataset.currentStatus = nextValue;
+        if (field) adminSelect.dataset.currentValue = rawValue;
+        else adminSelect.dataset.currentStatus = rawValue;
         message.textContent = "Изменение сохранено и записано в журнал действий.";
       } catch (error) {
         adminSelect.value = previous;
