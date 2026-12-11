@@ -435,7 +435,9 @@ function appendAdminForm(panel, title, action, fields, submitLabel = "Созда
 
 export function dateTimeMoscow(value) {
   if (!value) return "";
-  return value.length === 16 ? value + ":00+03:00" : value;
+  if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) return value + ":00+03:00";
+  if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$/.test(value)) return value + "+03:00";
+  return value;
 }
 
 export function dateTimeLocalMoscow(value) {
