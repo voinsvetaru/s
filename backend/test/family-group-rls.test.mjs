@@ -35,6 +35,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const adminPool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL, ...poolOptions });
   const runtimePool = new Pool({ connectionString: process.env.DATABASE_URL, ...poolOptions });
 
+  const owner = "synthetic-owner-" + randomUUID();
   const parentOne = "synthetic-parent-one-" + randomUUID();
   const parentTwo = "synthetic-parent-two-" + randomUUID();
   const trainer = "synthetic-trainer-one-" + randomUUID();
@@ -54,6 +55,13 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const attendanceOne = randomUUID();
   const attendanceTwo = randomUUID();
   const attendanceThree = randomUUID();
+  const guardianLinkOne = randomUUID();
+  const guardianLinkTwo = randomUUID();
+  const familyPupilLinkOne = randomUUID();
+  const familyPupilLinkTwo = randomUUID();
+  const studentLinkId = randomUUID();
+  const trainerAssignmentOne = randomUUID();
+  const trainerAssignmentTwo = randomUUID();
   let attendanceCreatedId = null;
 
   const runtime = await runtimePool.connect();
@@ -67,12 +75,13 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     try {
       await admin.query(
         "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
-        "($1, 'parent', 'school', 'ci-family-fixture'), " +
+        "($1, 'owner', 'school', 'ci-family-fixture'), " +
         "($2, 'parent', 'school', 'ci-family-fixture'), " +
-        "($3, 'trainer', 'school', 'ci-family-fixture'), " +
+        "($3, 'parent', 'school', 'ci-family-fixture'), " +
         "($4, 'trainer', 'school', 'ci-family-fixture'), " +
-        "($5, 'student', 'school', 'ci-family-fixture')",
-        [parentOne, parentTwo, trainer, trainerTwo, student]
+        "($5, 'trainer', 'school', 'ci-family-fixture'), " +
+        "($6, 'student', 'school', 'ci-family-fixture')",
+        [owner, parentOne, parentTwo, trainer, trainerTwo, student]
       );
       await admin.query(
         "INSERT INTO school.families (family_id, family_label) VALUES ($1, 'Synthetic family one'), ($2, 'Synthetic family two')",
@@ -84,18 +93,18 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         [pupilOne, pupilTwo, pupilThree]
       );
       await admin.query(
-        "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES " +
-        "($1, $2, 'guardian'), ($3, $4, 'guardian')",
-        [familyOne, parentOne, familyTwo, parentTwo]
+        "INSERT INTO school.family_guardians (guardian_link_id, family_id, guardian_user_id, relationship_label) VALUES " +
+        "($1, $2, $3, 'guardian'), ($4, $5, $6, 'guardian')",
+        [guardianLinkOne, familyOne, parentOne, guardianLinkTwo, familyTwo, parentTwo]
       );
       await admin.query(
-        "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES " +
-        "($1, $2, 'child'), ($3, $4, 'child')",
-        [familyOne, pupilOne, familyTwo, pupilThree]
+        "INSERT INTO school.family_pupils (family_pupil_link_id, family_id, pupil_id, relationship_label) VALUES " +
+        "($1, $2, $3, 'child'), ($4, $5, $6, 'child')",
+        [familyPupilLinkOne, familyOne, pupilOne, familyPupilLinkTwo, familyTwo, pupilThree]
       );
       await admin.query(
-        "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
-        [student, pupilOne]
+        "INSERT INTO school.student_identity_links (student_link_id, user_id, pupil_id) VALUES ($1, $2, $3)",
+        [studentLinkId, student, pupilOne]
       );
       await admin.query(
         "INSERT INTO school.training_groups (group_id, group_name) VALUES " +
@@ -103,9 +112,9 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
         [groupId, groupTwoId]
       );
       await admin.query(
-        "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES " +
-        "($1, $2), ($3, $4)",
-        [groupId, trainer, groupTwoId, trainerTwo]
+        "INSERT INTO school.group_trainer_assignments (trainer_assignment_id, group_id, trainer_user_id) VALUES " +
+        "($1, $2, $3), ($4, $5, $6)",
+        [trainerAssignmentOne, groupId, trainer, trainerAssignmentTwo, groupTwoId, trainerTwo]
       );
       await admin.query(
         "INSERT INTO school.group_memberships (group_id, pupil_id) VALUES " +
@@ -369,6 +378,69 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       assert.equal(crossGroupAttendance.statusCode, 404, crossGroupAttendance.body);
     });
 
+    mark("verify owner revocation immediately removes guardian, trainer and student access");
+    await withApp(owner, async (app) => {
+      for (const [url, id] of [
+        ["/api/v1/admin/family-guardians/" + guardianLinkOne + "/revoke", guardianLinkOne],
+        ["/api/v1/admin/group-trainer-assignments/" + trainerAssignmentOne + "/revoke", trainerAssignmentOne],
+        ["/api/v1/admin/student-identities/" + studentLinkId + "/revoke", studentLinkId]
+      ]) {
+        const revoked = await app.inject({ method: "PATCH", url, payload: {} });
+        assert.equal(revoked.statusCode, 200, revoked.body);
+        assert.equal(revoked.json().revoked, true);
+      }
+    });
+
+    await withApp(parentOne, async (app) => {
+      const [families, pupils, memberships, sessions] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/families" }),
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/group-memberships" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" })
+      ]);
+      assert.deepEqual(families.json().items, []);
+      assert.deepEqual(pupils.json().items, []);
+      assert.deepEqual(memberships.json().items, []);
+      assert.deepEqual(sessions.json().items, []);
+    });
+
+    await withApp(trainer, async (app) => {
+      const [pupils, groups, sessions] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/groups" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" })
+      ]);
+      assert.deepEqual(pupils.json().items, []);
+      assert.deepEqual(groups.json().items, []);
+      assert.deepEqual(sessions.json().items, []);
+      const attendanceAfterRevoke = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/trainer/attendance",
+        payload: { session_id: sessionId, pupil_id: pupilOne, status: "absent" }
+      });
+      assert.equal(attendanceAfterRevoke.statusCode, 404, attendanceAfterRevoke.body);
+    });
+
+    await withApp(student, async (app) => {
+      const [pupils, memberships, sessions] = await Promise.all([
+        app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
+        app.inject({ method: "GET", url: "/api/v1/me/group-memberships" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" })
+      ]);
+      assert.deepEqual(pupils.json().items, []);
+      assert.deepEqual(memberships.json().items, []);
+      assert.deepEqual(sessions.json().items, []);
+    });
+
+    await withApp(parentTwo, async (app) => {
+      const families = await app.inject({ method: "GET", url: "/api/v1/me/families" });
+      assert.deepEqual(families.json().items.map((row) => row.family_id), [familyTwo]);
+    });
+    await withApp(trainerTwo, async (app) => {
+      const groups = await app.inject({ method: "GET", url: "/api/v1/me/groups" });
+      assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupTwoId]);
+    });
+
     mark("verify transaction-local identity does not leak between pooled requests");
     await runtime.query("BEGIN");
     const afterCommit = await runtime.query("SELECT pupil_id FROM school.pupils");
@@ -398,7 +470,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       await adminPool.query("DELETE FROM school.families WHERE family_id = ANY($1::uuid[])", [[familyOne, familyTwo]]);
       await adminPool.query(
         "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
-        [[parentOne, parentTwo, trainer, trainerTwo, student]]
+        [[owner, parentOne, parentTwo, trainer, trainerTwo, student]]
       );
     }
     await runtimePool.end();
