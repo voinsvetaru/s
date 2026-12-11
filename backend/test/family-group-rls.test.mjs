@@ -63,6 +63,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
   const guardianLinkTwo = randomUUID();
   const familyPupilLinkOne = randomUUID();
   const familyPupilLinkTwo = randomUUID();
+  const sharedFamilyPupilLinkId = randomUUID();
   const studentLinkId = randomUUID();
   const trainerAssignmentOne = randomUUID();
   const trainerAssignmentTwo = randomUUID();
@@ -104,8 +105,8 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       );
       await admin.query(
         "INSERT INTO school.family_pupils (family_pupil_link_id, family_id, pupil_id, relationship_label) VALUES " +
-        "($1, $2, $3, 'child'), ($4, $5, $6, 'child')",
-        [familyPupilLinkOne, familyOne, pupilOne, familyPupilLinkTwo, familyTwo, pupilThree]
+        "($1, $2, $3, 'child'), ($4, $5, $6, 'child'), ($7, $5, $8, 'child')",
+        [familyPupilLinkOne, familyOne, pupilOne, familyPupilLinkTwo, familyTwo, pupilThree, sharedFamilyPupilLinkId, pupilOne]
       );
       await admin.query(
         "INSERT INTO school.student_identity_links (student_link_id, user_id, pupil_id) VALUES ($1, $2, $3)",
@@ -353,14 +354,21 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     });
 
     await withApp(parentTwo, async (app) => {
-      const [families, pupils, sessions] = await Promise.all([
+      const [families, pupils, memberships, sessions, attendance, familyPupils] = await Promise.all([
         app.inject({ method: "GET", url: "/api/v1/me/families" }),
         app.inject({ method: "GET", url: "/api/v1/me/pupils" }),
-        app.inject({ method: "GET", url: "/api/v1/me/sessions" })
+        app.inject({ method: "GET", url: "/api/v1/me/group-memberships" }),
+        app.inject({ method: "GET", url: "/api/v1/me/sessions" }),
+        app.inject({ method: "GET", url: "/api/v1/me/attendance" }),
+        app.inject({ method: "GET", url: "/api/v1/me/family-pupils" })
       ]);
       assert.deepEqual(families.json().items.map((row) => row.family_id), [familyTwo]);
-      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id), [pupilThree]);
-      assert.deepEqual(sessions.json().items.map((row) => row.session_id), [sessionTwoId]);
+      assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
+      assert.deepEqual(memberships.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
+      assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionTwoId, sessionThreeId].sort());
+      assert.deepEqual(attendance.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
+      assert.deepEqual(familyPupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
+      assert.ok(familyPupils.json().items.every((row) => row.family_id === familyTwo), "Guardian sees only links belonging to their own family");
     });
 
     await withApp(student, async (app) => {
