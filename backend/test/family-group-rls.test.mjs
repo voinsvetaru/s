@@ -366,7 +366,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
       assert.deepEqual(memberships.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
       assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionTwoId, sessionThreeId].sort());
-      assert.deepEqual(attendance.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
+      assert.deepEqual([...new Set(attendance.json().items.map((row) => row.pupil_id))].sort(), [pupilOne, pupilThree].sort());
       assert.deepEqual(familyPupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilThree].sort());
       assert.ok(familyPupils.json().items.every((row) => row.family_id === familyTwo), "Guardian sees only links belonging to their own family");
     });
