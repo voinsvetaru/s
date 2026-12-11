@@ -5,52 +5,71 @@
 
 ## Текущий статус
 
-MVP находится в feature-ветке pass-5-multifunctional-site-2026-12-11, Draft PR #1: https://github.com/voinsvetaru/s/pull/1. PR не слит в main. Проверенный application/data commit Pass 2: eab3fa59c4e6019df29d77348ed129b4cfba3444.
-
-На этом SHA успешно завершились обе CI-проверки:
-- Push: https://github.com/voinsvetaru/s/actions/runs/48694140503
-- Pull request: https://github.com/voinsvetaru/s/actions/runs/48694146482
-
-Последующие изменения документации могут создать новый HEAD; всегда проверяйте live SHA/PR через GitHub Connector. GitHub Pages deployment и настройки Pages не подтверждены. Не объявлять сайт опубликованным до проверки реального deployment и URL.
+MVP находится в feature-ветке `pass-5-multifunctional-site-2026-12-11`, Draft PR #1: https://github.com/voinsvetaru/s/pull/1. PR открыт и не слит в `main`. GitHub Pages deployment не подтверждён; публикация и production не изменялись.
 
 ## Публичные разделы
 
-Главная, о школе, страница мастера Ши Янчена, занятия, расписание, Китай, «Зарница», мерч, индивидуальные занятия, галерея, FAQ, контакты. Навигация работает через hash routes. Неизвестный публичный маршрут отображает внутреннюю страницу 404.
+Главная, о школе, страница мастера Ши Янчена, занятия, расписание, Китай, «Зарница», мерч, индивидуальные занятия, галерея, FAQ и контакты. Навигация использует hash routes. Неизвестные публичные маршруты показывают внутреннюю 404-страницу.
 
 ## Рабочее пространство
 
-Модули: обзор; обращения/CRM; записи и бронирование; ученики и семьи; расписание; абонементы; посещаемость; программы и ступени; продукты и цены P1–P5; Китай; «Зарница»; мерч; индивидуальные занятия; тренеры; контент-план; медиатека; страницы/SEO; FAQ; аналитика; настройки.
+Демонстрационный режим содержит разделы: обзор; обращения/CRM; записи и бронирование; ученики и семьи; расписание; абонементы; посещаемость; программы и ступени; продукты и цены P1–P5; Китай; «Зарница»; мерч; индивидуальные занятия; тренеры; контент-план; медиатека; страницы/SEO; FAQ; аналитика; настройки.
 
-Реализованы CRUD, поиск, JSON import/export и локальное сохранение. Ролевые представления owner/admin/trainer/parent/student — только demo UI; серверной аутентификации и разграничения доступа нет.
+В режиме `demo` CRUD, поиск, JSON import/export и локальное сохранение продолжают работать в браузере. Переключение ролей — только демонстрационная функция, не авторизация.
 
-## Архитектура и ограничения
+В режиме `server`:
+- frontend не читает и не пишет CRM-состояние в `localStorage`;
+- публичная форма отправляет whitelist заявки на `POST /api/v1/public/leads`;
+- ошибка сервера не приводит к локальному сохранению или ложному сообщению об успехе;
+- рабочее пространство использует Better Auth sign-in/sign-out и защищённый `/api/v1/me`;
+- список обращений доступен только при серверной capability owner/admin;
+- смена стадии проводится через защищённый API и PostgreSQL;
+- другие роли не получают доступ к CRM; неподключённые порталы показывают нейтральную заглушку без приватных записей.
 
-- Статический HTML/CSS/vanilla JS; обязательных runtime npm-пакетов нет.
-- Десять общих JSON seed-наборов BD и s синхронизированы из BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97: products, pricing options, schedule groups, trainers, FAQ, programs, SEO pages, content plan, analytics catalog и media-assets. Снимок закреплён в data/seed-manifest.json.
-- Синхронизация BD → s воспроизводится через npm run sync:seed; npm run check включает drift verification по Git blob SHA в data/seed-manifest.json. Public CI проверяет только зафиксированный снимок: он не читает private BD и не узнаёт автоматически о новом BD commit.
-- Рабочие записи хранятся в localStorage текущего браузера. Общей серверной БД и синхронизации между пользователями/устройствами нет.
-- Форма использует UUID lead ID и поля contact_name, source_channel, created_at, updated_at, согласованные с BD lead schema. POST /api/leads — только необязательная интеграционная точка; реальный backend не развёрнут и не проверен.
-- При отсутствии backend форма сохраняет демонстрационную заявку локально и предлагает отправку через mailto. При настроенном API сначала отправляет запрос на сервер; успешная заявка не дублируется в localStorage.
-- Локальный workspace и role switch нельзя считать защищённой CRM. Не хранить реальные персональные данные учеников/детей, семей и клиентов до появления backend/Auth.
-- Импорт JSON проверяет базовую структуру backup, но ещё не выполняет полную версионированную schema-валидацию всех коллекций.
-- JSON export — локальная выгрузка, не серверный backup и не audit trail.
+Committed runtime config остаётся `mode: "demo"`. Не переключать production на `server`, пока API, база, Auth, cookie/origin, первичный владелец и резервное восстановление не развёрнуты и не проверены.
 
-Подробности: docs/APP-ARCHITECTURE.md, docs/SOURCE-MAPPING.md, docs/PROJECT-STATUS.md, docs/BD-TO-S-SEED-SYNC.md.
+## Backend (Pass4, первый вертикальный срез)
 
-## Локальная проверка
+Каталог `backend/` содержит Fastify API, Better Auth PostgreSQL config, PostgreSQL Compose, локальные роли, SQL migration, RLS, lead contract, API tests и PowerShell setup instructions.
 
+Реализованы:
+- health/readiness;
+- public leads, optional booking + audit transaction;
+- Auth session identity, roles/capability;
+- owner/admin listing + stage update;
+- invite-only login UI and logout;
+- demo/server data adapter;
+- Postgres RLS integration checks and CI workflow.
+
+Это только первый вертикальный срез. Остальные сущности модели BD (ученики, семьи, группы, назначения тренеров, абонементы, посещения, P2–P5 и т.д.) ещё не перенесены в backend. Auth UI без зарегистрированной/приглашённой учётной записи и назначенной серверной роли не даст доступ к CRM.
+
+## Data seeds и приватность
+
+Десять общих JSON seed-наборов BD и s синхронизированы из BD commit `ed00cc51c2c49955dc8781f7f4facd74bcf9ba97`: products, pricing options, schedule groups, trainers, FAQ, programs, SEO pages, content plan, analytics catalog и media-assets. Снимок закреплён в `data/seed-manifest.json`. Синхронизация BD → s воспроизводится через `npm run sync:seed`; `npm run check` проверяет drift.
+
+Public CI проверяет только закреплённый BD snapshot, потому что BD остаётся приватным и токен в публичный репозиторий не добавлялся.
+
+Не хранить здесь секреты, реальные лиды, персональные данные учеников/детей, семей, клиентов или внутренние финансовые сведения. Demo records — синтетические/локальные; JSON export не является серверной резервной копией или audit trail.
+
+## Локальные проверки
+
+Из корня репозитория:
+
+```powershell
 npm run check
 python -m http.server 8080
+```
 
-Откройте http://localhost:8080. CI использует Node.js 22 и запускает JS syntax check, smoke-test и seed-manifest drift check. Проверка сверяет s snapshot с последним явно одобренным BD commit; она не читает private BD live. Это не полноценные browser E2E, security tests, Lighthouse или проверка backend.
+Backend setup/tests: см. `backend/README.md`. CI запускает backend unit tests, ephemeral PostgreSQL RLS integration test, Better Auth schema migration и static seed checks. Это не полноценные browser E2E, pentest, restore drill, accessibility или Lighthouse.
 
 ## Публикация
 
-Workflow .github/workflows/pages.yml настроен на push в main или ручной запуск. PR не слит, deployment не подтверждён, настройки Pages через текущую GitHub Connector проверку не подтверждены. PR нельзя сливать и production нельзя публиковать без явного разрешения владельца.
+Workflow `.github/workflows/pages.yml` настроен на push в `main` или ручной запуск. PR #1 не слит, Pages deployment не подтверждён, production не развёрнут. Merge/deploy требуют явного разрешения владельца.
 
-## Источники и безопасность
+## Источники и архитектура
 
 - BZ — приватная база знаний, бренд и факты старого сайта.
 - BD — приватные структурированные данные, JSON Schema, TypeScript-модели и валидатор.
-- s/data — seed snapshot; все десять общих наборов синхронизированы с BD и закреплены в data/seed-manifest.json; drift check входит в npm run check.
-- Не хранить в этом публичном репозитории секреты, персональные данные, реальные лиды, записи учеников или внутренние финансовые сведения.
+- s/data — публичный seed snapshot без личных и операционных записей.
+- Backend runtime data — отдельная PostgreSQL база; никакие живые записи не попадают в GitHub.
+- LEGAL-INFO остаётся отдельным исследованием; технические документы не заявляют юридическое соответствие и не внедряют автоматические legal gates.
