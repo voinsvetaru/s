@@ -266,3 +266,7 @@
 /* Keep helper text readable even where legacy rules used !important. */
 .site-section .two-col p,.site-section .feature-list li{color:#5c6058}
 .source-note,.form-hint{color:#5c6058!important}
+
+/* WCAG AA: large step numerals and small captions on white cards. */
+.step-card b{color:#8a6834}
+.step-card small{color:#5c6058}
