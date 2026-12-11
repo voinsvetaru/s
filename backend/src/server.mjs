@@ -106,7 +106,7 @@ export async function buildApp({
           message: "Проверьте поля формы.",
           request_id: request.id,
           fields: error.validation.map((issue) => ({
-            field: String(issue.instancePath || "").replace(/^\\//, "") || issue.params?.missingProperty || "body",
+            field: String(issue.instancePath || "").replace("/", "") || issue.params?.missingProperty || "body",
             rule: String(issue.keyword || "validation")
           }))
         }
