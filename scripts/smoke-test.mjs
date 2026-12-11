@@ -104,6 +104,11 @@ const serverWorkspace = readText("assets/js/server-workspace.js");
 assert.ok(serverWorkspace.includes("/api/auth/sign-in/email"), "Server workspace must use Better Auth email sign-in");
 assert.ok(serverWorkspace.includes("/api/v1/me"), "Server workspace must request server identity");
 assert.ok(serverWorkspace.includes("/api/v1/admin/leads"), "CRM listing must use the protected API");
+assert.ok(serverWorkspace.includes("function renderFamilyPortal"), "Server workspace must render the parent/student portal");
+assert.ok(serverWorkspace.includes("function renderTrainerPortal"), "Server workspace must render the trainer portal");
+assert.ok(serverWorkspace.includes("/api/v1/me/families") && serverWorkspace.includes("/api/v1/me/attendance"), "Family/student portal must load scoped records");
+assert.ok(serverWorkspace.includes("/api/v1/me/groups/") && serverWorkspace.includes("/api/v1/trainer/attendance"), "Trainer portal must load assigned groups and update attendance");
+
 assert.ok(serverWorkspace.includes('credentials: "include"'), "Auth requests must send HttpOnly session cookies");
 assert.ok(app.includes("if (dataAdapter.isServerMode) {"), "Server mode needs a separate lead submission path");
 assert.ok(app.includes("delete form.dataset.idempotencyKey"), "Successful form submission must clear idempotency key");
