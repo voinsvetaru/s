@@ -1,0 +1,28 @@
+import "dotenv/config";
+
+const port = Number(process.env.PORT || 4010);
+const list = (value) => String(value || "").split(",").map((item) => item.trim()).filter(Boolean);
+
+export const config = Object.freeze({
+  nodeEnv: process.env.NODE_ENV || "development",
+  host: process.env.HOST || "127.0.0.1",
+  port: Number.isInteger(port) && port > 0 && port < 65536 ? port : 4010,
+  databaseUrl: process.env.DATABASE_URL || "",
+  authDatabaseUrl: process.env.AUTH_DATABASE_URL || "",
+  migrationDatabaseUrl: process.env.MIGRATION_DATABASE_URL || "",
+  betterAuthUrl: process.env.BETTER_AUTH_URL || \`http://127.0.0.1:${port}\`,
+  betterAuthSecret: process.env.BETTER_AUTH_SECRET || "",
+  trustedOrigins: list(process.env.TRUSTED_ORIGINS)
+});
+
+export function assertProductionConfig() {
+  if (config.nodeEnv !== "production") return;
+  if (!config.databaseUrl || !config.authDatabaseUrl) throw new Error("DATABASE_URL and AUTH_DATABASE_URL are required.");
+  if (config.betterAuthSecret.length < 32 || config.betterAuthSecret.startsWith("LOCAL-ONLY-")) {
+    throw new Error("BETTER_AUTH_SECRET must be a unique production secret of at least 32 characters.");
+  }
+  if (!config.betterAuthUrl.startsWith("https://")) throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
+  if (config.trustedOrigins.length === 0 || config.trustedOrigins.some((origin) => origin.includes("localhost"))) {
+    throw new Error("Production TRUSTED_ORIGINS must contain exact non-local HTTPS origins.");
+  }
+}
