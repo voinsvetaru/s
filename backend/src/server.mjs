@@ -141,7 +141,7 @@ export async function buildApp({
     if (lead.spam) return reply.code(202).send({ accepted: true });
 
     const headerKey = request.headers["idempotency-key"];
-    const idempotencyKey = typeof headerKey === "string" && /^[0-9a-f-]{36}$/i.test(headerKey)
+    const idempotencyKey = typeof headerKey === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(headerKey)
       ? headerKey
       : randomUUID();
 
@@ -221,7 +221,7 @@ export async function buildApp({
         type: "object",
         additionalProperties: false,
         required: ["leadId"],
-        properties: { leadId: { type: "string", format: "uuid" } }
+        properties: { leadId: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" } }
       },
       body: {
         type: "object",
