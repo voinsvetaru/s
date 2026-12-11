@@ -43,7 +43,7 @@ Health checks: `http://127.0.0.1:4010/healthz` and `http://127.0.0.1:4010/readyz
 ## Database identities and migration rules
 
 - `postgres` is used only during local Docker/CI bootstrap. The HTTP service never connects as this built-in superuser.
-- `school_owner` is a dedicated non-superuser/no-BYPASSRLS role for migrations and controlled operator maintenance. RLS remains forced; a narrowly granted operator policy permits this role to manage school data and bootstrap/revoke roles. Never load this connection string into the HTTP server.
+- `school_owner` is a dedicated non-superuser/no-BYPASSRLS role for migrations and controlled operator maintenance. It has CONNECT + CREATE only on the school database and a narrowly granted RLS operator policy for schema/data maintenance and role bootstrap/revocation. It cannot bypass RLS or become a superuser. Never load this connection string into the HTTP server.
 - `school_auth` handles Better Auth CRUD only; the CLI uses the migration-owner connection because it must create its schema.
 - `school_runtime` serves requests and has no role-management grants, DDL grants, table ownership or RLS bypass.
 - Auth tables are in schema `auth`; school data is in schema `school`.
