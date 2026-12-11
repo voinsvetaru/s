@@ -101,10 +101,10 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       throw error;
     }
 
-    const readIds = async (userId, query, valueKey) => {
+    const readIds = async (userId, query, valueKey, values = []) => {
       await runtime.query("BEGIN");
       await runtime.query("SELECT set_config('app.user_id', $1, true)", [userId]);
-      const result = await runtime.query(query);
+      const result = await runtime.query(query, values);
       const values = result.rows.map((row) => row[valueKey]).sort();
       await runtime.query("COMMIT");
       return values;
@@ -137,8 +137,9 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     assert.deepEqual(guardianAttendance, [pupilOne]);
     const forbiddenPupil = await readIds(
       parentOne,
-      "SELECT pupil_id FROM school.pupils WHERE pupil_id = $1".replace("$1", "'" + pupilTwo + "'"),
-      "pupil_id"
+      "SELECT pupil_id FROM school.pupils WHERE pupil_id = $1",
+      "pupil_id",
+      [pupilTwo]
     );
     assert.deepEqual(forbiddenPupil, []);
 
