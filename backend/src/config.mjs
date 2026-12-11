@@ -10,7 +10,7 @@ export const config = Object.freeze({
   databaseUrl: process.env.DATABASE_URL || "",
   authDatabaseUrl: process.env.AUTH_DATABASE_URL || "",
   migrationDatabaseUrl: process.env.MIGRATION_DATABASE_URL || "",
-  betterAuthUrl: process.env.BETTER_AUTH_URL || \`http://127.0.0.1:${port}\`,
+  betterAuthUrl: process.env.BETTER_AUTH_URL || `http://127.0.0.1:${port}`,
   betterAuthSecret: process.env.BETTER_AUTH_SECRET || "",
   trustedOrigins: list(process.env.TRUSTED_ORIGINS)
 });
@@ -22,7 +22,13 @@ export function assertProductionConfig() {
     throw new Error("BETTER_AUTH_SECRET must be a unique production secret of at least 32 characters.");
   }
   if (!config.betterAuthUrl.startsWith("https://")) throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
-  if (config.trustedOrigins.length === 0 || config.trustedOrigins.some((origin) => origin.includes("localhost"))) {
+  if (config.trustedOrigins.length === 0 || config.trustedOrigins.some((origin) =>
+    !origin.startsWith("https://") || origin.includes("*") || origin.includes("localhost")
+  )) {
     throw new Error("Production TRUSTED_ORIGINS must contain exact non-local HTTPS origins.");
+  }
+  const authOrigin = new URL(config.betterAuthUrl).origin;
+  if (!config.trustedOrigins.includes(authOrigin)) {
+    throw new Error("BETTER_AUTH_URL origin must be listed in TRUSTED_ORIGINS.");
   }
 }
