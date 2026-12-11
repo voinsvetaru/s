@@ -360,3 +360,27 @@ test("school mutation rolls back when its audit insert fails", async () => {
   assert.equal(pool.calls.some((call) => call.sql === "COMMIT"), false);
   await app.close();
 });
+
+
+test("parent, trainer and student cannot invoke owner/admin create, update or revoke routes", async () => {
+  const familyId = "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823";
+  const linkId = "b1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf";
+  for (const role of ["parent", "trainer", "student"]) {
+    const pool = fakePool({ roles: [role] });
+    const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-" + role + "-id"), enableRateLimit: false });
+    const [create, update, revoke] = await Promise.all([
+      app.inject({ method: "POST", url: "/api/v1/admin/families", payload: { family_label: "Must be denied" } }),
+      app.inject({ method: "PATCH", url: "/api/v1/admin/families/" + familyId, payload: { family_label: "Must not change" } }),
+      app.inject({ method: "PATCH", url: "/api/v1/admin/family-pupils/" + linkId + "/revoke", payload: {} })
+    ]);
+    for (const response of [create, update, revoke]) {
+      assert.equal(response.statusCode, 403, role + " must be denied: " + response.body);
+    }
+    assert.equal(pool.calls.some((call) =>
+      call.sql.includes("INSERT INTO school.families") ||
+      call.sql.includes("UPDATE school.families") ||
+      call.sql.includes("UPDATE school.family_pupils")
+    ), false);
+    await app.close();
+  }
+});
