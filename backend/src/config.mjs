@@ -44,7 +44,11 @@ export function assertProductionConfig() {
   )) {
     throw new Error("Production TRUSTED_ORIGINS must contain exact non-local HTTPS origins.");
   }
-  const authOrigin = new URL(config.betterAuthUrl).origin;
+  const authUrl = new URL(config.betterAuthUrl);
+  if (authUrl.origin !== config.betterAuthUrl) {
+    throw new Error("BETTER_AUTH_URL must be an exact origin without a path.");
+  }
+  const authOrigin = authUrl.origin;
   if (!config.trustedOrigins.includes(authOrigin)) {
     throw new Error("BETTER_AUTH_URL origin must be listed in TRUSTED_ORIGINS.");
   }
