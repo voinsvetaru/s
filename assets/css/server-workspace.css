@@ -72,3 +72,7 @@
 .server-admin-status-control{max-width:175px;min-width:145px}
 .server-admin-status-control:disabled{opacity:.6}
 @media(max-width:760px){.server-admin-record-list{grid-template-columns:1fr}.server-admin-status-control{max-width:155px;min-width:132px}}
+
+.server-admin-text-control{min-width:180px;max-width:260px;font-weight:500}
+.server-admin-text-control:focus{outline:2px solid #a99b7e;outline-offset:1px}
+@media(max-width:760px){.server-admin-text-control{min-width:120px;max-width:100%}}
