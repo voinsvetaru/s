@@ -259,3 +259,6 @@
 .site-nav .site-brand small{color:#5d6258}
 .site-section .eyebrow,.contact-panel .eyebrow{color:#6f542c}
 .site-section .section-heading p,.contact-panel p{color:#5c6058}
+
+/* Finish WCAG AA contrast fixes for card and form helper text. */
+.site-card-body p,.source-note,.form-hint{color:#5c6058}
