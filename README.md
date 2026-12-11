@@ -5,11 +5,11 @@
 
 ## Текущий статус
 
-MVP находится в feature-ветке pass-5-multifunctional-site-2026-12-11, Draft PR #1: https://github.com/voinsvetaru/s/pull/1. PR не слит в main. Проверенный application/test commit Pass 1: 10bade325babd4330acf5a171e83a800b92d7ac1.
+MVP находится в feature-ветке pass-5-multifunctional-site-2026-12-11, Draft PR #1: https://github.com/voinsvetaru/s/pull/1. PR не слит в main. Проверенный application/data commit Pass 2: eab3fa59c4e6019df29d77348ed129b4cfba3444.
 
 На этом SHA успешно завершились обе CI-проверки:
-- Push: https://github.com/voinsvetaru/s/actions/runs/48691809974
-- Pull request: https://github.com/voinsvetaru/s/actions/runs/48691819598
+- Push: https://github.com/voinsvetaru/s/actions/runs/48694140503
+- Pull request: https://github.com/voinsvetaru/s/actions/runs/48694146482
 
 Последующие изменения документации могут создать новый HEAD; всегда проверяйте live SHA/PR через GitHub Connector. GitHub Pages deployment и настройки Pages не подтверждены. Не объявлять сайт опубликованным до проверки реального deployment и URL.
 
@@ -52,5 +52,5 @@ Workflow .github/workflows/pages.yml настроен на push в main или �
 
 - BZ — приватная база знаний, бренд и факты старого сайта.
 - BD — приватные структурированные данные, JSON Schema, TypeScript-модели и валидатор.
-- s/data — seed snapshot; все девять общих наборов сверены с BD на audited refs.
+- s/data — seed snapshot; все десять общих наборов синхронизированы с BD и закреплены в data/seed-manifest.json; drift check входит в npm run check.
 - Не хранить в этом публичном репозитории секреты, персональные данные, реальные лиды, записи учеников или внутренние финансовые сведения.

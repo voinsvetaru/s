@@ -1,6 +1,6 @@
 # Текущий статус реализации
 
-Снимок аудита: 11.12.2026. Рабочая ветка pass-5-multifunctional-site-2026-12-11, PR #1 OPEN / Draft / не merged. Проверенный application/test commit Pass 1: 10bade325babd4330acf5a171e83a800b92d7ac1.
+Снимок аудита: 11.12.2026. Рабочая ветка pass-5-multifunctional-site-2026-12-11, PR #1 OPEN / Draft / не merged. Проверенный application/data commit Pass 2: eab3fa59c4e6019df29d77348ed129b4cfba3444.
 
 ## CI
 
@@ -34,7 +34,7 @@
 - Public workspace и role preview являются открытой демонстрацией; нельзя вводить реальные записи/ПД.
 - Lead API endpoint не создан/не проверен; нет серверного anti-spam/rate limiting.
 - Import backup не выполняет полную schema/version validation.
-- Hash URLs и SEO path dataset расходятся; privacy/offer маршруты отсутствуют; sitemap/robots/canonical/structured data и Lighthouse не проверены.
+- Clean URLs, sitemap/canonical/structured data, crawler crawlability и Lighthouse не реализованы/не проверены; privacy/offer остаются draft без SPA routes. Hash-route metadata binding реализован.
 - Внешний image CDN и видео embeds не проверены на доступность в браузере.
 - Страницы продолжают содержать контакты/расписание/параметры старого сайта, требующие OWNER confirmation.
 - Фактический GitHub Pages Settings, deployment run и целевой URL не проверены.

@@ -33,7 +33,7 @@ assert.ok(prices.some(row => row.price_id === "p2-14d-current" && row.amount ===
 assert.equal(schedules.length, 2);
 assert.equal(faq.length, 11);
 assert.ok(programs.length >= 5 && seo.length >= 10 && content.length >= 10 && events.length >= 10);
-assert.equal(mediaAssets.length, 0);
+assert.ok(Array.isArray(mediaAssets), "Media-assets seed must remain an array; its row count may grow");
 assert.equal(seedManifest.source.repository, "voinsvetaru/BD");
 assert.match(seedManifest.source.commit, /^[0-9a-f]{40}$/);
 assert.equal(seedManifest.files.length, 10);
@@ -45,7 +45,7 @@ assert.ok(seo.some(page => page.page_id === "master" && page.hash_route === "#/m
 assert.ok(!seo.some(page => ["privacy","offer"].includes(page.page_id) && page.hash_route));
 assert.ok(readText("assets/js/app.js").includes("e7234933-0480-488a-aa7a-039065d6c4b2.jpg"), "The duilian card must point to the source image");
 
-assert.ok(![products, prices, schedules, readJson("data/trainers.json"), faq, programs, seo, content, events].some(rows => JSON.stringify(rows).includes("BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md")), "Source links must not point to the stale BZ main branch");
+assert.ok(![products, prices, schedules, readJson("data/trainers.json"), faq, programs, seo, content, events, mediaAssets].some(rows => JSON.stringify(rows).includes("BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md")), "Source links must not point to the stale BZ main branch");
 
 const productIds = new Set(products.map(row => row.product_id));
 for (const row of prices) assert.ok(productIds.has(row.product_id), "Orphan price: " + row.price_id);
