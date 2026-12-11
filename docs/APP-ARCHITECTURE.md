@@ -2,39 +2,62 @@
 
 ## Слои текущего MVP
 
-1. Public UI — статические страницы школы и продуктов.
-2. Workspace UI — CRUD-интерфейс операционной панели.
-3. Seed layer — JSON-копии структурированных данных из BD feature-ветки.
-4. Persistence layer — localStorage браузера.
-5. Integration point — настройка Backend API Base URL; предусмотрен POST /api/leads.
+1. Public UI — статические разделы школы и продуктов.
+2. Workspace UI — CRUD-интерфейсы демонстрационной операционной панели.
+3. Seed layer — JSON-снимки справочных данных BD.
+4. Persistence layer — localStorage конкретного браузера.
+5. Lead integration point — необязательный POST /api/leads через Backend API Base URL.
 
-## Основные коллекции
+## Данные и загрузка
+
+- data/*.json загружаются fetch-запросами относительно корня GitHub Pages.
+- loadState() формирует состояние из defaults, затем seed, затем пользовательского localStorage; сохранённые пользователем значения имеют приоритет.
+- Девять общих seed-наборов BD/s были сверены и идентичны на audited refs.
+- assets/media-gallery.json — отдельный manifest внешних изображений; он не является BD media-assets dataset.
+- data/bookings.json — пустой начальный журнал для локального демо; это не отдельный runtime backend.
+
+## Операционные коллекции
 
 products, pricingOptions, scheduleGroups, trainers, faq, trainingPrograms, seoPages, contentPlan, analyticsEvents, leads, students, memberships, attendance, chinaRequests, campApplications, merchandise, individualRequests, mediaAssets, settings, bookings.
 
-## Границы текущей реализации
+## Lead API contract
+
+Форма генерирует UUID и передаёт schema-aligned поля lead_id, contact_name, phone, product_id, source_channel, stage, created_at, updated_at, а также дополнительные контекстные поля бронирования/сообщения. Это клиентская интеграционная форма, а не доказательство существования API. Реальный endpoint, серверная валидация, anti-spam/rate limits, хранение, уведомления и ошибки должны быть проверены при разработке backend.
+
+При заданном API Base URL форма сначала делает POST. При успехе заявка не дублируется в localStorage. Если API отсутствует или недоступен — включается local-first demo и mailto fallback. При localStorage quota error состояние откатывается и интерфейс сообщает о проблеме.
+
+## Безопасность и ограничения
 
 - Это статический frontend без подтверждённого backend runtime и общей БД.
 - localStorage принадлежит конкретному браузеру и профилю; синхронизации между пользователями/устройствами нет.
-- Демонстрационный переключатель ролей не является Authentication/Authorization.
-- POST /api/leads — интеграционная точка; наличие URL в настройках не доказывает, что endpoint существует и безопасен.
+- Переключатель ролей не является Authentication/Authorization. Все demo routes доступны клиенту; parent/student preview может выбирать из локального списка учеников.
+- Не использовать workspace с реальными данными детей, родителей, клиентов, оплат или документов.
+- JSON import проверяет только минимальную форму backup (например, products array), а не полную схему каждой коллекции; malformed backup остаётся риском.
 - JSON import/export не является серверным backup и не обеспечивает audit trail.
-- Не сохранять реальные личные данные учеников/детей в этом MVP.
+- Динамические значения в основных HTML-шаблонах кодируются через escapeHtml; полной security review и runtime XSS тестов ещё не было.
+- Формы пока не имеют полноценного backend anti-spam, server-side validation, verified consent workflow или production error monitoring.
 
 ## Целевая архитектура
 
-- Domain/data layer отделить от UI через единый repository/data adapter.
-- Для demo оставить LocalStorageAdapter; для production добавить API adapter с явным переключением среды и серверной валидацией.
-- Backend должен отвечать за Auth, сессии, роли и доступ к каждой записи/операции.
-- Минимальные роли: owner, admin, trainer, parent, student. Trainer — только связанные группы; parent — только связанные ученики; student — собственные записи; owner/admin — операции в рамках полномочий.
-- Разделить справочные данные BD и персональные/операционные записи runtime database. Не хранить runtime CRM в GitHub JSON.
-- Добавить миграции, backup/restore, журнал административных действий, rate limits и мониторинг.
-- Вынести внешние системы (CRM, платежи, e-mail, мессенджеры, storage) в независимые конфигурируемые адаптеры.
+- Отделить domain/data layer от UI через repository/data adapters.
+- Demo оставить на LocalStorageAdapter; production использовать server API adapter.
+- Backend обеспечивает Auth, сессии, роли и авторизацию на каждом объекте/операции.
+- Роли: owner, admin, trainer, parent, student. Trainer — назначенные группы; parent — связанные ученики; student — свои данные; owner/admin — ограниченные административные полномочия.
+- Разделить BD reference data и private runtime database.
+- Добавить migrations, backup/restore, audit logs, rate limits, monitoring, uploads/storage policies, CORS/CSRF controls and negative IDOR/BOLA tests.
+- Вынести CRM, платежи, e-mail, мессенджеры, аналитику и storage в конфигурируемые adapters.
 
-## Инфраструктура
+## Infra
 
-Supabase project WARCHESS2 относится к отдельному продукту и использоваться не должен. Отдельный backend для школы не подтверждён; выбор должен учитывать цену, регион, актуальные требования и согласование владельца. Секреты только в secrets manager выбранной платформы.
+Supabase project WARCHESS2 относится к отдельному продукту и использоваться не должен. Отдельный backend школы не выбран и не создан. До выбора сравнить актуальные цены, регион, Auth, backup и эксплуатационную нагрузку; платные ресурсы — только после согласования. Секреты хранить только в secrets manager.
 
-## Проверка
+## SEO и deployment
 
-Команда локальной проверки: npm run check. GitHub Actions использует Node.js 22. Полноценные integration/E2E/security тесты должны быть добавлены вместе с backend и завершены в финальном Pass 5.
+- Текущие URL — hash routes (#/...), а seo-pages.json содержит path routes (/about/, /kitai/ и т. п.). Соответствие не реализовано.
+- /privacy/ и /offer/ присутствуют в SEO dataset, но отсутствуют в public router.
+- В index.html есть общий title/description/OG metadata; canonical, sitemap, robots, structured data и уникальные crawlable page URLs не подтверждены.
+- GitHub Pages workflow есть в feature branch, но merge/deployment/Settings/target URL не проверены.
+
+## Проверки
+
+npm run check: node --check assets/js/app.js && node scripts/smoke-test.mjs. CI использует Node.js 22. Это syntax + smoke assertions, не browser E2E, Lighthouse, accessibility audit или security tests.
