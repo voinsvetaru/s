@@ -152,3 +152,55 @@ test("owner role reads scoped leads after server-derived session identity", asyn
   assert.deepEqual(contextCall.values, ["synthetic-owner-id"]);
   await app.close();
 });
+
+
+test("state-changing requests reject an untrusted Origin before authentication or database access", async () => {
+  const pool = fakePool({ roles: ["owner"] });
+  const app = await buildApp({
+    dbPool: pool,
+    authInstance: ownerAuth,
+    trustedOrigins: ["https://school.example"],
+    enableRateLimit: false
+  });
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/v1/admin/leads/4f8ebd5a-c0e3-4b8f-a776-2ec571e14b62",
+    headers: { origin: "https://attacker.example", "content-type": "application/json" },
+    payload: { stage: "contacted" }
+  });
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.json().error.code, "ORIGIN_DENIED");
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
+test("state-changing requests accept an exact trusted Origin", async () => {
+  const pool = fakePool({ roles: ["owner"] });
+  const app = await buildApp({
+    dbPool: pool,
+    authInstance: ownerAuth,
+    trustedOrigins: ["https://school.example"],
+    enableRateLimit: false
+  });
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/v1/admin/leads/4f8ebd5a-c0e3-4b8f-a776-2ec571e14b62",
+    headers: { origin: "https://school.example", "content-type": "application/json" },
+    payload: { stage: "contacted" }
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().stage, "contacted");
+  assert.ok(pool.connectCount > 0);
+  await app.close();
+});
+
+test("health responses include no-store and nosniff security headers", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/healthz" });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["cache-control"], "no-store");
+  assert.equal(response.headers["x-content-type-options"], "nosniff");
+  assert.ok(response.headers["x-request-id"]);
+  await app.close();
+});
