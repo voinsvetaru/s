@@ -91,7 +91,7 @@ Workflow `.github/workflows/pages.yml` настроен на push в `main` ил
 
 ## Current feature checkpoint — 11.12.2026
 
-Exact feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`; branch `pass-5-multifunctional-site-2026-12-11`; PR #1 OPEN / Draft / NOT merged. `main` unchanged. Runtime config remains `demo`; Pages/production are not deployed or modified.
+Exact feature HEAD: `56254498e7d201b2e9bea8b723b174f36d50706b`; branch `pass-5-multifunctional-site-2026-12-11`; PR #1 OPEN / Draft / NOT merged. `main` unchanged. Runtime config remains `demo`; Pages/production are not deployed or modified.
 
 ### Implemented
 - Public website and local demo workspace.
@@ -108,16 +108,17 @@ Exact feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`; branch `pass-5-m
 - Canonical production HTTPS origin validation; reject path/query/fragment/trailing slash, wildcard and loopback origins; Better Auth URL must be origin-only.
 - Untrusted Origin on POST/PATCH/PUT/DELETE is rejected before authentication/database access; no-Origin server/operator requests remain supported.
 - HTTP integration tests verify family/pupil/group/session/roster isolation for separate guardians, student identity and two trainers.
-- Cross-group attendance attempts are denied; revoking guardian/trainer/student relationship links immediately removes the corresponding API access.
+- Cross-group attendance attempts are denied; revoking guardian/trainer/student relationship links or the corresponding school role immediately removes dependent API access.
+- Trainer attendance controls are disabled for paused/completed memberships; the API and RLS also reject writes for non-active memberships.
 - Non-admin parent/trainer/student roles are denied on owner/admin create/update/revoke routes.
 - Audit insert failure triggers transaction rollback and does not commit the associated school mutation.
 - DTO normalization rejects whitespace-only names and relationship labels after trimming.
 
 ### CI — exact SHA, all SUCCESS
-- Static push: [48843424535](https://github.com/voinsvetaru/s/actions/runs/48843424535)
-- Backend/RLS push: [48843424475](https://github.com/voinsvetaru/s/actions/runs/48843424475)
-- Static PR: [48843434766](https://github.com/voinsvetaru/s/actions/runs/48843434766)
-- Backend/RLS PR: [48843434393](https://github.com/voinsvetaru/s/actions/runs/48843434393)
+- Static push: [48845074407](https://github.com/voinsvetaru/s/actions/runs/48845074407)
+- Backend/RLS push: [48845073728](https://github.com/voinsvetaru/s/actions/runs/48845073728)
+- Static PR: [48845080847](https://github.com/voinsvetaru/s/actions/runs/48845080847)
+- Backend/RLS PR: [48845080793](https://github.com/voinsvetaru/s/actions/runs/48845080793)
 
 All four workflows completed SUCCESS on the same exact SHA. Backend CI passed PostgreSQL 17 bootstrap, migrations 001–011, Better Auth schema, syntax/unit tests, PostgreSQL RLS and HTTP API integration tests, and root static/seed checks. Synthetic data only. CI is not production certification, a full penetration test or full browser E2E.
 
