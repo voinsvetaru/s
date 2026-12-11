@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildApp } from "../src/server.mjs";
 
-function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, assignableAccount = true, failAudit = false } = {}) {
+function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, sessionStatus = "scheduled", assignableAccount = true, failAudit = false } = {}) {
   const calls = [];
   let connectCount = 0;
   const client = {
     async query(sql, params = []) {
       const text = String(sql);
       if (text.includes("SELECT gs.session_id")) {
-        return { rowCount: attendanceUpdateRows, rows: attendanceUpdateRows ? [{ session_id: "b4c9c463-139c-4b88-b31e-9e1c8d0d6f94" }] : [] };
+        return { rowCount: attendanceUpdateRows, rows: attendanceUpdateRows ? [{ session_id: "b4c9c463-139c-4b88-b31e-9e1c8d0d6f94", status: sessionStatus }] : [] };
       }
       calls.push({ sql: text, params });
       if (text.includes("INSERT INTO school.families")) return { rowCount: 1, rows: [{ family_id: "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823", family_label: params[0], status: params[1] || "active", created_at: "2026-12-11T00:00:00.000Z" }] };
@@ -125,6 +125,34 @@ test("assigned trainer can create or update attendance and writes audit event", 
   const audit = pool.calls.find((call) => call.sql.includes("INSERT INTO school.audit_events"));
   assert.ok(audit);
   assert.equal(audit.params[0], "synthetic-trainer-id");
+  await app.close();
+});
+
+
+test("trainer cannot change attendance for a cancelled session", async () => {
+  const pool = fakePool({ roles: ["trainer"], attendanceUpdateRows: 1, sessionStatus: "cancelled" });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-trainer-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/v1/trainer/attendance",
+    payload: { session_id: sessionId, pupil_id: pupilId, status: "present" }
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.json().error.code, "SESSION_CANCELLED");
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.attendance_records")), false);
+  await app.close();
+});
+
+test("owner can make a controlled attendance correction for a cancelled session", async () => {
+  const pool = fakePool({ roles: ["owner"], attendanceUpdateRows: 1, sessionStatus: "cancelled" });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-owner-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/v1/trainer/attendance",
+    payload: { session_id: sessionId, pupil_id: pupilId, status: "excused" }
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.ok(pool.calls.some((call) => call.sql.includes("INSERT INTO school.attendance_records")));
   await app.close();
 });
 
