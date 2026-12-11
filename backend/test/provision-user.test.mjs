@@ -59,6 +59,7 @@ test("first school owner bootstrap creates Auth user, school role and audit in a
     async query(sql, params = []) {
       const text = String(sql);
       seen.push({ text, params });
+      if (text.includes("count(*)::int")) return { rowCount: 1, rows: [{ count: 0 }] };
       if (text.includes("INSERT INTO school.user_role_assignments")) {
         return { rowCount: 1, rows: [{ assignment_id: assignmentId }] };
       }
