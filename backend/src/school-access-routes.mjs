@@ -26,6 +26,12 @@ function isValidDateOnly(value) {
     date.getUTCDate() === day;
 }
 
+function dateOnlyFromDatabase(value) {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
 function isoTimestampWithOffset(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
@@ -427,8 +433,12 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         [request.params.membershipId]
       );
       if (!current.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Членство не найдено.");
-      const startsOn = request.body.starts_on === undefined ? current.rows[0].starts_on : request.body.starts_on;
-      const endsOn = request.body.ends_on === undefined ? current.rows[0].ends_on : request.body.ends_on;
+      const startsOn = request.body.starts_on === undefined
+        ? dateOnlyFromDatabase(current.rows[0].starts_on)
+        : request.body.starts_on;
+      const endsOn = request.body.ends_on === undefined
+        ? dateOnlyFromDatabase(current.rows[0].ends_on)
+        : request.body.ends_on;
       if ((startsOn && !isValidDateOnly(startsOn)) || (endsOn && !isValidDateOnly(endsOn))) {
         throw new SchoolAccessError(400, "INVALID_DATE", "Укажите существующую дату в формате ГГГГ-ММ-ДД.");
       }
