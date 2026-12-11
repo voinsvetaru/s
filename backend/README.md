@@ -1,70 +1,73 @@
 # Backend foundation — «Воин Света»
 
-**Status:** Pass 4 implementation increment 1 · local/dev foundation only.  
-**Not production-ready.** No cloud resources, real accounts, real leads or real pupil/family records have been created.
+**Status:** Pass 4 · first end-to-end vertical slice in feature branch.  
+**Not production-ready.** Cloud resources, real accounts, live CRM records and pupil/family data have not been created or imported.
 
-## Runtime layout
+## Implemented
 
 - Node.js 26 LTS + Fastify 5.
-- Better Auth 1.7.30 with PostgreSQL and invite-only email/password authentication (self-registration disabled).
-- PostgreSQL 17 for local development.
-- Separate DB identities: school_owner (migration owner), school_auth (Auth tables only), school_runtime (application tables, no DDL and no RLS bypass).
-- school schema holds runtime tables; auth schema holds Better Auth tables.
-- Public lead POST creates a lead and optional booking in one transaction, writes an audit event and uses an idempotency key.
-- Application tables use RLS with transaction-local app.user_id or app.access_mode; no browser-supplied role is trusted.
-- Current API exposes health/readiness, identity/capabilities, owner/admin lead listing and stage changes. Other workspace modules are not migrated.
+- Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, session cookie and 8-hour expiry baseline.
+- PostgreSQL 17 local Compose stack and separate database roles: `school_owner` for DDL/migrations, `school_auth` for Auth CRUD, `school_runtime` for school API without DDL or RLS bypass.
+- Versioned API: health/readiness, `/api/v1/public/leads`, `/api/v1/me`, owner/admin lead list and stage update.
+- Lead create + optional booking + audit entry in one PostgreSQL transaction; idempotency key and strict request whitelist.
+- Forced RLS for role assignments, leads, bookings and audit; transaction-local user/access context.
+- Static site adapters: `demo` remains local-only; `server` avoids localStorage, sends public leads to API and does not silently fall back when server fails.
+- Server workspace login/logout and owner/admin lead screen; server-derived role capability; CRM stages saved through API. Unsupported parent/trainer/student portals intentionally remain unavailable.
+- PostgreSQL integration test and a dedicated GitHub Actions workflow.
 
 ## Local setup (Windows PowerShell)
 
 From this directory:
 
-    Copy-Item .env.example .env
-    docker compose up -d db
-    npm install
-    npm run db:migrate
-    $env:AUTH_DATABASE_URL = $env:MIGRATION_DATABASE_URL
-    npm run auth:migrate
-    $env:AUTH_DATABASE_URL = "postgres://school_auth:school-auth-dev-only@127.0.0.1:5432/voinsvetaru"
-    npm run dev
+```powershell
+Copy-Item .env.example .env
+docker compose up -d db
+npm install
+npm run db:migrate
+$env:AUTH_DATABASE_URL = $env:MIGRATION_DATABASE_URL
+npm run auth:migrate -- --yes
+$env:AUTH_DATABASE_URL = "postgres://school_auth:school-auth-dev-only@127.0.0.1:5432/voinsvetaru"
+npm run dev
+```
 
-Health check: http://127.0.0.1:4010/healthz and http://127.0.0.1:4010/readyz.
+Static site (second PowerShell window, from repository root):
 
-The Better Auth migration must run using the separate migration-owner connection. The running API must use the restricted AUTH_DATABASE_URL for Auth CRUD and DATABASE_URL for school tables. Never run production requests as the migration owner or a PostgreSQL superuser.
+```powershell
+python -m http.server 8080
+```
 
-## Connect the static site
+For local server-mode testing, edit the public `assets/js/runtime-config.js` to set `mode: "server"` and an API origin that is included exactly in `TRUSTED_ORIGINS`. In production, prefer same-origin reverse proxy for `/api/*`; do not rely on third-party cookies from GitHub Pages. The committed runtime config remains `demo` until a deployed API and Auth system have been approved and verified.
 
-assets/js/runtime-config.js contains public runtime mode only:
+Health checks: `http://127.0.0.1:4010/healthz` and `http://127.0.0.1:4010/readyz`.
 
-- mode demo keeps the current local demo and browser storage.
-- mode server posts the public lead form to /api/v1/public/leads (or configured API base URL), skips localStorage reads/writes and blocks the non-authenticated demo workspace.
+## Database identities and migration rules
 
-For local testing, serve the static site from http://127.0.0.1:8080 and configure that exact origin in TRUSTED_ORIGINS. In production use one origin and reverse-proxy /api/* to this API; do not depend on third-party cookies from GitHub Pages.
+- `school_owner` is for migrations/operator maintenance only.
+- `school_auth` handles Better Auth CRUD only; the CLI uses the migration-owner connection because it must create its schema.
+- `school_runtime` serves requests and has no role-management grants, DDL grants, table ownership or RLS bypass.
+- Auth tables are in schema `auth`; school data is in schema `school`.
+- `db/init/001-local-roles.sql` is only a local Docker bootstrap for a fresh volume and contains fixed development passwords.
+- `db/migrations/*.sql` are forward-only and checksum-tracked. Never rewrite an applied migration; add a new numbered file.
+- Production roles, passwords, TLS, trusted origins, backup retention and restore procedure require separate verified configuration.
 
-No secret, database credential or Auth key belongs in runtime-config.js, browser code or Git.
+## Initial owner and Auth provisioning
 
-## Initial operator provisioning
+Self-signup is disabled. There is no public owner bootstrap endpoint and no default password. The initial owner identity and invitation/role-grant workflow must be provisioned through a separate verified operator procedure. Only then will the user be able to sign in to the protected workspace.
 
-Self-registration is deliberately disabled. No public owner bootstrap endpoint exists. Initial owner identity and the controlled invitation/role-grant workflow are a separate operator-approved step. Role grants are inserted into school.user_role_assignments using the migration/administrative connection after verifying the corresponding Better Auth user ID. Do not create a default password or hard-code an owner identity.
+## Test coverage and limitations
 
-## Migrations and local credentials
+`npm run check` runs backend syntax checks and unit/API-injection tests with a fake DB pool. The tests cover input normalization, malformed contacts, invalid product, date/time pairing, honeypot, protected-field rejection, anonymous denial, parent-vs-owner API authorization, stable idempotency and frontend adapter isolation.
 
-- db/init/001-local-roles.sql is Docker-only bootstrap for a fresh local volume; its passwords are fixed development examples.
-- db/migrations/*.sql is forward-only and checksum tracked by src/migrate.mjs; never rewrite an applied migration.
-- Better Auth schema is generated/applied by the pinned Better Auth CLI against the auth schema.
-- Production role passwords, DB endpoint, TLS settings, backup policy and allowed origins must be provisioned independently.
-- For a different local bootstrap password, adjust Docker init SQL and .env consistently, then recreate only the local Docker volume if it is disposable.
+`RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS test against a disposable PostgreSQL database after applying migrations. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
 
-## Tests
+The PostgreSQL integration slice tests synthetic owner/parent identities, public lead insert, isolation, transaction-local context reset, staff audit writes and denied role/DDL operations. It is not a full security audit. Full group/family/student policy tests, production cookie/session tests, password recovery, MFA, email verification, restore drill, accessibility and browser E2E remain future work.
 
-    npm test
-    npm run check
+## Not implemented
 
-Tests use synthetic identities and request data. They cover lead normalization, honeypot, protected-field rejection, transaction scoping, anonymous denial, parent-vs-owner authorization and owner read access. These are unit/API-injection tests with a fake pool; they do not prove PostgreSQL RLS behavior. A real PostgreSQL policy integration suite and restore drill remain required before production.
-
-## Security limits / not implemented
-
-- The static workspace is not yet a login-enabled CRM; server mode blocks it rather than displaying local records as if authenticated.
-- No owner/admin invitation UI, password recovery delivery, email verification, MFA enrollment, parent/trainer/student portal endpoints, pupil/family/group workflows, payment integrations, file uploads, analytics vendors or external notifications.
-- Public lead rate limiting is process-local; production multi-instance deployment requires a shared limiter or edge protection.
-- Production must use HTTPS, exact trusted origins, same-origin reverse proxy, TLS database connections, managed secrets, least-privilege role provisioning and a tested backup/restore.
-- No legal compliance conclusion is made. This engineering increment does not activate automatic legal gates.
+- No cloud/server resources, paid resources, production domain changes or deployment.
+- No production credentials or real student/family/contact data.
+- No pupil/family/group/membership/attendance modules or their RLS policies.
+- No invitation-management UI, email delivery, password reset, MFA or email verification.
+- No payment gateway, file uploads, external CRM/SMS/email/analytics integrations.
+- Process-local rate limiting needs shared storage/edge protection before a multi-instance production deployment.
+- No legal compliance conclusion or automatic legal gate is introduced.
