@@ -17,3 +17,18 @@ ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA auth
   GRANT USAGE, SELECT ON SEQUENCES TO school_auth;
 
 GRANT USAGE ON SCHEMA school TO school_runtime;
+
+-- Grant only database connection and schema-creation rights to the dedicated migration role.
+-- The API/runtime role cannot create schemas, tables or roles.
+DO $$
+BEGIN
+  EXECUTE format(
+    'GRANT CONNECT, CREATE ON DATABASE %I TO school_owner',
+    current_database()
+  );
+  EXECUTE format(
+    'GRANT CONNECT ON DATABASE %I TO school_runtime, school_auth',
+    current_database()
+  );
+END
+$$;
