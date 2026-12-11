@@ -131,9 +131,9 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       );
       await admin.query(
         "INSERT INTO school.group_sessions (session_id, group_id, starts_at, ends_at, status) VALUES " +
-        "($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z'), " +
-        "($3, $4, '2026-12-13T18:00:00Z', '2026-12-13T19:00:00Z'), " +
-        "($5, $2, '2026-12-14T18:00:00Z', '2026-12-14T19:00:00Z'), " +
+        "($1, $2, '2026-12-12T18:00:00Z', '2026-12-12T19:00:00Z', 'scheduled'), " +
+        "($3, $4, '2026-12-13T18:00:00Z', '2026-12-13T19:00:00Z', 'scheduled'), " +
+        "($5, $2, '2026-12-14T18:00:00Z', '2026-12-14T19:00:00Z', 'scheduled'), " +
         "($6, $2, '2026-12-15T18:00:00Z', '2026-12-15T19:00:00Z', 'cancelled')",
         [sessionId, groupId, sessionTwoId, groupTwoId, sessionThreeId, cancelledSessionId]
       );
@@ -552,7 +552,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     admin.release();
     if (fixturesCreated) {
       await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = ANY($1::uuid[])", [[attendanceOne, attendanceTwo, attendanceThree, attendancePaused, attendanceCompleted, attendanceCancelled, guardianLinkOne, trainerAssignmentOne, studentLinkId, ...(attendanceCreatedId ? [attendanceCreatedId] : [])]]);
-      await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
+      await adminPool.query("DELETE FROM school.attendance_records WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId, cancelledSessionId]]);
       await adminPool.query("DELETE FROM school.group_sessions WHERE session_id = ANY($1::uuid[])", [[sessionId, sessionTwoId, sessionThreeId]]);
       await adminPool.query("DELETE FROM school.group_memberships WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
       await adminPool.query("DELETE FROM school.group_trainer_assignments WHERE group_id = ANY($1::uuid[])", [[groupId, groupTwoId]]);
