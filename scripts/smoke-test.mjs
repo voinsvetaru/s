@@ -159,7 +159,8 @@ assert.ok(serverWorkspace.includes("ID заранее созданной учё�
 
 assert.ok(serverWorkspace.includes("/api/v1/me/families") && serverWorkspace.includes("/api/v1/me/attendance"), "Family/student portal must load scoped records");
 assert.ok(serverWorkspace.includes("/api/v1/me/groups/") && serverWorkspace.includes("/api/v1/trainer/attendance"), "Trainer portal must load assigned groups and update attendance");
-assert.ok(serverWorkspace.includes('control.disabled = member.membership_status !== "active"'), "Trainer attendance controls must be disabled for paused/completed memberships");
+assert.ok(serverWorkspace.includes('const attendanceLocked = member.membership_status !== "active" || session.status === "cancelled"'), "Trainer attendance controls must be disabled for paused/completed memberships and cancelled sessions");
+assert.ok(serverWorkspace.includes('control.disabled = attendanceLocked') && serverWorkspace.includes('control.disabled = attendanceLocked;'), "Attendance control must remain disabled after save/error handling");
 
 assert.ok(serverWorkspace.includes('credentials: "include"'), "Auth requests must send HttpOnly session cookies");
 assert.ok(app.includes("if (dataAdapter.isServerMode) {"), "Server mode needs a separate lead submission path");
