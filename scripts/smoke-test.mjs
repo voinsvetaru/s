@@ -32,6 +32,8 @@ assert.equal(faq.length, 11);
 assert.ok(programs.length >= 5 && seo.length >= 10 && content.length >= 10 && events.length >= 10);
 assert.ok(readText("assets/js/app.js").includes("e7234933-0480-488a-aa7a-039065d6c4b2.jpg"), "The duilian card must point to the source image");
 
+assert.ok(![products, prices, schedules, readJson("data/trainers.json"), faq, programs, seo, content, events].some(rows => JSON.stringify(rows).includes("BZ/blob/main/yan_chen_shaolin_site_knowledge_base.md")), "Source links must not point to the stale BZ main branch");
+
 const productIds = new Set(products.map(row => row.product_id));
 for (const row of prices) assert.ok(productIds.has(row.product_id), "Orphan price: " + row.price_id);
 for (const row of programs) assert.ok(productIds.has(row.product_id), "Orphan program: " + row.program_id);
