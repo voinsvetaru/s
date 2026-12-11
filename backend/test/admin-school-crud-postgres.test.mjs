@@ -164,6 +164,52 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.equal(session.statusCode, 201, session.body);
     created.sessionId = session.json().item.session_id;
 
+    const familyUpdate = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/families/" + created.familyId,
+      payload: { family_label: "Synthetic integration family updated" }
+    });
+    assert.equal(familyUpdate.statusCode, 200, familyUpdate.body);
+    assert.equal(familyUpdate.json().item.family_label, "Synthetic integration family updated");
+
+    const pupilUpdate = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/pupils/" + created.pupilId,
+      payload: { display_name: "Synthetic integration pupil updated" }
+    });
+    assert.equal(pupilUpdate.statusCode, 200, pupilUpdate.body);
+
+    const groupUpdate = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/groups/" + created.groupId,
+      payload: { group_name: "Synthetic integration group updated" }
+    });
+    assert.equal(groupUpdate.statusCode, 200, groupUpdate.body);
+
+    const membershipUpdate = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/group-memberships/" + created.groupMembershipId,
+      payload: { status: "paused" }
+    });
+    assert.equal(membershipUpdate.statusCode, 200, membershipUpdate.body);
+    assert.equal(membershipUpdate.json().item.status, "paused");
+
+    const sessionUpdate = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/group-sessions/" + created.sessionId,
+      payload: { location_label: null }
+    });
+    assert.equal(sessionUpdate.statusCode, 200, sessionUpdate.body);
+    assert.equal(sessionUpdate.json().item.location_label, null);
+
+    const relationRevoke = await adminApp.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/family-pupils/" + created.familyPupilLinkId + "/revoke",
+      payload: {}
+    });
+    assert.equal(relationRevoke.statusCode, 200, relationRevoke.body);
+    assert.equal(relationRevoke.json().revoked, true);
+
     const invalidSession = await adminApp.inject({
       method: "POST",
       url: "/api/v1/admin/group-sessions",
@@ -194,10 +240,16 @@ test("owner/admin school directory creation is audited and denied to parent", {
     assert.deepEqual(audit.rows.map((row) => row.action), [
       "school.family.created",
       "school.family_pupil.linked",
+      "school.family_pupil.revoked",
+      "school.family.updated",
       "school.group.created",
+      "school.group.updated",
       "school.group_membership.created",
+      "school.group_membership.updated",
       "school.group_session.created",
-      "school.pupil.created"
+      "school.group_session.updated",
+      "school.pupil.created",
+      "school.pupil.updated"
     ]);
 
     parentApp = await buildApp({
