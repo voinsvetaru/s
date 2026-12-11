@@ -439,7 +439,7 @@ function dateTimeMoscow(value) {
 }
 
 
-function appendAdminStatusList(panel, heading, records, resource, idKey, labelKey, statuses) {
+function appendAdminStatusList(panel, heading, records, resource, idKey, labelKey, statuses, editableField = null) {
   const section = createNode("section", "server-admin-records-section");
   section.append(createNode("h3", "", heading));
   if (!records.length) {
@@ -450,19 +450,34 @@ function appendAdminStatusList(panel, heading, records, resource, idKey, labelKe
   const list = createNode("div", "server-admin-record-list");
   for (const record of records) {
     const row = createNode("div", "server-admin-record-row");
-    const label = createNode("b", "", record[labelKey] || "—");
+    if (editableField) {
+      const input = createNode("input", "server-admin-control server-admin-text-control");
+      input.type = "text";
+      input.name = editableField;
+      input.value = record[labelKey] || "";
+      input.maxLength = editableField === "family_label" ? 80 : editableField === "display_name" ? 120 : 100;
+      input.minLength = 2;
+      input.dataset.adminUpdateResource = resource;
+      input.dataset.adminUpdateId = record[idKey];
+      input.dataset.adminUpdateField = editableField;
+      input.dataset.currentValue = record[labelKey] || "";
+      input.setAttribute("aria-label", "Изменить: " + heading + " — " + (record[labelKey] || "запись"));
+      row.append(input);
+    } else {
+      row.append(createNode("b", "", record[labelKey] || "—"));
+    }
     const select = createNode("select", "server-admin-control server-admin-status-control");
     select.dataset.adminUpdateResource = resource;
     select.dataset.adminUpdateId = record[idKey];
     select.dataset.currentStatus = record.status || "";
-    select.setAttribute("aria-label", heading + ": " + (record[labelKey] || "запись"));
+    select.setAttribute("aria-label", heading + ": статус — " + (record[labelKey] || "запись"));
     for (const status of statuses) {
       const option = createNode("option", "", status.label);
       option.value = status.value;
       option.selected = status.value === record.status;
       select.append(option);
     }
-    row.append(label, select);
+    row.append(select);
     list.append(row);
   }
   section.append(list);
@@ -536,13 +551,13 @@ function renderAdminSchoolPanel(content, data) {
   panel.append(grid);
   appendAdminStatusList(panel, "Семьи", data.families, "families", "family_id", "family_label", [
     { value: "active", label: "Активна" }, { value: "archived", label: "В архиве" }
-  ]);
+  ], "family_label");
   appendAdminStatusList(panel, "Ученики", data.pupils, "pupils", "pupil_id", "display_name", [
     { value: "active", label: "Активен" }, { value: "paused", label: "Приостановлен" }, { value: "archived", label: "В архиве" }
-  ]);
+  ], "display_name");
   appendAdminStatusList(panel, "Группы", data.groups, "groups", "group_id", "group_name", [
     { value: "active", label: "Активна" }, { value: "paused", label: "Приостановлена" }, { value: "archived", label: "В архиве" }
-  ]);
+  ], "group_name");
   appendAdminStatusList(panel, "Членство в группах", membershipRows, "group-memberships", "group_membership_id", "admin_label", [
     { value: "active", label: "Активно" }, { value: "paused", label: "Приостановлено" }, { value: "completed", label: "Завершено" }
   ]);
@@ -713,15 +728,23 @@ async function loadWorkspace(root, api) {
       };
       const path = endpoints[adminSelect.dataset.adminUpdateResource];
       if (!path) return;
-      const previous = adminSelect.dataset.currentStatus;
+      const field = adminSelect.dataset.adminUpdateField || null;
+      const nextValue = field ? adminSelect.value.trim() : adminSelect.value;
+      const previous = field ? adminSelect.dataset.currentValue : adminSelect.dataset.currentStatus;
+      if (field && nextValue.length < 2) {
+        adminSelect.value = previous;
+        message.textContent = "Значение должно содержать минимум два символа.";
+        return;
+      }
       adminSelect.disabled = true;
-      message.textContent = "Сохраняем состояние записи…";
+      message.textContent = "Сохраняем изменение…";
       try {
         await api(path + encodeURIComponent(adminSelect.dataset.adminUpdateId), {
           method: "PATCH",
-          body: { status: adminSelect.value }
+          body: field ? { [field]: nextValue } : { status: nextValue }
         });
-        adminSelect.dataset.currentStatus = adminSelect.value;
+        if (field) adminSelect.dataset.currentValue = nextValue;
+        else adminSelect.dataset.currentStatus = nextValue;
         message.textContent = "Изменение сохранено и записано в журнал действий.";
       } catch (error) {
         adminSelect.value = previous;
