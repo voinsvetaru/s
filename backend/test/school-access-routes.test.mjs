@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildApp } from "../src/server.mjs";
 
-function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, assignableAccount = true } = {}) {
+function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, assignableAccount = true, failAudit = false } = {}) {
   const calls = [];
   let connectCount = 0;
   const client = {
@@ -42,6 +42,7 @@ function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, assignabl
       if (text.includes("INSERT INTO school.attendance_records")) {
         return { rowCount: 1, rows: [{ attendance_id: "c5f96d33-310c-4a80-86d8-c3e0e62e5e09" }] };
       }
+      if (text.includes("INSERT INTO school.audit_events") && failAudit) throw new Error("synthetic audit storage failure");
       if (text.includes("INSERT INTO school.audit_events")) return { rowCount: 1, rows: [] };
       return { rowCount: 0, rows: [] };
     },
@@ -338,5 +339,24 @@ test("family relationship creation rejects whitespace-only relationship labels",
   assert.equal(response.statusCode, 400);
   assert.equal(response.json().error.code, "INVALID_RELATIONSHIP");
   assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.family_pupils")), false);
+  await app.close();
+});
+
+
+test("school mutation rolls back when its audit insert fails", async () => {
+  const pool = fakePool({ roles: ["admin"], failAudit: true });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/families",
+    payload: { family_label: "Synthetic atomicity family" }
+  });
+  assert.equal(response.statusCode, 500);
+  assert.equal(response.json().error.code, "INTERNAL_ERROR");
+  assert.ok(pool.calls.some((call) => call.sql === "BEGIN"));
+  assert.ok(pool.calls.some((call) => call.sql.includes("INSERT INTO school.families")));
+  assert.ok(pool.calls.some((call) => call.sql.includes("INSERT INTO school.audit_events")));
+  assert.ok(pool.calls.some((call) => call.sql === "ROLLBACK"));
+  assert.equal(pool.calls.some((call) => call.sql === "COMMIT"), false);
   await app.close();
 });
