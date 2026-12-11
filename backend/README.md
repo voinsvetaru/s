@@ -87,7 +87,7 @@ Self-signup is disabled. There is no public owner bootstrap endpoint and no defa
 
 `RUN_POSTGRES_INTEGRATION=true npm test` runs the real RLS/auth tests against a disposable PostgreSQL database after applying migrations, including public-lead write-only access, guardian/student scope, cross-trainer group isolation, attendance write permissions, Better Auth account provisioning, same-origin HTTP sign-in, HttpOnly cookie handling, sign-out revocation and expired-session denial. CI provisions an ephemeral Postgres 17 service, creates local-only roles, applies school migrations and Better Auth schema, runs backend unit + PostgreSQL RLS tests and the static seed checks.
 
-The PostgreSQL integration suites test synthetic owner/parent identities, public write-only lead insert, family/pupil/group isolation, trainer cross-group denial, trainer-scoped attendance update/audit, operator Auth account + role provisioning, transaction-local context reset and denied runtime role/DDL operations. They are not a full security audit. Full group/family/student policy tests, production cookie/session tests, password recovery, MFA, email verification, restore drill, accessibility and browser E2E remain future work.
+The PostgreSQL integration suites test synthetic owner/parent/student/trainer identities, public write-only lead insert, family/pupil/group isolation, HTTP API scope enforcement, cross-trainer denial, trainer-scoped attendance update/audit, immediate access loss after relationship revocation, operator Auth account + role provisioning, transaction-local context reset and denied runtime role/DDL operations. Unit/API tests also cover owner/admin mutation denial for parent/trainer/student roles, audit failure rollback and normalized DTO validation. These suites are not a full security audit. Concurrency/race review, production cookie/session hardening, password recovery, MFA, email verification, restore drill, accessibility and full browser E2E remain future work.
 
 ## Not implemented
 
@@ -101,31 +101,40 @@ The PostgreSQL integration suites test synthetic owner/parent identities, public
 
 ## Latest verified backend checkpoint — 11.12.2026
 
-Exact s feature HEAD: \`f56f7ebd0d2413b60fae3a4fbe11b08c37afa646\`. PR #1 OPEN/Draft/unmerged; main unchanged; runtime demo; not deployed.
+Exact s feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`. PR #1 OPEN/Draft/unmerged; main unchanged; runtime demo; not deployed.
 
 ### API and database
 - Migrations 001–010; separate non-superuser DB roles; FORCE RLS; narrow column grants; forward-only SHA-256 migration runner.
 - Better Auth sign-in/session, self-signup disabled, 8-hour DB-backed session, HttpOnly/SameSite=Lax, Secure in production, cookie cache disabled.
 - Operator-only CLI creates Auth accounts and grants initial school role; no public signup/account/role endpoint.
 - Owner/admin CRUD: families, pupils, groups, family-pupil links, group memberships and sessions.
-- Parent/trainer/student assignment routes link pre-provisioned accounts only. Migration 010 uses SECURITY DEFINER boolean role check with pinned search_path, owner/admin actor validation and expected active target role; PostgreSQL INSERT RLS repeats the check. No role catalogue/PII is returned.
+- Parent/trainer/student assignment routes link pre-provisioned accounts only. Migration 010 uses SECURITY DEFINER boolean role check with pinned search_path, owner/admin actor validation and expected active target role; PostgreSQL INSERT RLS repeats the check.
 - Active relationship lists and audited soft revoke for family-pupil, family-guardian, trainer assignment and student identity links.
 - RLS-filtered reads for current-user pupils/families/groups/members/sessions/attendance.
-- Trainer attendance upsert for active member of assigned group; cross-group insert/update denied.
+- Trainer attendance upsert for active members of assigned groups; cross-group writes denied.
+- Production config requires canonical HTTPS origins and an origin-only Better Auth base URL; mutation requests with an untrusted Origin are rejected before authentication/database access.
 - Admin membership date and session date/time/location edits use Europe/Moscow formatting and explicit +03:00 submission.
 - Same-origin HTTP Auth test covers sign-in, cookie flags, /me, sign-out and expired-session denial.
+
+### Pass5 QA — current security/regression coverage
+- HTTP integration tests prove separate guardian, student and trainer API scopes across families, pupils, memberships, groups, sessions and rosters.
+- Cross-group attendance updates are denied in both trainer directions.
+- Owner revocation of guardian, trainer and student identity links immediately removes their dependent API access; unaffected users retain their own scope.
+- Parent/trainer/student cannot invoke owner/admin create, update or relationship-revoke routes.
+- Audit insert failure triggers rollback; no partial school mutation is committed.
+- Whitespace-only family/pupil/group names and relationship labels are rejected after normalization.
+- Origin, response-header and production configuration regressions are covered.
 
 ### Workspace
 Owner/admin: CRM plus typed family/pupil/group/membership/session forms, relation assignment, lists, status/date/time editing and confirm-before-revoke controls. Parent/student: relation-filtered pupils/families/groups/schedule/attendance. Trainer: assigned groups, roster and attendance controls.
 
-### Exact CI — all SUCCESS on SHA f56f7ebd...
-- Backend push #260: 48813431328
-- Static push #357: 48813431324
-- Backend PR #261: 48813447990
-- Static PR #358: 48813448004
+### Exact CI — all SUCCESS on SHA c64bdf320eaf470db81bbaa52e7014cd88ed83da
+- Backend push: 48843424475
+- Static push: 48843424535
+- Backend PR: 48843434393
+- Static PR: 48843434766
 
-PostgreSQL 17 bootstrap, migrations 001–010, Better Auth schema, unit/API suite, public-lead/RLS/family-group/attendance/admin CRUD/account-link/session integration and root static/seed checks passed. Tests use synthetic identities and fixtures only.
+Both backend workflows passed PostgreSQL 17 bootstrap, migrations 001–010, Better Auth schema, unit/API suite, PostgreSQL RLS integration including HTTP scope and revocation tests, and root static/seed checks. Both static workflows passed. Synthetic identities/fixtures only.
 
 ### Remaining
 No invite/email delivery, password recovery/MFA, booking calendar/capacity, membership/payment ledger, P2–P5, CMS/media/analytics backend, shared rate limiter, production proxy/TLS/secrets, backup/restore, reverse-proxy browser E2E or final accessibility/mobile/performance QA. No real owner account or school records. Runtime stays demo; PR stays Draft; no merge/deployment. CI is not a security certification.
-
