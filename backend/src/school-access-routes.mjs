@@ -52,7 +52,200 @@ function appendAttendanceAudit(client, identity, attendanceId, requestId) {
   );
 }
 
+
+function canManageSchoolRecords(roles) {
+  return roles.includes("owner") || roles.includes("admin");
+}
+
+async function requireActiveRow(client, table, idColumn, id, label) {
+  const allowedTables = new Set(["families", "pupils", "training_groups"]);
+  if (!allowedTables.has(table)) throw new Error("Internal table allowlist violation.");
+  const result = await client.query(
+    "SELECT " + idColumn + " FROM school." + table + " WHERE " + idColumn + " = $1 AND status = 'active' FOR SHARE",
+    [id]
+  );
+  if (!result.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", label + " не найден(а) или недоступен(на).");
+}
+
+async function appendSchoolAdminAudit(client, identity, action, resourceType, resourceId, requestId) {
+  await client.query(
+    "INSERT INTO school.audit_events " +
+    "(actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
+    "VALUES ($1, $2, $3, $4, $5, 'success')",
+    [identity.id, action, resourceType, resourceId, requestId]
+  );
+}
+
 export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) {
+
+  app.post("/api/v1/admin/families", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false, required: ["family_label"],
+        properties: {
+          family_label: { type: "string", minLength: 2, maxLength: 80 },
+          status: { type: "string", enum: ["active", "archived"] }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const result = await client.query(
+        "INSERT INTO school.families (family_label, status) VALUES ($1, COALESCE($2, 'active')) " +
+        "RETURNING family_id, family_label, status, created_at",
+        [request.body.family_label.trim(), request.body.status || null]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.family.created", "family", item.family_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/pupils", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false, required: ["display_name"],
+        properties: {
+          display_name: { type: "string", minLength: 2, maxLength: 120 },
+          status: { type: "string", enum: ["active", "paused", "archived"] }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const result = await client.query(
+        "INSERT INTO school.pupils (display_name, status) VALUES ($1, COALESCE($2, 'active')) " +
+        "RETURNING pupil_id, display_name, status, created_at",
+        [request.body.display_name.trim(), request.body.status || null]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.pupil.created", "pupil", item.pupil_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/family-pupils", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false,
+        required: ["family_id", "pupil_id"],
+        properties: {
+          family_id: { type: "string", pattern: UUID_PATTERN },
+          pupil_id: { type: "string", pattern: UUID_PATTERN },
+          relationship_label: { type: "string", minLength: 1, maxLength: 40 }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      await requireActiveRow(client, "families", "family_id", request.body.family_id, "Семья");
+      await requireActiveRow(client, "pupils", "pupil_id", request.body.pupil_id, "Ученик");
+      const result = await client.query(
+        "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) " +
+        "VALUES ($1, $2, $3) RETURNING family_pupil_link_id, family_id, pupil_id, relationship_label, created_at",
+        [request.body.family_id, request.body.pupil_id, request.body.relationship_label || "child"]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.family_pupil.linked", "family_pupil", item.family_pupil_link_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/groups", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false, required: ["group_name"],
+        properties: {
+          group_name: { type: "string", minLength: 2, maxLength: 100 },
+          status: { type: "string", enum: ["active", "paused", "archived"] }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const result = await client.query(
+        "INSERT INTO school.training_groups (group_name, status) VALUES ($1, COALESCE($2, 'active')) " +
+        "RETURNING group_id, group_name, status, created_at",
+        [request.body.group_name.trim(), request.body.status || null]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group.created", "group", item.group_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/group-memberships", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false, required: ["group_id", "pupil_id"],
+        properties: {
+          group_id: { type: "string", pattern: UUID_PATTERN },
+          pupil_id: { type: "string", pattern: UUID_PATTERN },
+          status: { type: "string", enum: ["active", "paused", "completed"] },
+          starts_on: { type: "string", pattern: "^\\\\d{4}-\\\\d{2}-\\\\d{2}$" },
+          ends_on: { type: "string", pattern: "^\\\\d{4}-\\\\d{2}-\\\\d{2}$" }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      await requireActiveRow(client, "training_groups", "group_id", request.body.group_id, "Группа");
+      await requireActiveRow(client, "pupils", "pupil_id", request.body.pupil_id, "Ученик");
+      if (request.body.starts_on && request.body.ends_on && request.body.ends_on < request.body.starts_on) {
+        throw new SchoolAccessError(400, "INVALID_DATE_RANGE", "Дата окончания раньше даты начала.");
+      }
+      const result = await client.query(
+        "INSERT INTO school.group_memberships (group_id, pupil_id, status, starts_on, ends_on) " +
+        "VALUES ($1, $2, COALESCE($3, 'active'), $4, $5) " +
+        "RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on, created_at",
+        [request.body.group_id, request.body.pupil_id, request.body.status || null, request.body.starts_on || null, request.body.ends_on || null]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group_membership.created", "group_membership", item.group_membership_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
+  app.post("/api/v1/admin/group-sessions", {
+    schema: {
+      body: {
+        type: "object", additionalProperties: false,
+        required: ["group_id", "starts_at", "ends_at"],
+        properties: {
+          group_id: { type: "string", pattern: UUID_PATTERN },
+          starts_at: { type: "string", minLength: 20, maxLength: 40 },
+          ends_at: { type: "string", minLength: 20, maxLength: 40 },
+          location_label: { type: "string", maxLength: 120 },
+          status: { type: "string", enum: ["scheduled", "cancelled", "completed"] }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      await requireActiveRow(client, "training_groups", "group_id", request.body.group_id, "Группа");
+      const start = Date.parse(request.body.starts_at);
+      const end = Date.parse(request.body.ends_at);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+        throw new SchoolAccessError(400, "INVALID_SESSION_TIME", "Проверьте начало и окончание занятия.");
+      }
+      const result = await client.query(
+        "INSERT INTO school.group_sessions (group_id, starts_at, ends_at, location_label, status) " +
+        "VALUES ($1, $2, $3, $4, COALESCE($5, 'scheduled')) " +
+        "RETURNING session_id, group_id, starts_at, ends_at, location_label, status",
+        [request.body.group_id, request.body.starts_at, request.body.ends_at, request.body.location_label || null, request.body.status || null]
+      );
+      const item = result.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.group_session.created", "group_session", item.session_id, request.id);
+      return reply.code(201).send({ item });
+    })
+  );
+
   app.get("/api/v1/me/pupils", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
