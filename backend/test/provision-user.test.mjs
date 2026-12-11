@@ -13,6 +13,7 @@ const valid = {
 
 test("validates role-specific relationship requirements and explicit confirmations", () => {
   assert.equal(validateProvisionInput(valid).role, "parent");
+  assert.equal(validateProvisionInput({ ...valid, actorUserId: "better-auth-user_123456" }).actorUserId, "better-auth-user_123456");
   assert.throws(() => validateProvisionInput({ ...valid, relationshipId: "" }), /UUID существующей семьи/);
   assert.throws(() => validateProvisionInput({ ...valid, confirmation: "yes" }), /Подтверждение не совпало/);
   assert.throws(() => validateProvisionInput({ ...valid, role: "superadmin" }), /Неизвестная школьная роль/);
