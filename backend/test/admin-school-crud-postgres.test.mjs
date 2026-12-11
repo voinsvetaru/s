@@ -347,7 +347,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
       "SELECT action FROM school.audit_events WHERE actor_user_id = $1 ORDER BY action",
       [adminId]
     );
-    assert.deepEqual(audit.rows.map((row) => row.action), [
+    assert.deepEqual(audit.rows.map((row) => row.action).sort(), [
       "school.family.created",
       "school.family.updated",
       "school.family_pupil.linked",
@@ -363,7 +363,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
       "school.pupil.created",
       "school.pupil.updated",
       "school.student_identity.revoked"
-    ]);
+    ].sort());
 
     parentApp = await buildApp({
       dbPool: runtimePool,
