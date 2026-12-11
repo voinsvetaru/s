@@ -384,7 +384,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
       assert.deepEqual(pupils.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
       assert.deepEqual(groups.json().items.map((row) => row.group_id), [groupId]);
       assert.deepEqual(sessions.json().items.map((row) => row.session_id).sort(), [sessionId, sessionThreeId].sort());
-      assert.deepEqual(roster.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo, pupilPaused, pupilCompleted].sort());
+      assert.deepEqual(roster.json().items.map((row) => row.pupil_id).sort(), [pupilOne, pupilTwo].sort());
 
       const crossGroupAttendance = await app.inject({
         method: "PATCH",
