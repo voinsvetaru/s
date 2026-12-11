@@ -1,6 +1,11 @@
--- Docker-only bootstrap for a fresh local volume. Passwords are development examples.
-CREATE ROLE school_runtime LOGIN PASSWORD 'school-runtime-dev-only';
-CREATE ROLE school_auth LOGIN PASSWORD 'school-auth-dev-only';
+-- Docker/CI bootstrap for a fresh local volume.
+-- The built-in postgres user runs this script; school_owner is a NON-superuser migration/operator role.
+CREATE ROLE school_owner LOGIN PASSWORD 'school-owner-dev-only'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+CREATE ROLE school_runtime LOGIN PASSWORD 'school-runtime-dev-only'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+CREATE ROLE school_auth LOGIN PASSWORD 'school-auth-dev-only'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 
 CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS school AUTHORIZATION school_owner;
