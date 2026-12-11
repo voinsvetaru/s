@@ -15,7 +15,7 @@ test("validates role-specific relationship requirements and explicit confirmatio
   assert.equal(validateProvisionInput(valid).role, "parent");
   assert.throws(() => validateProvisionInput({ ...valid, relationshipId: "" }), /UUID существующей семьи/);
   assert.throws(() => validateProvisionInput({ ...valid, confirmation: "yes" }), /Подтверждение не совпало/);
-  assert.throws(() => validateProvisionInput({ ...valid, role: "superadmin" }), /неизвестная школьная роль/);
+  assert.throws(() => validateProvisionInput({ ...valid, role: "superadmin" }), /Неизвестная школьная роль/);
   assert.throws(() => validateProvisionInput({ ...valid, name: "x" }), /от 2 до 120/);
 });
 
@@ -45,7 +45,7 @@ test("provisioning refuses weak password before touching Auth or database", asyn
       input: valid,
       password: "weak"
     }),
-    /не менее 16/
+    /от 16 до 128/
   );
   assert.equal(called, false);
 });
