@@ -38,8 +38,7 @@ async function audit(page, label) {
     examples: item.nodes.slice(0, 3).map(node => ({ target: node.target, summary: node.failureSummary }))
   }));
   accessibility.push({ page: label, passes: result.passes.length, incomplete: result.incomplete.length, violations });
-  const blocking = violations.filter(item => ["critical", "serious"].includes(item.impact));
-  assert.equal(blocking.length, 0, label + ": serious/critical accessibility violations: " + blocking.map(item => item.id).join(", "));
+
 }
 
 try {
@@ -106,6 +105,8 @@ try {
     pageErrors
   }, null, 2));
   const allViolations = accessibility.flatMap(item => item.violations.map(violation => ({ page: item.page, ...violation })));
+  const blocking = allViolations.filter(item => ["critical", "serious"].includes(item.impact));
+  assert.equal(blocking.length, 0, "Serious/critical accessibility violations: " + blocking.map(item => item.page + ":" + item.id).join(", "));
   console.log(JSON.stringify({
     result: "PASS",
     publicRoutesChecked: routes.length,
