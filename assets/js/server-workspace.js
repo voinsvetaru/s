@@ -302,6 +302,8 @@ function renderTrainerPortal(content, groups, sessions, attendance, api, message
         const currentStatus = attendanceRecord?.status || "not_marked";
         const control = createNode("select", "server-attendance-select");
           control.setAttribute("aria-label", "Посещаемость: " + (member.display_name || "ученик"));
+          control.disabled = member.membership_status !== "active";
+          if (control.disabled) control.title = "Отметка доступна только для активных участников группы.";
           for (const [value, label] of Object.entries(ATTENDANCE_LABELS)) {
             const option = createNode("option", "", label);
             option.value = value;
