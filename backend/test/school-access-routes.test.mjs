@@ -12,6 +12,15 @@ function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0 } = {}) {
         return { rowCount: attendanceUpdateRows, rows: attendanceUpdateRows ? [{ session_id: "b4c9c463-139c-4b88-b31e-9e1c8d0d6f94" }] : [] };
       }
       calls.push({ sql: text, params });
+      if (text.includes("INSERT INTO school.families")) return { rowCount: 1, rows: [{ family_id: "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823", family_label: params[0], status: params[1] || "active", created_at: "2026-12-11T00:00:00.000Z" }] };
+      if (text.includes("INSERT INTO school.pupils")) return { rowCount: 1, rows: [{ pupil_id: "a2dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", display_name: params[0], status: params[1] || "active", created_at: "2026-12-11T00:00:00.000Z" }] };
+      if (text.includes("INSERT INTO school.family_pupils")) return { rowCount: 1, rows: [{ family_pupil_link_id: "b1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", family_id: params[0], pupil_id: params[1], relationship_label: params[2], created_at: "2026-12-11T00:00:00.000Z" }] };
+      if (text.includes("INSERT INTO school.training_groups")) return { rowCount: 1, rows: [{ group_id: "c1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", group_name: params[0], status: params[1] || "active", created_at: "2026-12-11T00:00:00.000Z" }] };
+      if (text.includes("INSERT INTO school.group_memberships")) return { rowCount: 1, rows: [{ group_membership_id: "d1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", group_id: params[0], pupil_id: params[1], status: params[2] || "active", starts_on: params[3], ends_on: params[4] }] };
+      if (text.includes("INSERT INTO school.group_sessions")) return { rowCount: 1, rows: [{ session_id: "e1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", group_id: params[0], starts_at: params[1], ends_at: params[2], location_label: params[3], status: params[4] || "scheduled" }] };
+      if (text.includes("SELECT family_id FROM school.families")) return { rowCount: 1, rows: [{ family_id: params[0] }] };
+      if (text.includes("SELECT pupil_id FROM school.pupils")) return { rowCount: 1, rows: [{ pupil_id: params[0] }] };
+      if (text.includes("SELECT group_id FROM school.training_groups")) return { rowCount: 1, rows: [{ group_id: params[0] }] };
       if (text.includes("SELECT role FROM school.user_role_assignments")) {
         return { rowCount: roles.length, rows: roles.map((role) => ({ role })) };
       }
@@ -128,5 +137,72 @@ test("trainer with no visible attendance cannot distinguish another group's reco
     payload: { session_id: sessionId, pupil_id: pupilId, status: "absent" }
   });
   assert.equal(response.statusCode, 404);
+  await app.close();
+});
+
+
+test("admin can create a family with server-derived identity and audit", async () => {
+  const pool = fakePool({ roles: ["admin"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/families",
+    payload: { family_label: "Synthetic family" }
+  });
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().item.family_label, "Synthetic family");
+  const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO school.families"));
+  assert.deepEqual(insert.params, ["Synthetic family", null]);
+  const audit = pool.calls.find((call) => call.sql.includes("INSERT INTO school.audit_events"));
+  assert.equal(audit.params[0], "synthetic-admin-id");
+  assert.equal(audit.params[1], "school.family.created");
+  await app.close();
+});
+
+test("parent cannot create school records and request remains write-free", async () => {
+  const pool = fakePool({ roles: ["parent"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-parent-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/pupils",
+    payload: { display_name: "Synthetic pupil" }
+  });
+  assert.equal(response.statusCode, 403);
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.pupils")), false);
+  await app.close();
+});
+
+test("admin membership route validates dates and links only existing active records", async () => {
+  const pool = fakePool({ roles: ["owner"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-owner-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/group-memberships",
+    payload: {
+      group_id: groupId,
+      pupil_id: pupilId,
+      starts_on: "2026-12-15",
+      ends_on: "2026-12-10"
+    }
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.group_memberships")), false);
+  await app.close();
+});
+
+test("admin session route enforces end after start", async () => {
+  const pool = fakePool({ roles: ["admin"] });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-admin-id"), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/group-sessions",
+    payload: {
+      group_id: groupId,
+      starts_at: "2026-12-12T18:00:00Z",
+      ends_at: "2026-12-12T17:00:00Z"
+    }
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(pool.calls.some((call) => call.sql.includes("INSERT INTO school.group_sessions")), false);
   await app.close();
 });
