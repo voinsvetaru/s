@@ -26,6 +26,12 @@ function isValidDateOnly(value) {
     date.getUTCDate() === day;
 }
 
+function isoTimestampWithOffset(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return date.toISOString().replace(/\.[0-9]{3}Z$/, "+00:00");
+}
+
 function isValidIsoDateTimeWithOffset(value) {
   const match = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$/.exec(String(value || ""));
   return Boolean(match && isValidDateOnly(match[1]) && Number.isFinite(Date.parse(value)));
@@ -464,8 +470,8 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         [request.params.sessionId]
       );
       if (!current.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Занятие не найдено.");
-      const startsAt = request.body.starts_at || current.rows[0].starts_at;
-      const endsAt = request.body.ends_at || current.rows[0].ends_at;
+      const startsAt = request.body.starts_at || isoTimestampWithOffset(current.rows[0].starts_at);
+      const endsAt = request.body.ends_at || isoTimestampWithOffset(current.rows[0].ends_at);
       if (!isValidIsoDateTimeWithOffset(startsAt) || !isValidIsoDateTimeWithOffset(endsAt) ||
           Date.parse(endsAt) <= Date.parse(startsAt)) {
         throw new SchoolAccessError(400, "INVALID_SESSION_TIME", "Проверьте начало и окончание занятия.");
