@@ -64,6 +64,7 @@ export async function buildApp({
   if (!dbPool) throw new Error("dbPool is required.");
   const origins = [...new Set(trustedOrigins)];
   const app = Fastify({
+    ajv: { customOptions: { removeAdditional: false } },
     logger: logger ? {
       level: "info",
       redact: {
@@ -71,7 +72,7 @@ export async function buildApp({
         remove: true
       }
     } : false,
-    disableRequestLogging: true,
+    logController: { disableRequestLogging: true },
     bodyLimit: 16_384,
     requestIdHeader: false,
     genReqId: () => randomUUID()
