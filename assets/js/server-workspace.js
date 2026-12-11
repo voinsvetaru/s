@@ -302,8 +302,13 @@ function renderTrainerPortal(content, groups, sessions, attendance, api, message
         const currentStatus = attendanceRecord?.status || "not_marked";
         const control = createNode("select", "server-attendance-select");
           control.setAttribute("aria-label", "Посещаемость: " + (member.display_name || "ученик"));
-          control.disabled = member.membership_status !== "active";
-          if (control.disabled) control.title = "Отметка доступна только для активных участников группы.";
+          const attendanceLocked = member.membership_status !== "active" || session.status === "cancelled";
+          control.disabled = attendanceLocked;
+          if (session.status === "cancelled") {
+            control.title = "Занятие отменено. Тренер не может изменять посещаемость.";
+          } else if (member.membership_status !== "active") {
+            control.title = "Отметка доступна только для активных участников группы.";
+          }
           for (const [value, label] of Object.entries(ATTENDANCE_LABELS)) {
             const option = createNode("option", "", label);
             option.value = value;
@@ -329,7 +334,7 @@ function renderTrainerPortal(content, groups, sessions, attendance, api, message
               control.value = previous;
               message.textContent = error.message;
             } finally {
-              control.disabled = false;
+              control.disabled = attendanceLocked;
             }
           });
         rows.push([member.display_name || "Ученик", member.membership_status || member.pupil_status || "—", control]);
