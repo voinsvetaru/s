@@ -101,17 +101,17 @@ The PostgreSQL integration suites test synthetic owner/parent/student/trainer id
 
 ## Latest verified backend checkpoint — 11.12.2026
 
-Exact s feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`. PR #1 OPEN/Draft/unmerged; main unchanged; runtime demo; not deployed.
+Exact s feature HEAD: `56254498e7d201b2e9bea8b723b174f36d50706b`. PR #1 OPEN/Draft/unmerged; main unchanged; runtime demo; not deployed.
 
 ### API and database
-- Migrations 001–010; separate non-superuser DB roles; FORCE RLS; narrow column grants; forward-only SHA-256 migration runner.
+- Migrations 001–011; separate non-superuser DB roles; FORCE RLS; narrow column grants; forward-only SHA-256 migration runner.
 - Better Auth sign-in/session, self-signup disabled, 8-hour DB-backed session, HttpOnly/SameSite=Lax, Secure in production, cookie cache disabled.
 - Operator-only CLI creates Auth accounts and grants initial school role; no public signup/account/role endpoint.
 - Owner/admin CRUD: families, pupils, groups, family-pupil links, group memberships and sessions.
 - Parent/trainer/student assignment routes link pre-provisioned accounts only. Migration 010 uses SECURITY DEFINER boolean role check with pinned search_path, owner/admin actor validation and expected active target role; PostgreSQL INSERT RLS repeats the check.
 - Active relationship lists and audited soft revoke for family-pupil, family-guardian, trainer assignment and student identity links.
 - RLS-filtered reads for current-user pupils/families/groups/members/sessions/attendance.
-- Trainer attendance upsert for active members of assigned groups; cross-group writes denied.
+- Trainer attendance upsert for active members of assigned groups; cross-group writes denied. Paused/completed memberships are excluded by the API and RLS.
 - Production config requires canonical HTTPS origins and an origin-only Better Auth base URL; mutation requests with an untrusted Origin are rejected before authentication/database access.
 - Admin membership date and session date/time/location edits use Europe/Moscow formatting and explicit +03:00 submission.
 - Same-origin HTTP Auth test covers sign-in, cookie flags, /me, sign-out and expired-session denial.
@@ -120,6 +120,8 @@ Exact s feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`. PR #1 OPEN/Dra
 - HTTP integration tests prove separate guardian, student and trainer API scopes across families, pupils, memberships, groups, sessions and rosters.
 - Cross-group attendance updates are denied in both trainer directions.
 - Owner revocation of guardian, trainer and student identity links immediately removes their dependent API access; unaffected users retain their own scope.
+- Migration 011 requires active parent/trainer/student school roles for relationship-based RLS reads, so role revocation also removes dependent data access while link rows remain active.
+- Trainer UI disables attendance controls for paused/completed memberships; completed sessions remain editable for post-session attendance entry.
 - Parent/trainer/student cannot invoke owner/admin create, update or relationship-revoke routes.
 - Audit insert failure triggers rollback; no partial school mutation is committed.
 - Whitespace-only family/pupil/group names and relationship labels are rejected after normalization.
@@ -128,11 +130,11 @@ Exact s feature HEAD: `c64bdf320eaf470db81bbaa52e7014cd88ed83da`. PR #1 OPEN/Dra
 ### Workspace
 Owner/admin: CRM plus typed family/pupil/group/membership/session forms, relation assignment, lists, status/date/time editing and confirm-before-revoke controls. Parent/student: relation-filtered pupils/families/groups/schedule/attendance. Trainer: assigned groups, roster and attendance controls.
 
-### Exact CI — all SUCCESS on SHA c64bdf320eaf470db81bbaa52e7014cd88ed83da
-- Backend push: 48843424475
-- Static push: 48843424535
-- Backend PR: 48843434393
-- Static PR: 48843434766
+### Exact CI — all SUCCESS on SHA 56254498e7d201b2e9bea8b723b174f36d50706b
+- Backend push: 48845073728
+- Static push: 48845074407
+- Backend PR: 48845080793
+- Static PR: 48845080847
 
 Both backend workflows passed PostgreSQL 17 bootstrap, migrations 001–011, Better Auth schema, unit/API suite, PostgreSQL RLS integration including HTTP scope and revocation tests, and root static/seed checks. Both static workflows passed. Synthetic identities/fixtures only.
 
