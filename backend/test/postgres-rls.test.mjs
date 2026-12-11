@@ -6,12 +6,14 @@ import pg from "pg";
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
-test("PostgreSQL RLS isolates synthetic parent and owner access and resets transaction context", { skip: !enabled }, async () => {
+test("PostgreSQL RLS isolates synthetic parent and owner access and resets transaction context", { skip: !enabled, timeout: 45_000 }, async () => {
+  const mark = (message) => process.stdout.write("[rls-integration] " + message + "\n");
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must point to school_runtime");
   assert.ok(process.env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL must point to school_owner");
 
-  const adminPool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL, max: 1 });
-  const runtimePool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const poolOptions = { max: 2, connectionTimeoutMillis: 5_000, idleTimeoutMillis: 5_000, statement_timeout: 8_000, query_timeout: 10_000 };
+  const adminPool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL, ...poolOptions });
+  const runtimePool = new Pool({ connectionString: process.env.DATABASE_URL, ...poolOptions });
   const ownerId = "synthetic-owner-" + randomUUID();
   const parentId = "synthetic-parent-" + randomUUID();
   const leadKey = randomUUID();
@@ -20,6 +22,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
   const client = await runtimePool.connect();
 
   try {
+    mark("begin; verify database roles");
     const operatorFlags = await adminPool.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
     assert.equal(operatorFlags.rows[0]?.rolsuper, false, "Migration/operator connection must not be superuser");
     assert.equal(operatorFlags.rows[0]?.rolbypassrls, false, "Migration/operator connection must not bypass RLS");
@@ -27,12 +30,14 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     assert.equal(runtimeFlags.rows[0]?.rolsuper, false, "Runtime connection must not be superuser");
     assert.equal(runtimeFlags.rows[0]?.rolbypassrls, false, "Runtime connection must not bypass RLS");
 
+    mark("create synthetic owner and parent role assignments");
     await adminPool.query(
       "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES " +
       "($1, 'owner', 'school', 'ci-fixture'), ($2, 'parent', 'school', 'ci-fixture')",
       [ownerId, parentId]
     );
 
+    mark("insert public lead and audit event under public policy");
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.access_mode', $1, true)", ["public_lead"]);
     const inserted = await client.query(
@@ -48,6 +53,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     );
     await client.query("COMMIT");
 
+    mark("verify parent cannot read or update the lead");
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
     const parentRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
@@ -59,6 +65,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     assert.equal(parentUpdate.rowCount, 0, "Parent must not update the synthetic lead");
     await client.query("COMMIT");
 
+    mark("verify owner read, update and staff audit insert");
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
     const ownerRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
@@ -71,6 +78,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     );
     await client.query("COMMIT");
 
+    mark("verify transaction context reset and runtime least privilege");
     await client.query("BEGIN");
     const afterCommit = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
     assert.equal(afterCommit.rowCount, 0, "Transaction-local identity must not leak through the pooled connection");
@@ -88,6 +96,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     try { await client.query("ROLLBACK"); } catch { /* Keep the originating assertion/DB error. */ }
     throw error;
   } finally {
+    mark("cleanup synthetic records and close pools");
     client.release();
     if (leadId) {
       await adminPool.query("DELETE FROM school.audit_events WHERE resource_id = $1", [leadId]);
