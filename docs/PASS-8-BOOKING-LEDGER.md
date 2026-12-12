@@ -71,3 +71,30 @@ Required before Pass 8 can be called complete:
 ## Safety and non-goals
 
 No real payment processing, currency assumption, production DB/API, email/SMS delivery, MFA, real student/family data, secret, cloud resource, DNS or deployment. CI fixtures are synthetic and disposable. CI success is not a security certification.
+
+
+## Exact-head QA result — 12.12.2026
+
+**Verified feature HEAD:** `143de6c5aedae43f6caa5332305ff2b020578d3d`  
+**PR #2:** OPEN / Draft / unmerged.
+
+All five required GitHub Actions runs are SUCCESS on this exact SHA:
+- Backend push: [48928375891](https://github.com/voinsvetaru/s/actions/runs/48928375891)
+- Backend PR: [48928381531](https://github.com/voinsvetaru/s/actions/runs/48928381531)
+- Static push: [48928375890](https://github.com/voinsvetaru/s/actions/runs/48928375890)
+- Static PR: [48928381552](https://github.com/voinsvetaru/s/actions/runs/48928381552)
+- Browser/mobile/accessibility PR: [48928381577](https://github.com/voinsvetaru/s/actions/runs/48928381577)
+
+Backend log on both push and PR: **84 tests passed, 0 failed, 0 skipped**. PostgreSQL 17 migrations 001–014 applied successfully. The PostgreSQL integration includes a race between two confirmation requests for one seat (one confirmed, one SESSION_FULL), membership revalidation, RLS visibility checks, trainer financial-data denial, and ledger UPDATE/DELETE denial.
+
+### Final stage status
+
+- 8.2 Migration 014 — IMPLEMENTED / PostgreSQL 17 apply PASS.
+- 8.3 Booking/capacity API — IMPLEMENTED / unit + integration PASS.
+- 8.4 Append-only ledger — IMPLEMENTED / RLS + immutability PASS.
+- 8.5 RLS, IDOR/BOLA and concurrency — CI PASS on exact SHA.
+- 8.6 Server workspace UI — IMPLEMENTED / browser, mobile and accessibility QA PASS.
+- 8.7 Auth lifecycle — PARTIAL / password-reset callback fails closed until email provider is selected; invitation delivery, email verification and MFA remain disabled.
+- 8.8 Final QA and docs — CODE/CI/DOCUMENTATION PASS for this slice; PR remains Draft, no merge or deployment.
+
+This does not mean all future back-office modules or production operations are complete. The Pass 8 booking/ledger slice is verified; email delivery/MFA and production release remain owner-gated.
