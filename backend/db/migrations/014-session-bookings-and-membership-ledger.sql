@@ -106,10 +106,22 @@ CREATE POLICY session_bookings_request_insert ON school.session_bookings
   );
 
 DROP POLICY IF EXISTS session_bookings_admin_update ON school.session_bookings;
-CREATE POLICY session_bookings_admin_update ON school.session_bookings
+CREATE POLICY session_bookings_controlled_update ON school.session_bookings
   FOR UPDATE TO school_runtime
-  USING (school.has_school_role(ARRAY['owner', 'admin']::text[]))
-  WITH CHECK (school.has_school_role(ARRAY['owner', 'admin']::text[]));
+  USING (
+    school.has_school_role(ARRAY['owner', 'admin']::text[])
+    OR (
+      requested_by_user_id = NULLIF(current_setting('app.user_id', true), '')
+      AND status IN ('requested', 'confirmed')
+    )
+  )
+  WITH CHECK (
+    school.has_school_role(ARRAY['owner', 'admin']::text[])
+    OR (
+      requested_by_user_id = NULLIF(current_setting('app.user_id', true), '')
+      AND status = 'cancelled'
+    )
+  );
 
 GRANT SELECT, INSERT ON school.session_bookings TO school_runtime;
 GRANT UPDATE (status, updated_at, confirmed_at, cancelled_at)
@@ -195,3 +207,18 @@ CREATE TRIGGER membership_ledger_append_only
   FOR EACH ROW EXECUTE FUNCTION school.reject_membership_ledger_mutation();
 
 -- The migration owner has no RLS bypass; runtime can append but cannot alter or delete history.
+
+-- Parents/students may append only their own booking lifecycle audit events.
+DROP POLICY IF EXISTS audit_booking_actor_insert ON school.audit_events;
+CREATE POLICY audit_booking_actor_insert ON school.audit_events
+  FOR INSERT TO school_runtime
+  WITH CHECK (
+    actor_user_id = NULLIF(current_setting('app.user_id', true), '')
+    AND action IN ('session_booking.requested', 'session_booking.cancelled')
+    AND resource_type = 'session_booking'
+    AND EXISTS (
+      SELECT 1 FROM school.session_bookings sb
+       WHERE sb.session_booking_id = audit_events.resource_id
+         AND sb.requested_by_user_id = actor_user_id
+    )
+  );
