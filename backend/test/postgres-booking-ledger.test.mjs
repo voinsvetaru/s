@@ -85,7 +85,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const fullCount = confirmations.filter((response) =>
       response.statusCode === 409 && response.json().error.code === "SESSION_FULL"
     ).length;
-    assert.equal(successCount, 1, "exactly one confirmation may consume the only seat");
+    assert.equal(successCount, 1, "exactly one confirmation may consume the only seat; responses=" + JSON.stringify(confirmations.map((response) => ({ status: response.statusCode, body: response.body }))));
     assert.equal(fullCount, 1, "the competing confirmation must receive SESSION_FULL");
 
     const ledgerResponse = await app.inject({
