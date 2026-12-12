@@ -49,15 +49,16 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
   registerSchema(app);
 
   app.get("/api/v1/me/session-bookings", async (request) =>
-    withIdentity(request, dbPool, authInstance, async (client) => {
+    withIdentity(request, dbPool, authInstance, async (client, identity) => {
       const result = await client.query(
         "SELECT sb.session_booking_id, sb.session_id, sb.pupil_id, sb.membership_id, sb.status, sb.created_at, sb.confirmed_at, sb.cancelled_at, " +
-        "gs.starts_at, gs.ends_at, gs.status AS session_status, gs.capacity, g.group_name, p.display_name " +
+        "(sb.requested_by_user_id = $1) AS can_cancel, gs.starts_at, gs.ends_at, gs.status AS session_status, gs.capacity, g.group_name, p.display_name " +
         "FROM school.session_bookings sb " +
         "JOIN school.group_sessions gs ON gs.session_id = sb.session_id " +
         "JOIN school.training_groups g ON g.group_id = gs.group_id " +
         "JOIN school.pupils p ON p.pupil_id = sb.pupil_id " +
-        "ORDER BY gs.starts_at DESC LIMIT 200"
+        "WHERE true ORDER BY gs.starts_at DESC LIMIT 200",
+        [identity.id]
       );
       return { items: result.rows };
     })
