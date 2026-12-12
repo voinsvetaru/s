@@ -12,7 +12,9 @@ export const config = Object.freeze({
   migrationDatabaseUrl: process.env.MIGRATION_DATABASE_URL || "",
   betterAuthUrl: process.env.BETTER_AUTH_URL || `http://127.0.0.1:${port}`,
   betterAuthSecret: process.env.BETTER_AUTH_SECRET || "",
-  trustedOrigins: list(process.env.TRUSTED_ORIGINS)
+  trustedOrigins: list(process.env.TRUSTED_ORIGINS),
+  publicLeadIntakeEnabled: process.env.PUBLIC_LEAD_INTAKE_ENABLED === "true",
+  publicLeadConsentVersion: String(process.env.PUBLIC_LEAD_CONSENT_VERSION || "").trim()
 });
 
 function isExactProductionOrigin(value) {

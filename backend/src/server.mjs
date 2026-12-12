@@ -60,6 +60,8 @@ export async function buildApp({
   authInstance = null,
   trustedOrigins = config.trustedOrigins,
   enableRateLimit = true,
+  publicLeadIntakeEnabled = config.publicLeadIntakeEnabled,
+  publicLeadConsentVersion = config.publicLeadConsentVersion,
   logger = false
 } = {}) {
   if (!dbPool) throw new Error("dbPool is required.");
@@ -150,12 +152,15 @@ export async function buildApp({
     schema: { body: publicLeadSchema },
     config: { rateLimit: { max: 5, timeWindow: "10 minutes" } }
   }, async (request, reply) => {
+    if (!publicLeadIntakeEnabled || !publicLeadConsentVersion) {
+      throw new ApiError(503, "PUBLIC_INTAKE_DISABLED", "Приём заявок отключён до утверждения документов и настройки хранилища.");
+    }
     if (!allowedOrigin(request.headers.origin, origins)) {
       throw new ApiError(403, "ORIGIN_DENIED", "Источник запроса не разрешён.");
     }
     let lead;
     try {
-      lead = normalizePublicLead(request.body);
+      lead = normalizePublicLead(request.body, publicLeadConsentVersion);
     } catch (error) {
       throw new ApiError(400, "INVALID_LEAD", error.message);
     }
@@ -173,11 +178,12 @@ export async function buildApp({
       // Public lead submissions are write-only: the API must not SELECT an existing lead.
       const inserted = await client.query(
         "INSERT INTO school.leads " +
-        "(lead_id, idempotency_key, contact_name, phone, email, product_id, audience, message, source_channel, booking_date, booking_time) " +
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'website', $9, $10)",
+        "(lead_id, idempotency_key, contact_name, phone, email, product_id, audience, message, source_channel, booking_date, booking_time, consent_version, consent_at, consent_source, utm_source, utm_medium, utm_campaign, utm_content, utm_term, landing_path) " +
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'website', $9, $10, $11, now(), 'website_form', $12, $13, $14, $15, $16, $17)",
         [
           leadId, idempotencyKey, lead.contactName, lead.phone, lead.email, lead.productId,
-          lead.audience, lead.message, lead.bookingDate, lead.bookingTime
+          lead.audience, lead.message, lead.bookingDate, lead.bookingTime, lead.consentVersion,
+          lead.utm_source, lead.utm_medium, lead.utm_campaign, lead.utm_content, lead.utm_term, lead.landingPath
         ]
       );
       if (inserted.rowCount !== 1) throw new Error("Lead insert did not create exactly one row.");
