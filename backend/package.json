@@ -10,7 +10,7 @@
     "dev": "node --watch src/server.mjs",
     "start": "node src/server.mjs",
     "test": "node --test",
-    "check": "node --check src/server.mjs && node --check src/auth.mjs && node --check src/auth-operator.mjs && node --check src/school-access-routes.mjs && node --check src/migrate.mjs && node --check scripts/provision-school-user.mjs && npm test",
+    "check": "node --check src/server.mjs && node --check src/auth.mjs && node --check src/auth-operator.mjs && node --check src/school-access-routes.mjs && node --check src/booking-ledger-routes.mjs && node --check src/migrate.mjs && node --check scripts/provision-school-user.mjs && npm test",
     "db:migrate": "node src/migrate.mjs",
     "auth:migrate": "auth migrate --config ./src/auth-operator.mjs",
     "auth:generate": "auth generate --config ./src/auth-operator.mjs",
