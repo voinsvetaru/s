@@ -184,8 +184,8 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       if (!session.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Занятие не найдено.");
       if (session.rows[0].status !== "scheduled") throw new BookingLedgerError(409, "SESSION_CANCELLED", "Нельзя подтвердить запись на отменённое или завершённое занятие.");
       const booking = await client.query(
-        "SELECT sb.session_booking_id, sb.status, gm.status AS membership_status, gm.starts_on, gm.ends_on, " +
-        "(gs.starts_at AT TIME ZONE 'Europe/Moscow')::date AS session_date " +
+        "SELECT sb.session_booking_id, sb.status, gm.status AS membership_status, gm.starts_on::text AS starts_on, gm.ends_on::text AS ends_on, " +
+        "((gs.starts_at AT TIME ZONE 'Europe/Moscow')::date)::text AS session_date " +
         "FROM school.session_bookings sb " +
         "JOIN school.group_sessions gs ON gs.session_id = sb.session_id " +
         "JOIN school.group_memberships gm ON gm.group_membership_id = sb.membership_id " +
