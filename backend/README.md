@@ -153,3 +153,14 @@ See [Pass 8 implementation and verification contract](../docs/PASS-8-BOOKING-LED
 - Better Auth password reset is wired to a provider-neutral email adapter which is intentionally unconfigured and fails closed. Invitations, email verification and MFA remain disabled pending owner decisions.
 - No payment provider, email/SMS transport, production resource, real school data or deployment is configured.
 - Current implementation branch: `pass-8-booking-ledger-2026-12-12`, Draft PR #2. Do not merge or deploy without explicit approval.
+
+
+### Pass 8 exact-head validation
+
+Implementation SHA `143de6c5aedae43f6caa5332305ff2b020578d3d` passed all push and PR checks on 12.12.2026:
+- Backend push #48928375891 — SUCCESS, 84/84 tests.
+- Backend PR #48928381531 — SUCCESS, 84/84 tests.
+- Static push #48928375890 and PR #48928381552 — SUCCESS.
+- Browser/mobile/accessibility PR #48928381577 — SUCCESS.
+
+A subsequent documentation-only update records this result in `docs/PASS-8-BOOKING-LEDGER.md`. Recheck all applicable workflows on the current PR head before merge. PR remains Draft and no deployment is authorized.
