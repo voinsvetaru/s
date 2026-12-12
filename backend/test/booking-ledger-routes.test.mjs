@@ -25,8 +25,8 @@ function harness({ role = "owner", capacity = 2, confirmed = 0 } = {}) {
       if (q.includes("FROM school.group_sessions WHERE session_id = $1 FOR UPDATE")) {
         return { rowCount: 1, rows: [{ session_id: sessionId, status: "scheduled", capacity }] };
       }
-      if (q.includes("SELECT session_booking_id, status FROM school.session_bookings")) {
-        return { rowCount: 1, rows: [{ session_booking_id: bookingId, status: "requested" }] };
+      if (q.includes("membership_status") && q.includes("FROM school.session_bookings sb")) {
+        return { rowCount: 1, rows: [{ session_booking_id: bookingId, status: "requested", membership_status: "active", starts_on: null, ends_on: null, session_date: "2027-01-01" }] };
       }
       if (q.includes("SELECT count(*)::integer AS confirmed_count FROM school.session_bookings")) {
         return { rowCount: 1, rows: [{ confirmed_count: confirmed }] };
@@ -118,6 +118,19 @@ test("parent cannot use admin capacity controls", async () => {
   });
   assert.equal(response.statusCode, 403);
   assert.equal(calls.some((call) => call.sql.includes("UPDATE school.group_sessions SET capacity")), false);
+  await app.close();
+});
+
+test("admin can cancel an outstanding booking with an audit event", async () => {
+  const { app, calls } = await appFor({});
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/session-bookings/" + bookingId + "/cancel",
+    payload: {}
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.ok(calls.some((call) => call.sql.includes("UPDATE school.session_bookings SET status = 'cancelled'")));
+  assert.ok(calls.some((call) => call.params[1] === "session_booking.admin_cancelled"));
   await app.close();
 });
 
