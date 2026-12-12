@@ -51,7 +51,7 @@ Owner blockers:
 - Concept shirt/bag demo records are not displayed as products.
 - Public catalogue is empty until a real item has an approved active/preorder status.
 - No product is purchasable; no order/payment flow is offered.
-- Old Craftum «POWER Full 14» cart artefact is explicitly excluded.
+- Legacy Craftum cart/demo artefacts are explicitly excluded.
 
 Owner blockers:
 - Approved SKU/model, photos, materials, sizes, care, price, stock.
