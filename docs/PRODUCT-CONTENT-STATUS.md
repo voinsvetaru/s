@@ -34,7 +34,7 @@ Owner / receiving-school blockers:
 Public page now:
 - Describes the 2027 season as planning, not an open booking.
 - Keeps only 2026 prices as clearly historical.
-- Does not expose internal 2027 price hypotheses (49,900 / 59,900 RUB).
+- Does not expose internal 2027 price hypotheses.
 - Marks prior age range (9–14), venue and activities as needing confirmation.
 - Explicitly states that enrolment is not open and booking is unavailable until operator, registry, venue, medical support, staffing, fire safety, contracts and parent documents are checked.
 - Does not invite collection of child health information.
