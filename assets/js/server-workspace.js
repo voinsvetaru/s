@@ -310,8 +310,8 @@ async function loadFamilyPortal(content, api, roles) {
         method: "POST",
         body: { session_id: form.elements.session_id.value, pupil_id: form.elements.pupil_id.value, idempotency_key: crypto.randomUUID() }
       });
-      if (message) message.textContent = "Запрос записи отправлен администратору.";
-      await loadFamilyPortal(content, api, roles);
+      if (message) message.textContent = "Запрос записи отправлен администратору. Статус обновится после следующей загрузки кабинета.";
+      form.reset();
     } catch (error) {
       if (message) message.textContent = error.message;
       button.disabled = false;
@@ -323,7 +323,8 @@ async function loadFamilyPortal(content, api, roles) {
     button.disabled = true;
     try {
       await api("/api/v1/me/session-bookings/" + encodeURIComponent(button.dataset.bookingCancel) + "/cancel", { method: "POST", body: {} });
-      await loadFamilyPortal(content, api, roles);
+      button.textContent = "Отменено";
+      button.disabled = true;
     } catch (error) {
       const message = content.closest(".server-workspace")?.querySelector("#server-workspace-message");
       if (message) message.textContent = error.message;
