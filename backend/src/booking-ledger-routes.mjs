@@ -343,13 +343,24 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         }
         return { item: prior.rows[0], duplicate: true };
       }
-      const reversed = await client.query(
+      const alreadyReversed = await client.query(
+        "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE reverses_entry_id = $1",
+        [row.ledger_entry_id]
+      );
+      if (alreadyReversed.rowCount) throw new BookingLedgerError(409, "LEDGER_ALREADY_REVERSED", "Для этой операции уже существует сторно.");
+      let reversed;
+      try {
+        reversed = await client.query(
         "INSERT INTO school.membership_ledger_entries " +
         "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, reverses_entry_id, description, created_by_user_id) " +
         "VALUES ($1, $2, 'reversal', $3, $4, COALESCE($5::timestamptz, now()), $6, $7, $8, $9) " +
         "RETURNING ledger_entry_id, reverses_entry_id, amount_minor, currency, effective_at, created_at",
         [row.membership_id, row.pupil_id, row.amount_minor, row.currency, request.body.effective_at || null, key, row.ledger_entry_id, request.body.description?.trim() || "Компенсирующая запись", identity.id]
-      );
+        );
+      } catch (error) {
+        if (error?.code === "23505") throw new BookingLedgerError(409, "LEDGER_ALREADY_REVERSED", "Для этой операции уже существует сторно.");
+        throw error;
+      }
       await audit(client, identity, "membership_ledger.entry_reversed", "membership_ledger", reversed.rows[0].ledger_entry_id, request.id);
       return reply.code(201).send({ item: reversed.rows[0], duplicate: false });
     })
