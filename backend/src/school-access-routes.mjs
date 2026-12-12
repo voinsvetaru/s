@@ -698,7 +698,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
   app.get("/api/v1/me/sessions", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
-        "SELECT session_id, group_id, starts_at, ends_at, location_label, status " +
+        "SELECT session_id, group_id, starts_at, ends_at, location_label, status, capacity " +
         "FROM school.group_sessions ORDER BY starts_at DESC LIMIT 100"
       );
       return { items: result.rows };
