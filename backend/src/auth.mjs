@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import pg from "pg";
 import { config } from "./config.mjs";
+import { emailDelivery } from "./email-delivery.mjs";
 
 const { Pool } = pg;
 if (config.betterAuthSecret.length < 32) {
@@ -26,7 +27,15 @@ export const auth = betterAuth({
     enabled: true,
     disableSignUp: true,
     minPasswordLength: 12,
-    maxPasswordLength: 128
+    maxPasswordLength: 128,
+    sendResetPassword: async ({ user, url }) => {
+      await emailDelivery.send({
+        to: user.email,
+        subject: "Восстановление доступа — Воин Света",
+        text: "Для восстановления доступа откройте безопасную ссылку: " + url,
+        template: "password-reset"
+      });
+    }
   },
   session: {
     expiresIn: 60 * 60 * 8,
