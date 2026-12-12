@@ -60,7 +60,7 @@ try {
   const chinaText = await desktop.locator("#app").innerText();
   assert.match(chinaText, /исторический снимок|прежней версии сайта/i, "China prices must be clearly historical");
   assert.match(chinaText, /приглашение для оформления учебной визы/i, "China legacy inclusions must carry the visa caveat");
-  assert.match(chinaText, /курс оплаты/i, "China page must not imply a fixed RUB conversion");
+  assert.match(chinaText, /курсом оплаты/i, "China page must not imply a fixed RUB conversion");
 
   await desktop.goto(baseUrl + "/#/camp", { waitUntil: "domcontentloaded" });
   const campText = await desktop.locator("#app").innerText();
