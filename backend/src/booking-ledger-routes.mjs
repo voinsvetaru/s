@@ -184,11 +184,26 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       if (!session.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Занятие не найдено.");
       if (session.rows[0].status !== "scheduled") throw new BookingLedgerError(409, "SESSION_CANCELLED", "Нельзя подтвердить запись на отменённое или завершённое занятие.");
       const booking = await client.query(
-        "SELECT session_booking_id, status FROM school.session_bookings WHERE session_booking_id = $1",
+        "SELECT sb.session_booking_id, sb.status, gm.status AS membership_status, gm.starts_on, gm.ends_on, " +
+        "(gs.starts_at AT TIME ZONE 'Europe/Moscow')::date AS session_date " +
+        "FROM school.session_bookings sb " +
+        "JOIN school.group_sessions gs ON gs.session_id = sb.session_id " +
+        "JOIN school.group_memberships gm ON gm.group_membership_id = sb.membership_id " +
+        "AND gm.pupil_id = sb.pupil_id AND gm.group_id = gs.group_id " +
+        "WHERE sb.session_booking_id = $1",
         [request.params.bookingId]
       );
       if (!booking.rowCount || booking.rows[0].status !== "requested") {
         throw new BookingLedgerError(409, "DUPLICATE_BOOKING", "Заявка уже обработана или недоступна.");
+      }
+      const current = booking.rows[0];
+      const sessionDate = String(current.session_date).slice(0, 10);
+      const startsOn = current.starts_on ? String(current.starts_on).slice(0, 10) : null;
+      const endsOn = current.ends_on ? String(current.ends_on).slice(0, 10) : null;
+      if (current.membership_status !== "active" ||
+          (startsOn && startsOn > sessionDate) ||
+          (endsOn && endsOn < sessionDate)) {
+        throw new BookingLedgerError(409, "MEMBERSHIP_INACTIVE", "Абонемент больше не действует на дату занятия.");
       }
       const count = await client.query(
         "SELECT count(*)::integer AS confirmed_count FROM school.session_bookings " +
@@ -207,6 +222,28 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       if (!saved.rowCount) throw new BookingLedgerError(409, "DUPLICATE_BOOKING", "Заявка уже обработана.");
       await audit(client, identity, "session_booking.confirmed", "session_booking", saved.rows[0].session_booking_id, request.id);
       return { item: saved.rows[0], confirmed_count: confirmed + 1, capacity: session.rows[0].capacity };
+    })
+  );
+
+  app.post("/api/v1/admin/session-bookings/:bookingId/cancel", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["bookingId"],
+        properties: { bookingId: { type: "string", pattern: UUID } }
+      },
+      body: { type: "object", additionalProperties: false, maxProperties: 0 }
+    }
+  }, async (request) =>
+    withIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!isAdmin(roles)) throw new BookingLedgerError(403, "FORBIDDEN", "Отменять чужие записи может только администратор школы.");
+      const result = await client.query(
+        "UPDATE school.session_bookings SET status = 'cancelled', cancelled_at = now(), updated_at = now() " +
+        "WHERE session_booking_id = $1 AND status IN ('requested', 'confirmed', 'waitlisted') RETURNING session_booking_id",
+        [request.params.bookingId]
+      );
+      if (!result.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Активная запись не найдена.");
+      await audit(client, identity, "session_booking.admin_cancelled", "session_booking", result.rows[0].session_booking_id, request.id);
+      return { cancelled: true };
     })
   );
 
