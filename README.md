@@ -134,3 +134,12 @@ All four workflows completed SUCCESS on the same exact SHA. Backend CI passed Po
 No invitation/email delivery, password recovery or MFA; booking calendar/capacity; membership/payment ledger; P2–P5 workflows; CMS/media/FAQ/SEO/analytics APIs; shared rate limiting; production reverse proxy/TLS/secrets; backup/restore; complete browser E2E, mobile/accessibility/performance QA.
 
 No real pupil/family/client/lead/payment data, cloud resource, paid service, production credential or deployment. No merge, DNS/Pages change or use of WARCHESS2/unrelated VPS. See `backend/README.md` for local API/operator setup.
+
+
+## Публичные заявки и согласие — статус прохода 6
+
+Публичная форма сейчас намеренно выключена. В committed runtime config стоят publicLeadIntakeEnabled=false и пустая publicLeadConsentVersion; поля, чекбокс и кнопка недоступны. Страницы hash routes privacy/consent являются предупреждающими заглушками, а не опубликованными юридическими документами.
+
+Backend public lead endpoint также закрыт по умолчанию: PUBLIC_LEAD_INTAKE_ENABLED=false и PUBLIC_LEAD_CONSENT_VERSION пустая. При включении API требует consent_accepted=true и точную утверждённую версию согласия; сервер фиксирует consent_at, consent_source, UTM и landing_path. Migration 013 сохраняет старые записи без фиктивного consent и блокирует новые public INSERT без consent evidence.
+
+**Не включать приём заявок**, пока владелец не подтвердит оператора/реквизиты, юрист не проверит политику и отдельное согласие, не будет выбрана российская инфраструктура первичного хранения и CRM, не оформлено поручение обработки и не проверено уведомление Роскомнадзора. CRM-кандидат и документы описаны в приватном репозитории BZ; они не являются решением владельца или юридическим заключением.
