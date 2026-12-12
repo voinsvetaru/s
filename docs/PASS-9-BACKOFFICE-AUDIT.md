@@ -31,3 +31,9 @@ Runtime stays `demo`; no real accounts/data, provider setup, production changes,
 
 ## Next
 Pass 10: identity lifecycle and operator recovery, beginning with orphan-account reconciliation and role grant/revoke audit. Email delivery stays disabled.
+
+
+## Exact-head CI
+
+- Site smoke-test push run [48930689377](https://github.com/voinsvetaru/s/actions/runs/48930689377) — SUCCESS on exact documentation HEAD `23997a3eefafa27ba7136e159a3cc8ecb9dd338f`.
+- PR #3 remains OPEN / Draft / unmerged, stacked on Pass 8 branch. This is a documentation-only commit; no runtime behavior changed.
