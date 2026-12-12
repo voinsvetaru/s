@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const axePath = require.resolve("axe-core/axe.min.js");
 const baseUrl = "http://127.0.0.1:8080";
-const routes = ["home", "about", "master", "classes", "schedule", "china", "camp", "merch", "individual", "gallery", "faq", "contacts"];
+const routes = ["home", "about", "master", "classes", "schedule", "china", "camp", "merch", "individual", "gallery", "faq", "contacts", "privacy", "consent"];
 const pageErrors = [];
 const accessibility = [];
 const server = spawn("python3", ["-m", "http.server", "8080", "--bind", "127.0.0.1"], { stdio: "ignore" });
@@ -59,12 +59,11 @@ try {
   await desktop.goto(baseUrl + "/#/contacts", { waitUntil: "domcontentloaded" });
   const form = desktop.locator("form.public-lead-form").first();
   await form.waitFor({ state: "visible" });
-  assert.equal(await form.locator('[name="name"]').getAttribute("required"), "");
-  assert.equal(await form.locator('[name="phone"]').getAttribute("required"), "");
-  assert.equal(await form.evaluate(element => element.checkValidity()), false, "Empty lead form must be invalid");
-  await form.locator('[name="name"]').fill("Тест браузерной проверки");
-  await form.locator('[name="phone"]').fill("+79990000000");
-  assert.equal(await form.evaluate(element => element.checkValidity()), true, "Valid name and phone must satisfy native validation");
+  assert.equal(await form.locator('[name="consent_accepted"]').isChecked(), false, "Consent must never be preselected");
+  assert.equal(await form.locator('[name="name"]').isDisabled(), true, "Personal-data inputs stay disabled before legal/CRM approval");
+  assert.equal(await form.locator('[name="consent_accepted"]').isDisabled(), true, "Draft consent must not be collected");
+  assert.equal(await form.locator('[type="submit"]').isDisabled(), true, "Public lead intake must remain disabled");
+  assert.match(await form.locator(".form-hint").innerText(), /временно отключён/i);
   await audit(desktop, "desktop/contacts-form");
 
   await desktop.goto(baseUrl + "/#/route-that-does-not-exist", { waitUntil: "domcontentloaded" });

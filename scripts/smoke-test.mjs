@@ -171,3 +171,14 @@ assert.ok(app.includes("mountServerWorkspace"), "Server mode must mount the auth
 assert.ok(!app.includes("localStorage"), "Application code must access persistence through the adapter");
 assert.ok(!app.includes("/api/leads"), "Legacy API endpoint must not remain");
 console.log("PASS: static pages, seed data, adapters, server login, CRM and protected school administration wiring verified.");
+
+const runtimeConfig = readText("assets/js/runtime-config.js");
+const leadContract = readText("backend/src/lead-contract.mjs");
+const leadMigration = readText("backend/db/migrations/013-lead-consent-and-attribution.sql");
+assert.ok(app.includes('name="consent_accepted"') && app.includes('href="#/consent"'), "Public form must show a separate consent control and link");
+assert.ok(app.includes("publicLeadIntakeEnabled !== true"), "Demo lead intake must fail closed before reading form values");
+assert.ok(runtimeConfig.includes("publicLeadIntakeEnabled: false"), "Public intake must be disabled in committed runtime config");
+assert.ok(runtimeConfig.includes('publicLeadConsentVersion: ""'), "No unapproved consent version may be activated");
+assert.ok(leadContract.includes('required: ["contact_name", "product_id", "consent_accepted", "consent_version"]'), "Lead contract must require explicit consent evidence");
+assert.ok(leadContract.includes("expectedConsentVersion") && leadContract.includes("landingPath"), "Lead contract must validate consent version and attribution path");
+assert.ok(leadMigration.includes("consent_at IS NOT NULL") && leadMigration.includes("consent_version IS NOT NULL"), "Database RLS must enforce consent evidence on public lead writes");

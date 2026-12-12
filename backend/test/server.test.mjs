@@ -52,9 +52,29 @@ test("health endpoint is available without touching private data", async () => {
   await app.close();
 });
 
+test("public intake is disabled by default and never touches the database", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/public/leads",
+    payload: {
+      contact_name: "Synthetic",
+      phone: "+7 900 000-00-00",
+      product_id: "P1",
+      consent_accepted: true,
+      consent_version: "consent-test-v1"
+    }
+  });
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.json().error.code, "PUBLIC_INTAKE_DISABLED");
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
 test("public lead persists through a scoped transaction and creates no client-controlled state", async () => {
   const pool = fakePool();
-  const app = await buildApp({ dbPool: pool, enableRateLimit: false, trustedOrigins: ["http://localhost:8080"] });
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false, trustedOrigins: ["http://localhost:8080"], publicLeadIntakeEnabled: true, publicLeadConsentVersion: "consent-test-v1" });
   const response = await app.inject({
     method: "POST",
     url: "/api/v1/public/leads",
@@ -67,6 +87,10 @@ test("public lead persists through a scoped transaction and creates no client-co
       contact_name: "Синтетический тест",
       phone: "+7 900 000-00-00",
       product_id: "P1",
+      consent_accepted: true,
+      consent_version: "consent-test-v1",
+      utm_source: "vk",
+      landing_path: "#/contacts",
       audience: "Для себя",
       booking_date: "2026-12-20",
       booking_time: "18:30"
@@ -93,6 +117,8 @@ test("unknown and protected client fields are rejected before database access", 
       contact_name: "Synthetic",
       phone: "+7 900 000-00-00",
       product_id: "P1",
+      consent_accepted: true,
+      consent_version: "consent-test-v1",
       stage: "paid",
       role: "owner"
     }
@@ -104,7 +130,7 @@ test("unknown and protected client fields are rejected before database access", 
 
 test("honeypot requests are accepted without database writes", async () => {
   const pool = fakePool();
-  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false, publicLeadIntakeEnabled: true, publicLeadConsentVersion: "consent-test-v1" });
   const response = await app.inject({
     method: "POST",
     url: "/api/v1/public/leads",
@@ -112,6 +138,8 @@ test("honeypot requests are accepted without database writes", async () => {
       contact_name: "Bot",
       phone: "+7 900 000-00-00",
       product_id: "P1",
+      consent_accepted: true,
+      consent_version: "consent-test-v1",
       website: "https://spam.example"
     }
   });
