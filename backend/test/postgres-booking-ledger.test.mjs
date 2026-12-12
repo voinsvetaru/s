@@ -18,12 +18,13 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   const runtimePool = new Pool({ connectionString: process.env.DATABASE_URL, ...options });
   const ownerId = "synthetic-pass8-owner-" + randomUUID();
   const outsiderId = "synthetic-pass8-outsider-" + randomUUID();
+  const trainerId = "synthetic-pass8-trainer-" + randomUUID();
   let app;
   let ledgerEntryId;
   try {
     await ownerPool.query(
-      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci')",
-      [ownerId, outsiderId]
+      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci')",
+      [ownerId, outsiderId, trainerId]
     );
     const authInstance = { api: { async getSession() {
       return { user: { id: ownerId, name: "Synthetic Pass 8 owner", email: "pass8@example.invalid" } };
@@ -48,6 +49,12 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       assert.equal(membershipResponse.statusCode, 201, membershipResponse.body);
       membershipIds.push(membershipResponse.json().item.group_membership_id);
     }
+
+    const trainerAssignment = await app.inject({
+      method: "POST", url: "/api/v1/admin/group-trainer-assignments",
+      payload: { group_id: groupId, trainer_user_id: trainerId }
+    });
+    assert.equal(trainerAssignment.statusCode, 201, trainerAssignment.body);
 
     const sessionResponse = await app.inject({
       method: "POST", url: "/api/v1/admin/group-sessions",
@@ -123,6 +130,15 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       );
       assert.equal(hidden.rowCount, 0, "unrelated student must not read another pupil's ledger");
       await client.query("COMMIT");
+
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      const trainerLedger = await client.query(
+        "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE ledger_entry_id = $1",
+        [ledgerEntryId]
+      );
+      assert.equal(trainerLedger.rowCount, 0, "assigned trainer must not read financial ledger");
+      await client.query("COMMIT");
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch { /* Preserve original failure. */ }
       throw error;
@@ -131,7 +147,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     }
   } finally {
     if (app) await app.close();
-    await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId]]);
+    await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId, trainerId]]);
     await runtimePool.end();
     await ownerPool.end();
   }
