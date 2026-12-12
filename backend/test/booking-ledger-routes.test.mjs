@@ -78,7 +78,7 @@ test("booking request is authenticated, idempotent-keyed and audited", async () 
   assert.equal(response.statusCode, 201, response.body);
   assert.equal(response.json().item.status, "requested");
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO school.session_bookings")));
-  assert.ok(calls.some((call) => call.sql.includes("session_booking.requested")));
+  assert.ok(calls.some((call) => call.params[1] === "session_booking.requested"));
   await app.close();
 });
 
@@ -93,7 +93,7 @@ test("admin confirmation locks the session before checking capacity", async () =
   const lock = calls.findIndex((call) => call.sql.includes("group_sessions WHERE session_id = $1 FOR UPDATE"));
   const count = calls.findIndex((call) => call.sql.includes("count(*)::integer AS confirmed_count"));
   assert.ok(lock >= 0 && count > lock, "capacity count must follow the row lock");
-  assert.ok(calls.some((call) => call.sql.includes("session_booking.confirmed")));
+  assert.ok(calls.some((call) => call.params[1] === "session_booking.confirmed"));
   await app.close();
 });
 
@@ -143,6 +143,6 @@ test("ledger reversal appends a compensating row and never updates the source", 
   assert.equal(response.statusCode, 201, response.body);
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO school.membership_ledger_entries")));
   assert.equal(calls.some((call) => /UPDATE school\.membership_ledger_entries|DELETE FROM school\.membership_ledger_entries/.test(call.sql)), false);
-  assert.ok(calls.some((call) => call.sql.includes("membership_ledger.entry_reversed")));
+  assert.ok(calls.some((call) => call.params[1] === "membership_ledger.entry_reversed"));
   await app.close();
 });
