@@ -1,0 +1,143 @@
+[
+  {
+    "faq_id": "faq-trial-free",
+    "product_id": "P1",
+    "category": "trial",
+    "question": "Есть ли бесплатная пробная тренировка?",
+    "answer": "Да. Владелец подтвердил, что пробное занятие бесплатное. Можно познакомиться с тренером и форматом тренировки.",
+    "answer_status": "source_fact",
+    "public_status": "published",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/MASTER-CONTEXT-v2.1-OWNER-UPDATE.md"
+    ],
+    "owner_confirmation_required": false
+  },
+  {
+    "faq_id": "faq-training-age",
+    "product_id": "P1",
+    "category": "training",
+    "question": "Кто может заниматься?",
+    "answer": "На текущем сайте указаны детские группы и взрослые, новички и продолжающие. Возрастные группы можно посмотреть в расписании или уточнить у школы.",
+    "answer_status": "owner_review",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-current-subscription",
+    "product_id": "P1",
+    "category": "prices",
+    "question": "Сколько стоит месячный абонемент?",
+    "answer": "На текущем сайте указана цена 4 500 ₽ за месяц для каждого из трёх направлений: техника с оружием, техника без оружия и дуйлянь. В карточке тарифа можно дополнительно указать количество посещений и длительность занятия.",
+    "answer_status": "owner_review",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-payment-methods",
+    "product_id": "GENERAL",
+    "category": "payments",
+    "question": "Какие способы оплаты доступны?",
+    "answer": "Владелец подтвердил приём наличных, перевода и оплаты картой. Подходящий способ можно согласовать при записи.",
+    "answer_status": "source_fact",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/MASTER-CONTEXT-v2.1-OWNER-UPDATE.md"
+    ],
+    "owner_confirmation_required": false
+  },
+  {
+    "faq_id": "faq-schedule-solnechnogorsk",
+    "product_id": "P1",
+    "category": "schedule",
+    "question": "Где и когда проходят занятия в Солнечногорске?",
+    "answer": "В базе сайта указана площадка «Детская студия Fly», Рекинцо, д. 32, стр. 5, и диапазон вторник–пятница с 15:00. В карточке группы можно посмотреть конкретные дни и время.",
+    "answer_status": "owner_review",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-schedule-goluboe",
+    "product_id": "P1",
+    "category": "schedule",
+    "question": "Где и когда проходят занятия в Голубом?",
+    "answer": "В базе сайта указана площадка Breath Fitness, д. Голубое, Сургутский проезд, д. 1, корп. 1, понедельник и четверг с 17:00. В карточке группы можно посмотреть актуальное расписание.",
+    "answer_status": "owner_review",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-six-steps",
+    "product_id": "P1",
+    "category": "training",
+    "question": "Как устроена система ступеней обучения?",
+    "answer": "На сайте описаны шесть ступеней. На каждой изучается один вид традиционного оружия и техника шаолиньского ушу, после чего проводится внутренняя аттестация.",
+    "answer_status": "source_fact",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-china-prices",
+    "product_id": "P2",
+    "category": "china",
+    "question": "Сколько стоят программы обучения в Китае?",
+    "answer": "На текущем сайте опубликованы варианты от 1 800 до 36 000 CNY в зависимости от срока — от 5 дней до 10 месяцев. По выбранному периоду можно подготовить карточку с деталями программы.",
+    "answer_status": "source_fact",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+      "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/china-programs.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-camp-2027",
+    "product_id": "P3",
+    "category": "camp",
+    "question": "Что включает «Зарница»?",
+    "answer": "В программе сочетаются ушу, кино, ремёсла, природа и командные активности. В карточке сезона будут представлены даты, продолжительность, содержание, размещение и стоимость.",
+    "answer_status": "draft",
+    "public_status": "draft",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/pass-2-research-2026-12-10/research/camp-2027.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "faq_id": "faq-merch-status",
+    "product_id": "P4",
+    "category": "merch",
+    "question": "Какие товары есть в мерче школы?",
+    "answer": "В каталоге будут представлены фирменные модели, фотографии, материалы, размеры, цены и варианты получения.",
+    "answer_status": "draft",
+    "public_status": "draft",
+    "owner_confirmation_required": true,
+    "source_refs": []
+  },
+  {
+    "faq_id": "faq-private-training-status",
+    "product_id": "P5",
+    "category": "private_training",
+    "question": "Можно ли заказать индивидуальную тренировку с выездом?",
+    "answer": "Индивидуальный формат может включать занятия в выбранной локации. Доступные варианты, расписание и стоимость можно посмотреть в карточке предложения или обсудить с тренером.",
+    "answer_status": "draft",
+    "public_status": "draft",
+    "owner_confirmation_required": true,
+    "source_refs": []
+  }
+]

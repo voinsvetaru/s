@@ -1,0 +1,50 @@
+{
+  "manifest_version": 1,
+  "source": {
+    "repository": "voinsvetaru/BD",
+    "branch": "pass-3-data-models-2026-12-10",
+    "commit": "ed00cc51c2c49955dc8781f7f4facd74bcf9ba97"
+  },
+  "files": [
+    {
+      "path": "data/analytics-event-catalog.json",
+      "git_blob_sha": "5f76acd1da80e7a7ca4f866baeb0ce456820537f"
+    },
+    {
+      "path": "data/content-plan.json",
+      "git_blob_sha": "9611e1ec4d180283edbcc9aa3ed96713f6638a47"
+    },
+    {
+      "path": "data/faq.json",
+      "git_blob_sha": "5ce5fbb551f12c30e78a74faac9af9557abbc6ef"
+    },
+    {
+      "path": "data/media-assets.json",
+      "git_blob_sha": "fe51488c7066f6687ef680d6bfaa4f7768ef205c"
+    },
+    {
+      "path": "data/pricing-options.json",
+      "git_blob_sha": "fa84ef41aeb77717c8dcf2617d0c0a5a89d48652"
+    },
+    {
+      "path": "data/products.json",
+      "git_blob_sha": "8379f6ec44c9c949be83588b8d7a2cb083e03d84"
+    },
+    {
+      "path": "data/schedule-groups.json",
+      "git_blob_sha": "4e0410fcea0b849b24f2a1d9d965aa382083158d"
+    },
+    {
+      "path": "data/seo-pages.json",
+      "git_blob_sha": "490f72597f961dfc90653a949ac2234f93d4a245"
+    },
+    {
+      "path": "data/trainers.json",
+      "git_blob_sha": "180a8b60a86abd07306cdb256141dae43228cc35"
+    },
+    {
+      "path": "data/training-programs.json",
+      "git_blob_sha": "2d4e534df85623934f3b837896de8e2d871c0a78"
+    }
+  ]
+}

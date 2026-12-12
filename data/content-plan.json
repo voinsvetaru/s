@@ -1,0 +1,146 @@
+[
+  {
+    "content_id": "p1-trial-page",
+    "product_id": "P1",
+    "channel": "website",
+    "format": "page",
+    "title": "Бесплатная пробная тренировка",
+    "status": "draft",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p1-beginner-post",
+    "product_id": "P1",
+    "channel": "telegram",
+    "format": "post",
+    "title": "Как проходит первое занятие по ушу",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p1-training-directions",
+    "product_id": "P1",
+    "channel": "website",
+    "format": "page",
+    "title": "Три направления: оружие, без оружия и дуйлянь",
+    "status": "draft",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p1-six-steps-pdf",
+    "product_id": "P1",
+    "channel": "website",
+    "format": "pdf",
+    "title": "Шесть ступеней обучения: схема после утверждения тренером",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p2-china-faq",
+    "product_id": "P2",
+    "channel": "website",
+    "format": "faq",
+    "title": "Что включено в обучение в Китае",
+    "status": "draft",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p2-china-checklist",
+    "product_id": "P2",
+    "channel": "website",
+    "format": "pdf",
+    "title": "Чек-лист подготовки к поездке в Китай",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p2-china-daily",
+    "product_id": "P2",
+    "channel": "telegram",
+    "format": "post",
+    "title": "Как устроен тренировочный день в Китае — после подтверждения",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p3-zarnitsa-film",
+    "product_id": "P3",
+    "channel": "website",
+    "format": "video",
+    "title": "Фильмы и творческие проекты прошлых смен",
+    "status": "draft",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p3-zarnitsa-program",
+    "product_id": "P3",
+    "channel": "website",
+    "format": "page",
+    "title": "Программа «Зарница 2027»: концепция и варианты",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p4-merch-survey",
+    "product_id": "P4",
+    "channel": "vk",
+    "format": "post",
+    "title": "Опрос по будущему мерчу школы",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "p5-private-format",
+    "product_id": "P5",
+    "channel": "website",
+    "format": "page",
+    "title": "Индивидуальные тренировки — условия в разработке",
+    "status": "draft",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  },
+  {
+    "content_id": "general-photo-story",
+    "product_id": "P1",
+    "channel": "telegram",
+    "format": "story",
+    "title": "Один день в школе: тренировка и обратная связь",
+    "status": "idea",
+    "approval_status": "pending",
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md"
+    ]
+  }
+]
