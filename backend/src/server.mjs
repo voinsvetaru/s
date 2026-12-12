@@ -125,7 +125,7 @@ export async function buildApp({
         }
       });
     }
-    const status = Number(error.statusCode) >= 400 && Number(error.statusCode) < 500 ? Number(error.statusCode) : 500;
+    const status = Number(error.statusCode) >= 400 && Number(error.statusCode) < 600 ? Number(error.statusCode) : 500;
     if (status >= 500) {
       request.log.error({ request_id: request.id, error_code: error.code || "INTERNAL_ERROR" }, "API request failed");
     }
