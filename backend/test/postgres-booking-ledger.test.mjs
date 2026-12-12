@@ -101,14 +101,18 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
         [sessionId]
       );
       assert.equal(confirmed.rows[0].total, 1);
+      await client.query("SAVEPOINT ledger_update_denied");
       await assert.rejects(
         client.query("UPDATE school.membership_ledger_entries SET description = 'tampered' WHERE ledger_entry_id = $1", [ledgerEntryId]),
         /permission denied|append-only|row-level security/i
       );
+      await client.query("ROLLBACK TO SAVEPOINT ledger_update_denied");
+      await client.query("SAVEPOINT ledger_delete_denied");
       await assert.rejects(
         client.query("DELETE FROM school.membership_ledger_entries WHERE ledger_entry_id = $1", [ledgerEntryId]),
         /permission denied|append-only|row-level security/i
       );
+      await client.query("ROLLBACK TO SAVEPOINT ledger_delete_denied");
       await client.query("COMMIT");
 
       await client.query("BEGIN");
