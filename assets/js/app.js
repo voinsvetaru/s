@@ -175,22 +175,28 @@ function pageHero(kicker, title, description, extraClass = "") {
 }
 
 function leadForm(productId = "P1") {
+  const runtime = window.SCHOOL_RUNTIME_CONFIG || {};
+  const intakeEnabled = runtime.publicLeadIntakeEnabled === true && Boolean(String(runtime.publicLeadConsentVersion || "").trim());
+  const disabled = intakeEnabled ? "" : " disabled";
+  const status = intakeEnabled
+    ? "Перед отправкой ознакомьтесь с отдельным согласием на обработку персональных данных и политикой."
+    : "Приём заявок через сайт временно отключён: оператор и документы обработки данных ещё проходят проверку. Не вводите реальные персональные данные.";
   return '<form class="public-lead-form" data-product="' + escapeHtml(productId) + '">' +
     '<div class="site-form-grid">' +
-    '<label>Ваше имя<input name="name" autocomplete="name" required placeholder="Как к вам обращаться"></label>' +
-    '<label>Телефон<input name="phone" type="tel" autocomplete="tel" required placeholder="+7 ___ ___-__-__"></label>' +
-    '<label>Направление<select name="product_id">' +
+    '<label>Ваше имя<input name="name" autocomplete="name" required placeholder="Как к вам обращаться"' + disabled + '></label>' +
+    '<label>Телефон<input name="phone" type="tel" autocomplete="tel" required placeholder="+7 ___ ___-__-__"' + disabled + '></label>' +
+    '<label>Направление<select name="product_id"' + disabled + '>' +
     '<option value="P1" ' + (productId === "P1" ? "selected" : "") + '>Очные занятия</option>' +
     '<option value="P2" ' + (productId === "P2" ? "selected" : "") + '>Обучение в Китае</option>' +
     '<option value="P3" ' + (productId === "P3" ? "selected" : "") + '>«Зарница»</option>' +
     '<option value="P4" ' + (productId === "P4" ? "selected" : "") + '>Мерч</option>' +
     '<option value="P5" ' + (productId === "P5" ? "selected" : "") + '>Индивидуальные занятия</option></select></label>' +
-    '<label>Для кого<select name="audience"><option>Для себя</option><option>Для ребёнка</option><option>Для семьи</option></select></label>' +
-    '<label>Предпочтительная дата<input name="booking_date" type="date"></label><label>Предпочтительное время<input name="booking_time" type="time"></label>' +
-    '<label class="full-field">Комментарий<textarea name="message" rows="3" placeholder="Удобное время, площадка или желаемые даты"></textarea></label>' +
-    '<div class="full-field"><button class="site-btn site-btn-primary site-btn-wide" type="submit">Отправить обращение →</button></div>' +
-    '</div><p class="form-hint">Обращение будет сохранено в этом браузере. Для общей CRM подключите серверный API в рабочем пространстве. Можно также отправить письмо на ' +
-    escapeHtml(state.settings.email) + ".</p></form>";
+    '<label>Для кого<select name="audience"' + disabled + '><option>Для себя</option><option>Для ребёнка</option><option>Для семьи</option></select></label>' +
+    '<label>Предпочтительная дата<input name="booking_date" type="date"' + disabled + '></label><label>Предпочтительное время<input name="booking_time" type="time"' + disabled + '></label>' +
+    '<label class="full-field">Комментарий<textarea name="message" rows="3" placeholder="Удобное время, площадка или желаемые даты"' + disabled + '></textarea></label>' +
+    '<label class="full-field consent-field"><input type="checkbox" name="consent_accepted" value="true" required' + disabled + '> <span>Отдельное согласие на обработку персональных данных — <a href="#/consent">проект документа</a>; <a href="#/privacy">проект политики</a>.</span></label>' +
+    '<div class="full-field"><button class="site-btn site-btn-primary site-btn-wide" type="submit"' + disabled + '>Отправка обращений временно отключена</button></div>' +
+    '</div><p class="form-hint" role="status">' + escapeHtml(status) + '</p></form>';
 }
 
 function currentPrices(productId) {
@@ -411,6 +417,11 @@ function renderContacts() {
 }
 
 
+function renderLegalNotice(title, description) {
+  return pageHero("ЮРИДИЧЕСКИЙ ДОКУМЕНТ · ЧЕРНОВИК", title, description) +
+    '<section class="site-section"><div class="container"><div class="workspace-notice"><h2>Не опубликовано и не действует</h2><p>Документ готовится для проверки владельцем и профильным юристом. Публичный сбор заявок отключён.</p><a class="site-btn site-btn-light" href="#/contacts">Вернуться к контактам</a></div></div></section>';
+}
+
 function renderNotFound() {
   return pageHero("404 · СТРАНИЦА НЕ НАЙДЕНА", "Такой страницы<br>пока нет", "Проверьте адрес или вернитесь к основным разделам школы.") +
     '<section class="site-section"><div class="container"><a class="site-btn site-btn-primary" href="#/home">На главную</a></div></section>';
@@ -420,7 +431,9 @@ function renderPublic(route) {
   const pages = {
     home: renderHome, about: renderAbout, master: renderMaster, classes: renderClasses, schedule: renderSchedule,
     china: renderChina, camp: renderCamp, merch: renderMerch, individual: renderIndividual,
-    gallery: renderGallery, faq: renderFaq, contacts: renderContacts
+    gallery: renderGallery, faq: renderFaq, contacts: renderContacts,
+    privacy: () => renderLegalNotice("Проект политики конфиденциальности", "Политика ещё не утверждена. Не подтверждены сведения об операторе, целях, правовых основаниях, сроках хранения и обработчиках. До утверждения документов приём заявок отключён."),
+    consent: () => renderLegalNotice("Проект согласия на обработку персональных данных", "Этот документ находится в разработке и не является действующим согласием. Не отправляйте через сайт персональные данные до публикации утверждённого текста.")
   };
   const renderer = pages[route] || renderNotFound;
   const titles = {
@@ -429,7 +442,9 @@ function renderPublic(route) {
     schedule: "Расписание — Воин Света", china: "Обучение кунг-фу в Китае — Воин Света",
     camp: "«Зарница» — Воин Света", merch: "Мерч — Воин Света",
     individual: "Индивидуальные занятия — Воин Света", gallery: "Галерея — Воин Света",
-    faq: "Вопросы и ответы — Воин Света", contacts: "Контакты — Воин Света"
+    faq: "Вопросы и ответы — Воин Света", contacts: "Контакты — Воин Света",
+    privacy: "Проект политики конфиденциальности — Воин Света",
+    consent: "Проект согласия на обработку данных — Воин Света"
   };
   const pageSeo = state.seoPages.find(page => page.hash_route === "#/" + route);
   const pageTitle = pageSeo?.title || titles[route] || "Страница не найдена — Воин Света";
@@ -912,15 +927,28 @@ function importBackup(file) {
 
 async function submitLead(form) {
   if (form.dataset.submitting === "true") return;
+  const runtime = window.SCHOOL_RUNTIME_CONFIG || {};
+  if (runtime.publicLeadIntakeEnabled !== true || !String(runtime.publicLeadConsentVersion || "").trim()) {
+    showToast("Приём заявок через сайт временно отключён.");
+    return;
+  }
   const data = new FormData(form);
   const payload = {
     contact_name: String(data.get("name") || "").trim(),
     phone: String(data.get("phone") || "").trim(),
     product_id: String(data.get("product_id") || form.dataset.product || "P1"),
     audience: String(data.get("audience") || ""),
+    consent_accepted: data.get("consent_accepted") === "true",
+    consent_version: String(runtime.publicLeadConsentVersion || ""),
     ...(String(data.get("booking_date") || "").trim() ? { booking_date: String(data.get("booking_date")).trim() } : {}),
     ...(String(data.get("booking_time") || "").trim() ? { booking_time: String(data.get("booking_time")).trim() } : {}),
-    message: String(data.get("message") || "")
+    message: String(data.get("message") || ""),
+    utm_source: routeQuery().get("utm_source") || new URLSearchParams(location.search).get("utm_source") || "",
+    utm_medium: routeQuery().get("utm_medium") || new URLSearchParams(location.search).get("utm_medium") || "",
+    utm_campaign: routeQuery().get("utm_campaign") || new URLSearchParams(location.search).get("utm_campaign") || "",
+    utm_content: routeQuery().get("utm_content") || new URLSearchParams(location.search).get("utm_content") || "",
+    utm_term: routeQuery().get("utm_term") || new URLSearchParams(location.search).get("utm_term") || "",
+    landing_path: (location.hash.split("?")[0] || "#/home").slice(0, 300)
   };
   if (!payload.contact_name || !payload.phone) {
     showToast("Заполните имя и телефон");

@@ -3,5 +3,7 @@
 // Switch to "server" only after a real same-origin API and Auth deployment is configured.
 window.SCHOOL_RUNTIME_CONFIG = Object.freeze({
   mode: "demo",
-  apiBaseUrl: ""
+  apiBaseUrl: "",
+  publicLeadIntakeEnabled: false,
+  publicLeadConsentVersion: ""
 });
