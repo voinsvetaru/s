@@ -56,6 +56,28 @@ try {
     if (["home", "classes", "contacts"].includes(route)) await audit(desktop, "desktop/" + route);
   }
 
+  await desktop.goto(baseUrl + "/#/china", { waitUntil: "domcontentloaded" });
+  const chinaText = await desktop.locator("#app").innerText();
+  assert.match(chinaText, /исторический снимок|прежней версии сайта/i, "China prices must be clearly historical");
+  assert.match(chinaText, /приглашение для оформления учебной визы/i, "China legacy inclusions must carry the visa caveat");
+  assert.match(chinaText, /курс оплаты/i, "China page must not imply a fixed RUB conversion");
+
+  await desktop.goto(baseUrl + "/#/camp", { waitUntil: "domcontentloaded" });
+  const campText = await desktop.locator("#app").innerText();
+  assert.match(campText, /Планирование сезона 2027/i, "Camp must be positioned as planning, not an active booking");
+  assert.match(campText, /Набор не открыт/i, "Camp enrolment must remain closed until launch gates pass");
+  assert.doesNotMatch(campText, /49.?900|59.?900/, "Unapproved 2027 price hypotheses must not appear publicly");
+
+  await desktop.goto(baseUrl + "/#/merch", { waitUntil: "domcontentloaded" });
+  const merchText = await desktop.locator("#app").innerText();
+  assert.match(merchText, /Пока без товаров и продаж/i, "Concept merchandise must not appear as purchasable goods");
+  assert.doesNotMatch(merchText, /VOIN-TEE-CONCEPT|VOIN-BAG-CONCEPT|POWER Full 14/i, "Demo template merchandise must not be public");
+
+  await desktop.goto(baseUrl + "/#/individual", { waitUntil: "domcontentloaded" });
+  const individualText = await desktop.locator("#app").innerText();
+  assert.match(individualText, /Условия не утверждены/i, "Private lesson terms must be visibly unconfirmed");
+  assert.match(individualText, /Приём обращений через сайт пока отключён/i, "Private lesson intake must remain disabled");
+
   await desktop.goto(baseUrl + "/#/contacts", { waitUntil: "domcontentloaded" });
   const form = desktop.locator("form.public-lead-form").first();
   await form.waitFor({ state: "visible" });
