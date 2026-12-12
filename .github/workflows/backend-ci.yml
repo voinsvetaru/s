@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - pass-5-multifunctional-site-2026-12-11
+      - pass-8-booking-ledger-2026-12-12
     paths:
       - "backend/**"
       - "assets/js/**"
