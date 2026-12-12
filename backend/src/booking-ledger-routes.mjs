@@ -78,7 +78,9 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
     }
   }, async (request, reply) =>
     withIdentity(request, dbPool, authInstance, async (client, identity) => {
-      const result = await client.query(
+      let result;
+      try {
+        result = await client.query(
         "INSERT INTO school.session_bookings " +
         "(session_id, pupil_id, membership_id, status, requested_by_user_id, idempotency_key) " +
         "SELECT gs.session_id, gm.pupil_id, gm.group_membership_id, 'requested', $3, $4 " +
@@ -91,7 +93,11 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         "ON CONFLICT (idempotency_key) DO NOTHING " +
         "RETURNING session_booking_id, session_id, pupil_id, membership_id, status, created_at",
         [request.body.session_id, request.body.pupil_id, identity.id, request.body.idempotency_key]
-      );
+        );
+      } catch (error) {
+        if (error?.code === "23505") throw new BookingLedgerError(409, "DUPLICATE_BOOKING", "Для этого ученика уже существует активная запись на занятие.");
+        throw error;
+      }
       if (!result.rowCount) {
         const duplicate = await client.query(
           "SELECT session_booking_id, session_id, pupil_id, status FROM school.session_bookings WHERE idempotency_key = $1",
@@ -306,6 +312,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       },
       body: {
         type: "object", additionalProperties: false,
+        required: ["idempotency_key"],
         properties: {
           effective_at: { type: "string", pattern: ISO_WITH_OFFSET },
           description: { type: "string", maxLength: 240 },
@@ -324,8 +331,17 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       if (!original.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Финансовая запись не найдена.");
       if (original.rows[0].entry_type === "reversal") throw new BookingLedgerError(409, "LEDGER_IMMUTABLE", "Нельзя повторно сторнировать сторно.");
       const key = request.body.idempotency_key;
-      if (!key) throw new BookingLedgerError(400, "IDEMPOTENCY_KEY_REQUIRED", "Для сторно требуется ключ идемпотентности.");
       const row = original.rows[0];
+      const prior = await client.query(
+        "SELECT ledger_entry_id, reverses_entry_id, amount_minor, currency FROM school.membership_ledger_entries WHERE idempotency_key = $1",
+        [key]
+      );
+      if (prior.rowCount) {
+        if (prior.rows[0].reverses_entry_id !== row.ledger_entry_id) {
+          throw new BookingLedgerError(409, "IDEMPOTENCY_CONFLICT", "Ключ уже использован для другой финансовой операции.");
+        }
+        return { item: prior.rows[0], duplicate: true };
+      }
       const reversed = await client.query(
         "INSERT INTO school.membership_ledger_entries " +
         "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, reverses_entry_id, description, created_by_user_id) " +
@@ -334,7 +350,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         [row.membership_id, row.pupil_id, row.amount_minor, row.currency, request.body.effective_at || null, key, row.ledger_entry_id, request.body.description?.trim() || "Компенсирующая запись", identity.id]
       );
       await audit(client, identity, "membership_ledger.entry_reversed", "membership_ledger", reversed.rows[0].ledger_entry_id, request.id);
-      return reply.code(201).send({ item: reversed.rows[0] });
+      return reply.code(201).send({ item: reversed.rows[0], duplicate: false });
     })
   );
 }
