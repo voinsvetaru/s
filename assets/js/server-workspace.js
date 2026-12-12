@@ -874,9 +874,13 @@ async function loadBookingLedgerPanel(content, api) {
     confirm.type = "button";
     confirm.dataset.bookingConfirm = item.session_booking_id;
     confirm.disabled = item.status !== "requested";
-    return [item.display_name || "Ученик", item.group_name || "Группа", session ? formatPortalDate(session.starts_at) : formatPortalDate(item.starts_at), item.status, confirm];
+    const cancel = createNode("button", "site-btn site-btn-light site-btn-compact", "Отменить");
+    cancel.type = "button";
+    cancel.dataset.bookingAdminCancel = item.session_booking_id;
+    cancel.disabled = !["requested", "confirmed", "waitlisted"].includes(item.status);
+    return [item.display_name || "Ученик", item.group_name || "Группа", session ? formatPortalDate(session.starts_at) : formatPortalDate(item.starts_at), item.status, confirm, cancel];
   });
-  appendDataTable(section, "Заявки", ["Ученик", "Группа", "Занятие", "Статус", "Действие"], bookingRows, "Заявок на занятия пока нет.");
+  appendDataTable(section, "Заявки", ["Ученик", "Группа", "Занятие", "Статус", "Подтверждение", "Отмена"], bookingRows, "Заявок на занятия пока нет.");
   const capacityList = createNode("div", "server-admin-record-list");
   for (const session of sessions.items || []) {
     const row = createNode("form", "server-admin-record-row");
@@ -999,6 +1003,20 @@ async function loadWorkspace(root, api) {
   }
 
   content.addEventListener("click", async (event) => {
+    const adminCancelButton = event.target.closest("[data-booking-admin-cancel]");
+    if (adminCancelButton) {
+      if (!window.confirm("Отменить эту запись на занятие?")) return;
+      adminCancelButton.disabled = true;
+      try {
+        await api("/api/v1/admin/session-bookings/" + encodeURIComponent(adminCancelButton.dataset.bookingAdminCancel) + "/cancel", { method: "POST", body: {} });
+        message.textContent = "Запись отменена.";
+        await loadBookingLedgerPanel(content, api);
+      } catch (error) {
+        message.textContent = error.message;
+        adminCancelButton.disabled = false;
+      }
+      return;
+    }
     const confirmButton = event.target.closest("[data-booking-confirm]");
     if (confirmButton) {
       confirmButton.disabled = true;
