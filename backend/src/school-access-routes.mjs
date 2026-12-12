@@ -1,6 +1,7 @@
 import { fromNodeHeaders } from "better-auth/node";
 import { randomUUID } from "node:crypto";
 import { inTransaction } from "./db.mjs";
+import { registerBookingLedgerRoutes } from "./booking-ledger-routes.mjs";
 
 class SchoolAccessError extends Error {
   constructor(statusCode, code, message) {
@@ -827,6 +828,8 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       return reply.code(200).send({ saved: true });
     })
   );
+
+  await registerBookingLedgerRoutes(app, { dbPool, authInstance });
 
   return app;
 }
