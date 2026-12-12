@@ -9,7 +9,7 @@ const membershipId = "e4c9c463-139c-4b88-b31e-9e1c8d0d6f94";
 const ledgerId = "f4c9c463-139c-4b88-b31e-9e1c8d0d6f94";
 const key = "a4c9c463-139c-4b88-b31e-9e1c8d0d6f94";
 
-function harness({ role = "owner", capacity = 2, confirmed = 0 } = {}) {
+function harness({ role = "owner", capacity = 2, confirmed = 0, membershipStatus = "active" } = {}) {
   const calls = [];
   const client = {
     async query(sql, params = []) {
@@ -26,7 +26,7 @@ function harness({ role = "owner", capacity = 2, confirmed = 0 } = {}) {
         return { rowCount: 1, rows: [{ session_id: sessionId, status: "scheduled", capacity }] };
       }
       if (q.includes("membership_status") && q.includes("FROM school.session_bookings sb")) {
-        return { rowCount: 1, rows: [{ session_booking_id: bookingId, status: "requested", membership_status: "active", starts_on: null, ends_on: null, session_date: "2027-01-01" }] };
+        return { rowCount: 1, rows: [{ session_booking_id: bookingId, status: "requested", membership_status: membershipStatus, starts_on: null, ends_on: null, session_date: "2027-01-01" }] };
       }
       if (q.includes("SELECT count(*)::integer AS confirmed_count FROM school.session_bookings")) {
         return { rowCount: 1, rows: [{ confirmed_count: confirmed }] };
@@ -94,6 +94,18 @@ test("admin confirmation locks the session before checking capacity", async () =
   const count = calls.findIndex((call) => call.sql.includes("count(*)::integer AS confirmed_count"));
   assert.ok(lock >= 0 && count > lock, "capacity count must follow the row lock");
   assert.ok(calls.some((call) => call.params[1] === "session_booking.confirmed"));
+  await app.close();
+});
+
+test("confirmation rejects a membership that became inactive after request", async () => {
+  const { app } = await appFor({ membershipStatus: "paused" });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/admin/session-bookings/" + bookingId + "/confirm",
+    payload: {}
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.json().error.code, "MEMBERSHIP_INACTIVE");
   await app.close();
 });
 
