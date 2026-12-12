@@ -102,6 +102,10 @@ test("public lead persists through a scoped transaction and creates no client-co
   assert.ok(pool.calls.some((call) => call.sql.includes("set_config('app.access_mode'")));
   const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO school.leads"));
   assert.ok(insert);
+  assert.match(insert.sql, /consent_version.*consent_at.*consent_source.*utm_source/s);
+  assert.equal(insert.values.includes("consent-test-v1"), true);
+  assert.equal(insert.values.includes("vk"), true);
+  assert.equal(insert.values.includes("#\/contacts"), true);
   assert.equal(insert.values.includes("owner"), false);
   assert.equal(insert.values.includes("paid"), false);
   await app.close();

@@ -44,16 +44,16 @@ test("accepts email-only contact and rejects malformed email", () => {
   }, "consent-test-v1");
   assert.equal(result.phone, null);
   assert.equal(result.email, "test@example.invalid");
-  assert.throws(() => normalizePublicLead({ contact_name: "Synthetic", email: "not an email", product_id: "P1" }));
+  assert.throws(() => normalizePublicLead({ contact_name: "Synthetic", email: "not an email", product_id: "P1", consent_accepted: true, consent_version: "consent-test-v1" }, "consent-test-v1"));
 });
 
 test("rejects invalid product and malformed phone", () => {
-  assert.throws(() => normalizePublicLead({ ...valid, product_id: "ADMIN" }));
-  assert.throws(() => normalizePublicLead({ ...valid, phone: "not-a-phone" }));
+  assert.throws(() => normalizePublicLead({ ...valid, product_id: "ADMIN" }, "consent-test-v1"));
+  assert.throws(() => normalizePublicLead({ ...valid, phone: "not-a-phone" }, "consent-test-v1"));
 });
 
 test("requires booking date and time together", () => {
-  assert.throws(() => normalizePublicLead({ ...valid, booking_time: "" }));
+  assert.throws(() => normalizePublicLead({ ...valid, booking_time: "" }, "consent-test-v1"));
   assert.throws(() => normalizePublicLead({ ...valid, booking_date: "2026-02-30" }, "consent-test-v1"));
 });
 

@@ -48,9 +48,21 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     assert.equal(context.rows[0]?.session_user, "school_runtime", "Runtime session identity must be preserved");
     assert.equal(context.rows[0]?.access_mode, "public_lead", "Transaction-local public lead context must be set");
     leadId = randomUUID();
+    await client.query("SAVEPOINT lead_without_consent");
+    await assert.rejects(
+      client.query(
+        "INSERT INTO school.leads (lead_id, idempotency_key, contact_name, phone, product_id, source_channel) " +
+        "VALUES ($1, $2, 'Synthetic no-consent test', '+7 900 000-00-00', 'P1', 'website')",
+        [randomUUID(), randomUUID()]
+      ),
+      /row-level security/i,
+      "Public RLS policy must reject lead writes without consent evidence"
+    );
+    await client.query("ROLLBACK TO SAVEPOINT lead_without_consent");
+    await client.query("RELEASE SAVEPOINT lead_without_consent");
     const inserted = await client.query(
-      "INSERT INTO school.leads (lead_id, idempotency_key, contact_name, phone, product_id, source_channel) " +
-      "VALUES ($1, $2, 'Synthetic RLS test', '+7 900 000-00-00', 'P1', 'website')",
+      "INSERT INTO school.leads (lead_id, idempotency_key, contact_name, phone, product_id, source_channel, consent_version, consent_at, consent_source, utm_source, landing_path) " +
+      "VALUES ($1, $2, 'Synthetic RLS test', '+7 900 000-00-00', 'P1', 'website', 'ci-consent-v1', now(), 'website_form', 'ci', '#/contacts')",
       [leadId, leadKey]
     );
     assert.equal(inserted.rowCount, 1, "Public write-only role must create one lead without SELECT access");
