@@ -140,3 +140,27 @@ Both backend workflows passed PostgreSQL 17 bootstrap, migrations 001–011, Bet
 
 ### Remaining
 No invite/email delivery, password recovery/MFA, booking calendar/capacity, membership/payment ledger, P2–P5, CMS/media/analytics backend, shared rate limiter, production proxy/TLS/secrets, backup/restore, reverse-proxy browser E2E or final accessibility/mobile/performance QA. No real owner account or school records. Runtime stays demo; PR stays Draft; no merge/deployment. CI is not a security certification.
+
+
+## Pass 8 — booking, capacity and immutable ledger (12.12.2026)
+
+See [Pass 8 implementation and verification contract](../docs/PASS-8-BOOKING-LEDGER.md).
+
+- Migration 014 introduces `school.session_bookings`, nullable `group_sessions.capacity`, RLS and append-only `school.membership_ledger_entries`.
+- Booking requests are separate from lead appointment requests in `school.bookings`.
+- Confirmation serializes on the session row before counting confirmed seats; concurrent confirmation tests use synthetic PostgreSQL fixtures.
+- Ledger rows use integer minor units and explicit currency. UPDATE/DELETE are blocked; corrections append reversals.
+- Better Auth password reset is wired to a provider-neutral email adapter which is intentionally unconfigured and fails closed. Invitations, email verification and MFA remain disabled pending owner decisions.
+- No payment provider, email/SMS transport, production resource, real school data or deployment is configured.
+- Current implementation branch: `pass-8-booking-ledger-2026-12-12`, Draft PR #2. Do not merge or deploy without explicit approval.
+
+
+### Pass 8 exact-head validation
+
+Implementation SHA `143de6c5aedae43f6caa5332305ff2b020578d3d` passed all push and PR checks on 12.12.2026:
+- Backend push #48928375891 — SUCCESS, 84/84 tests.
+- Backend PR #48928381531 — SUCCESS, 84/84 tests.
+- Static push #48928375890 and PR #48928381552 — SUCCESS.
+- Browser/mobile/accessibility PR #48928381577 — SUCCESS.
+
+A subsequent documentation-only update records this result in `docs/PASS-8-BOOKING-LEDGER.md`. Recheck all applicable workflows on the current PR head before merge. PR remains Draft and no deployment is authorized.

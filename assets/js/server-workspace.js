@@ -244,6 +244,41 @@ function renderFamilyPortal(content, data, roles) {
     ];
   });
   appendDataTable(content, "Посещаемость", ["Ученик", "Занятие", "Отметка"], attendanceRows, "Записей посещаемости пока нет.");
+
+  const bookingRows = (data.bookings || []).map((booking) => {
+    const session = sessions.get(booking.session_id);
+    const cancel = createNode("button", "site-btn site-btn-light site-btn-compact", "Отменить");
+    cancel.type = "button";
+    cancel.dataset.bookingCancel = booking.session_booking_id;
+    cancel.disabled = !booking.can_cancel || !["requested", "confirmed"].includes(booking.status);
+    return [pupilNames.get(booking.pupil_id) || "Ученик", session ? formatPortalDate(session.starts_at) : "Занятие", booking.status, cancel];
+  });
+  appendDataTable(content, "Мои записи на занятия", ["Ученик", "Занятие", "Статус", "Действие"], bookingRows, "Записей на занятия пока нет.");
+
+  const form = createNode("form", "server-role-section server-booking-request");
+  form.dataset.sessionBookingForm = "true";
+  form.append(createNode("h2", "", "Запросить место на занятии"));
+  const pupilSelect = createNode("select", "server-admin-text-control");
+  pupilSelect.name = "pupil_id";
+  pupilSelect.required = true;
+  for (const pupil of data.pupils || []) {
+    const option = createNode("option", "", pupil.display_name);
+    option.value = pupil.pupil_id;
+    pupilSelect.append(option);
+  }
+  const sessionSelect = createNode("select", "server-admin-text-control");
+  sessionSelect.name = "session_id";
+  sessionSelect.required = true;
+  for (const session of (data.sessions || []).filter((item) => item.status === "scheduled")) {
+    const option = createNode("option", "", (groupNames.get(session.group_id) || "Группа") + " · " + formatPortalDate(session.starts_at));
+    option.value = session.session_id;
+    sessionSelect.append(option);
+  }
+  const submit = createNode("button", "site-btn site-btn-primary", "Отправить запрос");
+  submit.type = "submit";
+  submit.disabled = !pupilSelect.options.length || !sessionSelect.options.length;
+  form.append(createNode("label", "", "Ученик"), pupilSelect, createNode("label", "", "Занятие"), sessionSelect, submit);
+  content.append(form);
 }
 
 async function loadFamilyPortal(content, api, roles) {
@@ -252,15 +287,50 @@ async function loadFamilyPortal(content, api, roles) {
     api("/api/v1/me/families"),
     api("/api/v1/me/groups"),
     api("/api/v1/me/sessions"),
-    api("/api/v1/me/attendance")
+    api("/api/v1/me/attendance"),
+    api("/api/v1/me/session-bookings")
   ]);
   renderFamilyPortal(content, {
     pupils: results[0].items || [],
     families: results[1].items || [],
     groups: results[2].items || [],
     sessions: results[3].items || [],
-    attendance: results[4].items || []
+    attendance: results[4].items || [],
+    bookings: results[5].items || []
   }, roles);
+  content.addEventListener("submit", async (event) => {
+    const form = event.target.closest("[data-session-booking-form]");
+    if (!form) return;
+    event.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    const message = content.closest(".server-workspace")?.querySelector("#server-workspace-message");
+    button.disabled = true;
+    try {
+      await api("/api/v1/me/session-bookings", {
+        method: "POST",
+        body: { session_id: form.elements.session_id.value, pupil_id: form.elements.pupil_id.value, idempotency_key: crypto.randomUUID() }
+      });
+      if (message) message.textContent = "Запрос записи отправлен администратору. Статус обновится после следующей загрузки кабинета.";
+      form.reset();
+    } catch (error) {
+      if (message) message.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  content.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-booking-cancel]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      await api("/api/v1/me/session-bookings/" + encodeURIComponent(button.dataset.bookingCancel) + "/cancel", { method: "POST", body: {} });
+      button.textContent = "Отменено";
+      button.disabled = true;
+    } catch (error) {
+      const message = content.closest(".server-workspace")?.querySelector("#server-workspace-message");
+      if (message) message.textContent = error.message;
+      button.disabled = false;
+    }
+  });
 }
 
 function renderTrainerPortal(content, groups, sessions, attendance, api, message) {
@@ -790,6 +860,79 @@ async function submitAdminSchoolForm(form, api, message, content) {
   }
 }
 
+async function loadBookingLedgerPanel(content, api) {
+  const [bookings, ledger, sessions, memberships] = await Promise.all([
+    api("/api/v1/me/session-bookings"), api("/api/v1/me/membership-ledger"),
+    api("/api/v1/me/sessions"), api("/api/v1/me/group-memberships")
+  ]);
+  const section = createNode("section", "server-role-section server-booking-admin");
+  section.append(createNode("h2", "", "Записи на занятия и вместимость"));
+  const sessionById = new Map((sessions.items || []).map((item) => [item.session_id, item]));
+  const bookingRows = (bookings.items || []).map((item) => {
+    const session = sessionById.get(item.session_id);
+    const confirm = createNode("button", "site-btn site-btn-light site-btn-compact", "Подтвердить");
+    confirm.type = "button";
+    confirm.dataset.bookingConfirm = item.session_booking_id;
+    confirm.disabled = item.status !== "requested";
+    const cancel = createNode("button", "site-btn site-btn-light site-btn-compact", "Отменить");
+    cancel.type = "button";
+    cancel.dataset.bookingAdminCancel = item.session_booking_id;
+    cancel.disabled = !["requested", "confirmed", "waitlisted"].includes(item.status);
+    return [item.display_name || "Ученик", item.group_name || "Группа", session ? formatPortalDate(session.starts_at) : formatPortalDate(item.starts_at), item.status, confirm, cancel];
+  });
+  appendDataTable(section, "Заявки", ["Ученик", "Группа", "Занятие", "Статус", "Подтверждение", "Отмена"], bookingRows, "Заявок на занятия пока нет.");
+  const capacityList = createNode("div", "server-admin-record-list");
+  for (const session of sessions.items || []) {
+    const row = createNode("form", "server-admin-record-row");
+    row.dataset.sessionCapacityForm = session.session_id;
+    const label = createNode("b", "", formatPortalDate(session.starts_at) + " · " + (session.location_label || "Занятие"));
+    const input = createNode("input", "server-admin-text-control");
+    input.type = "number"; input.min = "1"; input.step = "1"; input.name = "capacity";
+    input.placeholder = "Без лимита"; input.value = session.capacity ?? "";
+    input.setAttribute("aria-label", "Вместимость занятия");
+    const save = createNode("button", "site-btn site-btn-light site-btn-compact", "Сохранить места");
+    save.type = "submit";
+    row.append(label, input, save); capacityList.append(row);
+  }
+  section.append(createNode("h3", "", "Лимиты мест"), capacityList);
+  content.append(section);
+
+  const finance = createNode("section", "server-role-section server-ledger-admin");
+  finance.append(createNode("h2", "", "Журнал абонементов"));
+  const membershipSelect = createNode("select", "server-admin-text-control");
+  membershipSelect.name = "membership_id"; membershipSelect.required = true;
+  for (const item of memberships.items || []) {
+    const option = createNode("option", "", (item.display_name || "Ученик") + " · " + (item.group_name || "Группа") + " · " + item.status);
+    option.value = item.group_membership_id; membershipSelect.append(option);
+  }
+  const typeSelect = createNode("select", "server-admin-text-control");
+  typeSelect.name = "entry_type";
+  for (const [value, label] of [["charge","Начисление"],["payment","Платёж (учётная запись)"],["credit","Кредит"],["refund","Возврат"],["adjustment","Корректировка"]]) {
+    const option = createNode("option", "", label); option.value = value; typeSelect.append(option);
+  }
+  const amount = createNode("input", "server-admin-text-control");
+  amount.name = "amount_minor"; amount.type = "number"; amount.min = "1"; amount.step = "1"; amount.required = true; amount.placeholder = "Сумма в минимальных единицах";
+  const currency = createNode("input", "server-admin-text-control");
+  currency.name = "currency"; currency.required = true; currency.maxLength = 3; currency.pattern = "[A-Z]{3}"; currency.placeholder = "Код валюты ISO 4217";
+  const effective = createNode("input", "server-admin-text-control");
+  effective.name = "effective_at"; effective.type = "datetime-local"; effective.required = true;
+  const description = createNode("input", "server-admin-text-control");
+  description.name = "description"; description.maxLength = 240; description.placeholder = "Комментарий без персональных данных";
+  const form = createNode("form", "server-ledger-entry-form");
+  form.dataset.ledgerEntryForm = "true";
+  form.append(createNode("h3", "", "Добавить учётную запись"), membershipSelect, typeSelect, amount, currency, effective, description);
+  const submit = createNode("button", "site-btn site-btn-primary", "Добавить запись");
+  submit.type = "submit"; submit.disabled = !membershipSelect.options.length; form.append(submit);
+  finance.append(form);
+  const ledgerRows = (ledger.items || []).map((item) => {
+    const reverse = createNode("button", "site-btn site-btn-light site-btn-compact", "Сторнировать");
+    reverse.type = "button"; reverse.dataset.ledgerReverse = item.ledger_entry_id; reverse.disabled = item.entry_type === "reversal";
+    return [item.entry_type, item.amount_minor + " " + String(item.currency || "").trim(), formatPortalDate(item.effective_at), item.description || "—", reverse];
+  });
+  appendDataTable(finance, "Операции (только добавление)", ["Тип", "Сумма", "Дата", "Описание", "Действие"], ledgerRows, "Финансовых записей пока нет.");
+  content.append(finance);
+}
+
 async function loadWorkspace(root, api) {
   let response;
   try {
@@ -850,6 +993,7 @@ async function loadWorkspace(root, api) {
 
   try {
     await loadAdminSchoolPanel(content, api);
+    await loadBookingLedgerPanel(content, api);
   } catch (error) {
     if (error.status === 401) {
       renderLogin(root, api, "Сессия завершилась. Войдите снова.");
@@ -859,6 +1003,46 @@ async function loadWorkspace(root, api) {
   }
 
   content.addEventListener("click", async (event) => {
+    const adminCancelButton = event.target.closest("[data-booking-admin-cancel]");
+    if (adminCancelButton) {
+      if (!window.confirm("Отменить эту запись на занятие?")) return;
+      adminCancelButton.disabled = true;
+      try {
+        await api("/api/v1/admin/session-bookings/" + encodeURIComponent(adminCancelButton.dataset.bookingAdminCancel) + "/cancel", { method: "POST", body: {} });
+        message.textContent = "Запись отменена.";
+        await loadBookingLedgerPanel(content, api);
+      } catch (error) {
+        message.textContent = error.message;
+        adminCancelButton.disabled = false;
+      }
+      return;
+    }
+    const confirmButton = event.target.closest("[data-booking-confirm]");
+    if (confirmButton) {
+      confirmButton.disabled = true;
+      try {
+        await api("/api/v1/admin/session-bookings/" + encodeURIComponent(confirmButton.dataset.bookingConfirm) + "/confirm", { method: "POST", body: {} });
+        message.textContent = "Запись подтверждена.";
+        await loadBookingLedgerPanel(content, api);
+      } catch (error) {
+        message.textContent = error.code === "SESSION_FULL" ? "Свободных мест больше нет." : error.message;
+        confirmButton.disabled = false;
+      }
+      return;
+    }
+    const reverseButton = event.target.closest("[data-ledger-reverse]");
+    if (reverseButton) {
+      if (!window.confirm("Добавить компенсирующую запись? Исходная операция останется неизменной.")) return;
+      reverseButton.disabled = true;
+      try {
+        await api("/api/v1/admin/membership-ledger-entries/" + encodeURIComponent(reverseButton.dataset.ledgerReverse) + "/reverse", { method: "POST", body: { idempotency_key: crypto.randomUUID() } });
+        message.textContent = "Компенсирующая запись добавлена.";
+        await loadBookingLedgerPanel(content, api);
+      } catch (error) {
+        message.textContent = error.message; reverseButton.disabled = false;
+      }
+      return;
+    }
     const button = event.target.closest("[data-admin-revoke-path]");
     if (!button) return;
     const path = button.dataset.adminRevokePath;
@@ -879,6 +1063,36 @@ async function loadWorkspace(root, api) {
   });
 
   content.addEventListener("submit", async (event) => {
+    const capacityForm = event.target.closest("[data-session-capacity-form]");
+    if (capacityForm) {
+      event.preventDefault();
+      const raw = capacityForm.elements.capacity.value.trim();
+      const button = capacityForm.querySelector("button"); button.disabled = true;
+      try {
+        await api("/api/v1/admin/group-sessions/" + encodeURIComponent(capacityForm.dataset.sessionCapacityForm) + "/capacity", { method: "PATCH", body: { capacity: raw ? Number(raw) : null } });
+        message.textContent = "Вместимость обновлена.";
+      } catch (error) { message.textContent = error.message; }
+      finally { button.disabled = false; }
+      return;
+    }
+    const ledgerForm = event.target.closest("[data-ledger-entry-form]");
+    if (ledgerForm) {
+      event.preventDefault();
+      const button = ledgerForm.querySelector("button[type=submit]"); button.disabled = true;
+      const data = new FormData(ledgerForm);
+      try {
+        await api("/api/v1/admin/membership-ledger-entries", { method: "POST", body: {
+          membership_id: data.get("membership_id"), entry_type: data.get("entry_type"),
+          amount_minor: Number(data.get("amount_minor")), currency: String(data.get("currency") || "").trim().toUpperCase(),
+          effective_at: dateTimeMoscow(data.get("effective_at")), description: String(data.get("description") || "").trim(),
+          idempotency_key: crypto.randomUUID()
+        }});
+        ledgerForm.reset(); message.textContent = "Запись добавлена в неизменяемый журнал.";
+        await loadBookingLedgerPanel(content, api);
+      } catch (error) { message.textContent = error.message; }
+      finally { button.disabled = false; }
+      return;
+    }
     const form = event.target.closest("[data-admin-school-action]");
     if (!form) return;
     event.preventDefault();

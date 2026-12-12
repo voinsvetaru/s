@@ -1,6 +1,7 @@
 import { fromNodeHeaders } from "better-auth/node";
 import { randomUUID } from "node:crypto";
 import { inTransaction } from "./db.mjs";
+import { registerBookingLedgerRoutes } from "./booking-ledger-routes.mjs";
 
 class SchoolAccessError extends Error {
   constructor(statusCode, code, message) {
@@ -697,7 +698,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
   app.get("/api/v1/me/sessions", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
-        "SELECT session_id, group_id, starts_at, ends_at, location_label, status " +
+        "SELECT session_id, group_id, starts_at, ends_at, location_label, status, capacity " +
         "FROM school.group_sessions ORDER BY starts_at DESC LIMIT 100"
       );
       return { items: result.rows };
@@ -827,6 +828,8 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       return reply.code(200).send({ saved: true });
     })
   );
+
+  await registerBookingLedgerRoutes(app, { dbPool, authInstance });
 
   return app;
 }
