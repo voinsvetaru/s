@@ -355,7 +355,7 @@ function renderCamp() {
 }
 
 function renderMerch() {
-  const publishedItems = state.merchandise.filter(item => item.status === "published" && item.public_status === "published");
+  const publishedItems = state.merchandise.filter(item => ["active", "preorder"].includes(item.status));
   return pageHero("P4 · ФИРМЕННАЯ КОЛЛЕКЦИЯ", "Мерч школы<br>«Воин Света»", "Раздел подготовлен для будущей коллекции. Сейчас подтверждённого публичного каталога товаров нет.") +
     '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">КАТАЛОГ</span><h2>Коллекция в разработке</h2></div><p>Демонстрационные макеты не являются товарами и не доступны для заказа. В публичном каталоге появятся только утверждённые владельцем позиции.</p></div>' +
     (publishedItems.length ? '<div class="site-cards">' + publishedItems.map(item => '<article class="site-card"><div class="site-card-body"><h3>' + escapeHtml(item.name) + '</h3><p>' + escapeHtml(item.notes || "") + '</p>' + (Number(item.price) > 0 ? '<strong class="big-price">' + currency(item.price, item.currency || "RUB") + '</strong>' : '<p>Стоимость уточняется</p>') + '</div></article>').join("") + '</div>' : '<div class="notice-panel"><h3>Пока без товаров и продаж</h3><p>Модели, фотографии, материалы, размеры, цены, наличие, способы оплаты и получения ещё не подтверждены. Заказы и оплата через сайт не принимаются.</p></div>') +
