@@ -266,46 +266,6 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       privacyClient.release();
     }
 
-    const privacyClient = await runtimePool.connect();
-    try {
-      await privacyClient.query("BEGIN");
-      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
-      const ownSafeEvents = await privacyClient.query(
-        "SELECT membership_event_id, membership_id, event_type, created_at FROM school.membership_lifecycle_events WHERE membership_id = $1",
-        [oldMembershipId]
-      );
-      assert.ok(ownSafeEvents.rowCount >= 2, "Parent may read safe event fields for their own pupil");
-      await assert.rejects(
-        privacyClient.query("SELECT reason FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
-        (error) => error.code === "42501",
-        "Parent must not SELECT internal lifecycle reason directly"
-      );
-      await assert.rejects(
-        privacyClient.query("SELECT actor_user_id, request_id FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
-        (error) => error.code === "42501",
-        "Parent must not SELECT actor or request identifiers directly"
-      );
-      const safeFunctionEvents = await privacyClient.query(
-        "SELECT * FROM school.get_membership_lifecycle_events($1)",
-        [oldMembershipId]
-      );
-      assert.ok(safeFunctionEvents.rowCount >= 2);
-      assert.ok(safeFunctionEvents.rows.every((event) =>
-        event.reason === null && event.actor_user_id === null && event.request_id === null
-      ), "Database function must null internal metadata for parent");
-      const crossMembershipEvents = await privacyClient.query(
-        "SELECT * FROM school.get_membership_lifecycle_events($1)",
-        [newMembershipId]
-      );
-      assert.equal(crossMembershipEvents.rowCount, 0, "Parent must not read another pupil's membership timeline");
-      await privacyClient.query("COMMIT");
-    } catch (error) {
-      try { await privacyClient.query("ROLLBACK"); } catch {}
-      throw error;
-    } finally {
-      privacyClient.release();
-    }
-
     const parentMemberships = await parentApp.inject({
       method: "GET", url: "/api/v1/me/group-memberships"
     });
