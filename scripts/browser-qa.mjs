@@ -129,7 +129,7 @@ async function runMembershipPortalChecks(browser, role) {
     assert.equal(lifecycleRequests[0].status, "paused");
     assert.equal(lifecycleRequests[0].reason, "Synthetic lifecycle QA");
     assert.equal(await page.locator(".server-membership-lifecycle").count(), 1, "Lifecycle refresh must replace, not duplicate, admin panels");
-    await page.waitForTimeout(100);
+    await page.getByText("Сверка по абонементам", { exact: true }).waitFor({ state: "visible" });
     const contentText = await page.locator("#server-workspace-content").innerText();
     assert.ok(contentText.includes("Сверка по абонементам"), "Reconciliation panel missing after lifecycle refresh; status: " + await page.locator("#server-workspace-message").innerText() + "; API paths: " + apiPaths.join(", "));
     assert.match(contentText, /12500/);
