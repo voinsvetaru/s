@@ -155,14 +155,28 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     assert.equal(alreadyReversed.statusCode, 409);
     assert.equal(alreadyReversed.json().error.code, "LEDGER_ALREADY_REVERSED");
 
-    const ledgerCounts = await ownerPool.query(
-      "SELECT count(*) FILTER (WHERE idempotency_key = $1)::integer AS same_key_count, " +
-      "count(*) FILTER (WHERE reverses_entry_id = $2)::integer AS same_source_reversals " +
-      "FROM school.membership_ledger_entries",
-      [ledgerPayload.idempotency_key, ledgerEntryId]
-    );
-    assert.equal(ledgerCounts.rows[0].same_key_count, 1);
-    assert.equal(ledgerCounts.rows[0].same_source_reversals, 1);
+    // The ledger enforces FORCE ROW LEVEL SECURITY, including for its table owner.
+    // Verify through the runtime role with the synthetic owner identity instead of
+    // querying through the migration connection, which intentionally has no read policy.
+    const ledgerCheckClient = await runtimePool.connect();
+    try {
+      await ledgerCheckClient.query("BEGIN");
+      await ledgerCheckClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      const ledgerCounts = await ledgerCheckClient.query(
+        "SELECT count(*) FILTER (WHERE idempotency_key = $1)::integer AS same_key_count, " +
+        "count(*) FILTER (WHERE reverses_entry_id = $2)::integer AS same_source_reversals " +
+        "FROM school.membership_ledger_entries",
+        [ledgerPayload.idempotency_key, ledgerEntryId]
+      );
+      assert.equal(ledgerCounts.rows[0].same_key_count, 1);
+      assert.equal(ledgerCounts.rows[0].same_source_reversals, 1);
+      await ledgerCheckClient.query("COMMIT");
+    } catch (error) {
+      await ledgerCheckClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      ledgerCheckClient.release();
+    }
 
     const client = await runtimePool.connect();
     try {
