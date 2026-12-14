@@ -91,3 +91,15 @@
 @media(min-width:761px){.server-admin-editable-record{align-items:center}.server-admin-inline-fields{flex:1 1 100%;padding-left:0}}
 
 .server-admin-form-note{margin:10px 0 0;color:#77766f;font-size:11px;line-height:1.45}
+
+
+.server-membership-lifecycle{padding-top:8px}
+.server-membership-lifecycle-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.server-membership-lifecycle-card{min-width:0;padding:16px;background:#fff;border:1px solid #e5e1d8;border-radius:13px}
+.server-membership-lifecycle-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.server-membership-lifecycle-heading b{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.server-membership-period{margin:10px 0;color:#77766f;font-size:12px}
+.server-membership-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.server-membership-actions button{min-height:34px}
+.server-membership-actions button:disabled{opacity:.55;cursor:wait}
+@media(max-width:760px){.server-membership-lifecycle-list{grid-template-columns:1fr}.server-membership-lifecycle-card{padding:14px}}
