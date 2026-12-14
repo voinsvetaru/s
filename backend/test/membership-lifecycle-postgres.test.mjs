@@ -415,22 +415,22 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       assert.ok(parentLedgerRows.rowCount > 0, "Parent may read safe ledger facts for linked pupil");
       assert.ok(parentLedgerRows.rows.every((entry) => entry.pupil_id === pupilId),
         "Parent ledger rows must remain restricted to linked pupil");
-      await privacyClient.query("SAVEPOINT privacy_denied_3");
+      await financePrivacyClient.query("SAVEPOINT privacy_denied_3");
       await assert.rejects(
         financePrivacyClient.query("SELECT idempotency_key FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
         (error) => error.code === "42501",
         "Parent must not read ledger idempotency keys directly"
       );
-      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_3");
-      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_3");
-      await privacyClient.query("SAVEPOINT privacy_denied_4");
+      await financePrivacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_3");
+      await financePrivacyClient.query("RELEASE SAVEPOINT privacy_denied_3");
+      await financePrivacyClient.query("SAVEPOINT privacy_denied_4");
       await assert.rejects(
         financePrivacyClient.query("SELECT external_reference, description, created_by_user_id FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
         (error) => error.code === "42501",
         "Parent must not read internal ledger references, descriptions or creator identity"
       );
-      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_4");
-      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_4");
+      await financePrivacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_4");
+      await financePrivacyClient.query("RELEASE SAVEPOINT privacy_denied_4");
       const parentAdminLookup = await financePrivacyClient.query(
         "SELECT * FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
         [ledgerPayloadKeyForPrivacy]
