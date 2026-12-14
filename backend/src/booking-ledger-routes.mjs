@@ -320,12 +320,12 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, external_reference, idempotency_key, description, created_by_user_id) " +
         "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) " +
         "ON CONFLICT (idempotency_key) DO NOTHING " +
-        "RETURNING ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, created_at",
+        "RETURNING ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, created_at",
         [request.body.membership_id, request.body.pupil_id, request.body.entry_type, request.body.amount_minor, request.body.currency, request.body.effective_at, request.body.external_reference || null, request.body.idempotency_key, request.body.description?.trim() || null, identity.id]
       );
       if (!result.rowCount) {
         const existing = await client.query(
-          "SELECT ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, external_reference, description FROM school.membership_ledger_entries WHERE idempotency_key = $1",
+          "SELECT ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, external_reference, description FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
           [request.body.idempotency_key]
         );
         if (!existing.rowCount) throw new BookingLedgerError(409, "IDEMPOTENCY_CONFLICT", "Ключ идемпотентности уже использован.");
@@ -375,7 +375,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       );
       const original = await client.query(
         "SELECT ledger_entry_id, membership_id, pupil_id, amount_minor, currency, entry_type " +
-        "FROM school.membership_ledger_entries WHERE ledger_entry_id = $1",
+        "FROM school.admin_membership_ledger_lookup($1, NULL, NULL)",
         [request.params.entryId]
       );
       if (!original.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Финансовая запись не найдена.");
@@ -383,7 +383,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       const key = request.body.idempotency_key;
       const row = original.rows[0];
       const prior = await client.query(
-        "SELECT ledger_entry_id, reverses_entry_id, amount_minor, currency, effective_at, description FROM school.membership_ledger_entries WHERE idempotency_key = $1",
+        "SELECT ledger_entry_id, reverses_entry_id, amount_minor, currency, effective_at, description FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
         [key]
       );
       if (prior.rowCount) {
@@ -397,7 +397,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         return { item: priorReversal, duplicate: true };
       }
       const alreadyReversed = await client.query(
-        "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE reverses_entry_id = $1",
+        "SELECT ledger_entry_id FROM school.admin_membership_ledger_lookup(NULL, NULL, $1)",
         [row.ledger_entry_id]
       );
       if (alreadyReversed.rowCount) throw new BookingLedgerError(409, "LEDGER_ALREADY_REVERSED", "Для этой операции уже существует сторно.");
