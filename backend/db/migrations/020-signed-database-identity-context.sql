@@ -58,7 +58,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  v_now := floor(extract(epoch FROM now()))::bigint;
+  v_now := floor(extract(epoch FROM clock_timestamp()))::bigint;
   IF v_issued::bigint > v_now + 30 OR v_issued::bigint < v_now - 120 THEN
     RETURN NULL;
   END IF;
@@ -170,10 +170,10 @@ $rewrite_policies$;
 CREATE OR REPLACE FUNCTION school.has_school_role(role_names text[])
 RETURNS boolean
 LANGUAGE sql
-STABLE
+VOLATILE
 SECURITY INVOKER
 SET search_path = pg_catalog, school, pg_temp
-AS $$
+AS $
   SELECT EXISTS (
     SELECT 1
       FROM school.user_role_assignments ura
@@ -322,7 +322,7 @@ RETURNS TABLE (
   request_id text
 )
 LANGUAGE sql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_catalog, school, pg_temp
 AS $fn$
@@ -362,6 +362,11 @@ ALTER FUNCTION school.get_membership_lifecycle_events(uuid) OWNER TO school_owne
 REVOKE ALL ON FUNCTION school.get_membership_lifecycle_events(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION school.get_membership_lifecycle_events(uuid) TO school_runtime;
 
+-- Identity checks are time-sensitive; callers must not be planner-cached as STABLE.
+ALTER FUNCTION school.active_membership_targets(uuid, uuid) VOLATILE;
+ALTER FUNCTION school.has_active_auth_email(text) VOLATILE;
+ALTER FUNCTION school.admin_membership_ledger_lookup(uuid, uuid, uuid) VOLATILE;
+
 -- Fail migration if any live policy still trusts the raw GUC.
 DO $assert_policy_rewrite$
 DECLARE
@@ -378,6 +383,15 @@ BEGIN
       RAISE EXCEPTION 'Unconverted raw app.user_id policy remains: %.%', p.polrelid::regclass, p.polname;
     END IF;
   END LOOP;
+  IF EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'school'
+       AND position('current_setting(''app.user_id''' in p.prosrc) > 0
+  ) THEN
+    RAISE EXCEPTION 'A school function still reads raw app.user_id';
+  END IF;
 END;
 $assert_policy_rewrite$;
 
