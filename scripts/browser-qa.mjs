@@ -34,6 +34,7 @@ async function runMembershipPortalChecks(browser, role) {
   let signedIn = false;
   let membershipStatus = "active";
   const lifecycleRequests = [];
+  const apiPaths = [];
   const membership = (id, status, effectiveStatus) => ({
     group_membership_id: id, pupil_id: pupilId, group_id: groupId,
     display_name: "Синтетический ученик", group_name: "Тестовая группа",
@@ -48,6 +49,7 @@ async function runMembershipPortalChecks(browser, role) {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
+    apiPaths.push(path);
     const method = request.method();
     const json = (status, body) => route.fulfill({
       status, contentType: "application/json", body: JSON.stringify(body)
@@ -127,7 +129,10 @@ async function runMembershipPortalChecks(browser, role) {
     assert.equal(lifecycleRequests[0].status, "paused");
     assert.equal(lifecycleRequests[0].reason, "Synthetic lifecycle QA");
     assert.equal(await page.locator(".server-membership-lifecycle").count(), 1, "Lifecycle refresh must replace, not duplicate, admin panels");
-    assert.match(await page.locator("#server-workspace-content").innerText(), /12500/);
+    await page.waitForTimeout(100);
+    const contentText = await page.locator("#server-workspace-content").innerText();
+    assert.ok(contentText.includes("Сверка по абонементам"), "Reconciliation panel missing after lifecycle refresh; status: " + await page.locator("#server-workspace-message").innerText() + "; API paths: " + apiPaths.join(", "));
+    assert.match(contentText, /12500/);
   }
   await page.close();
   return role + " membership portal: PASS";
