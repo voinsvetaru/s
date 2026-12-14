@@ -146,7 +146,7 @@ test("authenticated invitee accepts using the session email and token hash", asy
     url: "/api/v1/invitations/accept",
     payload: { token }
   });
-  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.statusCode, 200, response.body + " calls=" + JSON.stringify(pool.calls));
   assert.deepEqual(response.json(), { accepted: true, invitation_id: invitationId, role: "parent" });
   const accept = pool.calls.find((call) => call.q.includes("school.accept_user_invitation"));
   assert.deepEqual(accept.params.slice(0, 3), [
