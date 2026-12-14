@@ -122,7 +122,7 @@ async function runMembershipPortalChecks(browser, role) {
     assert.equal(await page.locator('[data-membership-id="' + expiredMembershipId + '"][data-membership-action="pause"]').count(), 0);
     page.on("dialog", dialog => dialog.accept("Synthetic lifecycle QA"));
     await page.locator('[data-membership-id="' + membershipId + '"][data-membership-action="pause"]').click();
-    await page.waitForFunction(() => document.querySelector('[data-membership-id="' + membershipId + '"][data-membership-action="resume"]') !== null);
+    await page.waitForFunction((id) => document.querySelector('[data-membership-id="' + id + '"][data-membership-action="resume"]') !== null, membershipId);
     assert.equal(lifecycleRequests.length, 1);
     assert.equal(lifecycleRequests[0].status, "paused");
     assert.equal(lifecycleRequests[0].reason, "Synthetic lifecycle QA");
