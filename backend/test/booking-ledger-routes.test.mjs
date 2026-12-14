@@ -15,6 +15,8 @@ function harness({ role = "owner", capacity = 2, confirmed = 0, membershipStatus
     async query(sql, params = []) {
       const q = String(sql).replace(/\s+/g, " ").trim();
       calls.push({ sql: q, params });
+      if (q.includes("SELECT pg_current_xact_id()::text AS transaction_id")) return { rowCount: 1, rows: [{ transaction_id: "424242" }] };
+      if (q.includes("set_config('app.identity_user_b64'")) return { rowCount: 1, rows: [{}] };
       if (q === "SELECT role FROM school.user_role_assignments WHERE user_id = $1 AND scope_type = 'school' AND revoked_at IS NULL ORDER BY role") {
         return { rowCount: 1, rows: [{ role }] };
       }
