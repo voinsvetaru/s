@@ -115,7 +115,7 @@ test("signed database identity rejects forged, tampered, expired and replayed co
 
     const rawFunctions = await operatorPool.query(
       "SELECT count(*)::int AS count FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace " +
-      "WHERE n.nspname = 'school' AND p.prosrc LIKE '%current_setting(''app.user_id''' 
+      "WHERE n.nspname = 'school' AND position('app.user_id' in p.prosrc) > 0"
     );
     assert.equal(rawFunctions.rows[0].count, 0, "No school function may read raw app.user_id");
 
