@@ -385,10 +385,10 @@ BEGIN
   END LOOP;
   IF EXISTS (
     SELECT 1
-      FROM pg_proc p
-      JOIN pg_namespace n ON n.oid = p.pronamespace
+      FROM pg_proc fp
+      JOIN pg_namespace n ON n.oid = fp.pronamespace
      WHERE n.nspname = 'school'
-       AND position('current_setting(''app.user_id''' in p.prosrc) > 0
+       AND position('current_setting(''app.user_id''' in fp.prosrc) > 0
   ) THEN
     RAISE EXCEPTION 'A school function still reads raw app.user_id';
   END IF;
