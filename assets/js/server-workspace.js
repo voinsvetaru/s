@@ -690,15 +690,14 @@ function renderMembershipLifecyclePanel(content, memberships) {
       actions.append(button);
     };
     const status = membership.status;
-    if (status === "active") addAction("pause", "Приостановить");
-    if (status === "paused") addAction("resume", "Возобновить");
-    if (["active", "paused"].includes(status)) {
+    const expired = membership.effective_status === "expired";
+    if (!expired && status === "active") addAction("pause", "Приостановить");
+    if (!expired && status === "paused") addAction("resume", "Возобновить");
+    if (!expired && ["active", "paused"].includes(status)) {
       addAction("complete", "Завершить");
       addAction("cancel", "Отменить");
     }
-    if (["completed", "cancelled"].includes(status) || membership.effective_status === "expired") {
-      addAction("renew", "Оформить продление");
-    }
+    if (["completed", "cancelled"].includes(status) || expired) addAction("renew", "Оформить продление");
     card.append(actions);
     list.append(card);
   }
