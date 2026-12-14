@@ -248,6 +248,11 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       );
       assert.equal(ledgerKeyCount.rows[0].total, 1);
       assert.equal(ledgerReversalCount.rows[0].total, 1);
+      await assert.rejects(
+        ledgerCheckClient.query("SELECT idempotency_key FROM school.membership_ledger_entries WHERE ledger_entry_id = $1", [ledgerEntryId]),
+        (error) => error.code === "42501",
+        "Runtime must not directly read ledger idempotency keys"
+      );
       await ledgerCheckClient.query("COMMIT");
     } catch (error) {
       await ledgerCheckClient.query("ROLLBACK");
