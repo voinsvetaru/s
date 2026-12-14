@@ -138,6 +138,20 @@ test("signed database identity rejects forged, tampered, expired and replayed co
     );
     await client.query("COMMIT");
 
+    const keyPrivileges = await operatorPool.query(
+      "SELECT " +
+      "has_table_privilege('school_runtime', 'school.identity_context_key', 'SELECT') AS can_select, " +
+      "has_table_privilege('school_runtime', 'school.identity_context_key', 'INSERT') AS can_insert, " +
+      "has_table_privilege('school_runtime', 'school.identity_context_key', 'UPDATE') AS can_update, " +
+      "has_table_privilege('school_runtime', 'school.identity_context_key', 'DELETE') AS can_delete"
+    );
+    assert.deepEqual(keyPrivileges.rows[0], {
+      can_select: false,
+      can_insert: false,
+      can_update: false,
+      can_delete: false
+    });
+
     const catalog = await operatorPool.query(
       "SELECT p.prosecdef, pg_get_userbyid(p.proowner) AS owner, p.proconfig, " +
       "EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_execute " +
