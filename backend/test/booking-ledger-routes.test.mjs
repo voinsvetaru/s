@@ -38,7 +38,7 @@ function harness({ role = "owner", capacity = 2, confirmed = 0, membershipStatus
         return { rowCount: 1, rows: [{ session_booking_id: bookingId }] };
       }
       if (q.includes("UPDATE school.group_sessions SET capacity")) return { rowCount: 1, rows: [{ session_id: sessionId, capacity: params[0] }] };
-      if (q.includes("FROM school.membership_ledger_entries WHERE ledger_entry_id = $1 FOR UPDATE")) {
+      if (q.includes("FROM school.membership_ledger_entries WHERE ledger_entry_id = $1")) {
         return { rowCount: 1, rows: [{ ledger_entry_id: ledgerId, membership_id: membershipId, pupil_id: pupilId, amount_minor: "2500", currency: "RUB", entry_type: "payment" }] };
       }
       if (q.includes("FROM school.membership_ledger_entries WHERE idempotency_key = $1")) return { rowCount: 0, rows: [] };
@@ -167,6 +167,8 @@ test("ledger reversal appends a compensating row and never updates the source", 
   });
   assert.equal(response.statusCode, 201, response.body);
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO school.membership_ledger_entries")));
+  assert.ok(calls.some((call) => call.sql.includes("pg_advisory_xact_lock")), "reversal must serialize by transaction advisory lock without requiring UPDATE privilege");
+  assert.equal(calls.some((call) => call.sql.includes("FROM school.membership_ledger_entries WHERE ledger_entry_id = $1 FOR UPDATE")), false, "append-only ledger reversal must not request UPDATE row-lock privileges");
   assert.equal(calls.some((call) => /UPDATE school\.membership_ledger_entries|DELETE FROM school\.membership_ledger_entries/.test(call.sql)), false);
   assert.ok(calls.some((call) => call.params[1] === "membership_ledger.entry_reversed"));
   await app.close();
