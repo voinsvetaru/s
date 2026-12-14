@@ -930,9 +930,10 @@ async function submitAdminSchoolForm(form, api, message, content) {
 }
 
 async function loadBookingLedgerPanel(content, api) {
-  const [bookings, ledger, sessions, memberships] = await Promise.all([
+  const [bookings, ledger, sessions, memberships, reconciliation] = await Promise.all([
     api("/api/v1/me/session-bookings"), api("/api/v1/me/membership-ledger"),
-    api("/api/v1/me/sessions"), api("/api/v1/me/group-memberships")
+    api("/api/v1/me/sessions"), api("/api/v1/me/group-memberships"),
+    api("/api/v1/admin/membership-ledger/reconciliation")
   ]);
   const section = createNode("section", "server-role-section server-booking-admin");
   section.append(createNode("h2", "", "Записи на занятия и вместимость"));
@@ -1000,6 +1001,34 @@ async function loadBookingLedgerPanel(content, api) {
   });
   appendDataTable(finance, "Операции (только добавление)", ["Тип", "Сумма", "Дата", "Описание", "Действие"], ledgerRows, "Финансовых записей пока нет.");
   content.append(finance);
+
+  const reconciliationSection = createNode("section", "server-role-section server-ledger-reconciliation");
+  reconciliationSection.append(createNode("h2", "", "Сверка по абонементам"));
+  reconciliationSection.append(createNode("p", "server-admin-description",
+    reconciliation.balance_note || "Кандидатный баланс предварительный; валюты не объединяются."));
+  const reconciliationRows = (reconciliation.items || []).map((item) => [
+    item.display_name || "Ученик",
+    item.group_name || "Группа",
+    item.effective_status || item.status,
+    item.currency || "Нет операций",
+    item.entry_count ?? 0,
+    item.charges_minor ?? 0,
+    item.payments_minor ?? 0,
+    item.credits_minor ?? 0,
+    item.refunds_minor ?? 0,
+    item.adjustments_minor ?? 0,
+    item.reversal_effect_minor ?? 0,
+    item.candidate_balance_minor ?? "—",
+    item.needs_review ? "Проверить корректировки" : "—"
+  ]);
+  appendDataTable(
+    reconciliationSection,
+    "Предварительные суммы в минимальных единицах валюты (без конвертации)",
+    ["Ученик", "Группа", "Статус", "Валюта", "Операций", "Начисления", "Платежи", "Кредиты", "Возвраты", "Корректировки", "Сторно", "Кандидатный остаток", "Контроль"],
+    reconciliationRows,
+    "Нет записей для сверки."
+  );
+  content.append(reconciliationSection);
 }
 
 async function loadWorkspace(root, api) {
