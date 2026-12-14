@@ -617,6 +617,9 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       if (startsOn && endsOn && endsOn < startsOn) {
         throw new SchoolAccessError(400, "INVALID_DATE_RANGE", "Дата окончания раньше даты начала.");
       }
+      if (["active", "paused"].includes(nextStatus) && endsOn && endsOn < todayInMoscow()) {
+        throw new SchoolAccessError(409, "MEMBERSHIP_EXPIRED", "Истёкшее членство нельзя возобновить или оставить действующим. Продлите его или завершите/отмените.");
+      }
       const oldStartsOn = dateOnlyFromDatabase(before.starts_on);
       const oldEndsOn = dateOnlyFromDatabase(before.ends_on);
       const changedDates = startsOn !== oldStartsOn || endsOn !== oldEndsOn;
@@ -695,7 +698,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       const before = current.rows[0];
       const oldStartsOn = dateOnlyFromDatabase(before.starts_on);
       const oldEndsOn = dateOnlyFromDatabase(before.ends_on);
-      const expired = before.status === "active" && oldEndsOn !== null && oldEndsOn < todayInMoscow();
+      const expired = ["active", "paused"].includes(before.status) && oldEndsOn !== null && oldEndsOn < todayInMoscow();
       if (!["completed", "cancelled"].includes(before.status) && !expired) {
         throw new SchoolAccessError(409, "MEMBERSHIP_NOT_RENEWABLE", "Продлить можно только завершённое, отменённое или истёкшее членство. Приостановленное сначала возобновите или завершите.");
       }
@@ -713,7 +716,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         await appendMembershipLifecycleEvent(client, {
           membershipId: before.group_membership_id,
           eventType: "expired",
-          oldStatus: "active",
+          oldStatus: before.status,
           newStatus: "completed",
           oldStartsOn,
           newStartsOn: oldStartsOn,
@@ -778,7 +781,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       }
       const result = await client.query(
         "SELECT gm.group_membership_id, gm.group_id, g.group_name, gm.pupil_id, p.display_name, " +
-        "gm.status, CASE WHEN gm.status = 'active' AND gm.ends_on IS NOT NULL " +
+        "gm.status, CASE WHEN gm.status IN ('active', 'paused') AND gm.ends_on IS NOT NULL " +
         "AND gm.ends_on < (now() AT TIME ZONE 'Europe/Moscow')::date THEN 'expired' ELSE gm.status END AS effective_status, " +
         "gm.starts_on, gm.ends_on, lp.currency, COALESCE(lp.entry_count, 0) AS entry_count, " +
         "lp.charges_minor, lp.payments_minor, lp.credits_minor, lp.refunds_minor, lp.adjustments_minor, " +
@@ -912,7 +915,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
         "SELECT gm.group_id, gm.pupil_id, p.display_name, p.status AS pupil_status, " +
-        "gm.status AS membership_status, CASE WHEN gm.status = 'active' AND gm.ends_on IS NOT NULL " +
+        "gm.status AS membership_status, CASE WHEN gm.status IN ('active', 'paused') AND gm.ends_on IS NOT NULL " +
         "AND gm.ends_on < (now() AT TIME ZONE 'Europe/Moscow')::date THEN 'expired' ELSE gm.status END AS effective_membership_status, " +
         "gm.starts_on, gm.ends_on " +
         "FROM school.group_memberships gm " +
@@ -938,7 +941,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     withSchoolIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
         "SELECT gm.group_membership_id, gm.group_id, gm.pupil_id, " +
-        "g.group_name, p.display_name, gm.status, CASE WHEN gm.status = 'active' AND gm.ends_on IS NOT NULL " +
+        "g.group_name, p.display_name, gm.status, CASE WHEN gm.status IN ('active', 'paused') AND gm.ends_on IS NOT NULL " +
         "AND gm.ends_on < (now() AT TIME ZONE 'Europe/Moscow')::date THEN 'expired' ELSE gm.status END AS effective_status, " +
         "gm.starts_on, gm.ends_on " +
         "FROM school.group_memberships gm " +
