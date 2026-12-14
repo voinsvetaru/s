@@ -75,11 +75,11 @@ Role revocation is a separate operator-only action; it is not exposed as an HTTP
 npm run user:revoke-role
 ```
 
-The CLI requires the acting school owner's Better Auth user ID, the exact UUID of the target active school-wide role assignment, and the confirmation phrase `REVOKE SCHOOL ROLE`. Use an assignment ID obtained from a trusted operator review; do not guess or derive it from a person's email.
+The CLI requires an operator-entered Better Auth user ID for the acting owner, the exact UUID of the target active school-wide role assignment, and the confirmation phrase `REVOKE SCHOOL ROLE`. Use an assignment ID obtained from a trusted operator review; do not guess or derive it from a person's email. The command verifies that the supplied ID currently has an active, non-banned school-owner assignment. It does not independently authenticate the human at the terminal against a Better Auth login/session; the actor ID is an operator-supplied audit attribution. Verify the owner's identity out-of-band. Do not use this workflow in production until actor approval is bound to an authenticated owner session.
 
 Safety properties:
 - Requires database identity `school_owner`; rejects SUPERUSER and BYPASSRLS.
-- Only an active school `owner` can authorize the operation; admin is not sufficient.
+- The supplied actor ID must resolve to an active, non-banned school `owner` assignment; admin is not sufficient. This is a trusted-operator check, not interactive human authentication.
 - The actor cannot revoke their own role through this workflow.
 - Locks active owner assignments in a transaction and refuses the last-owner state as a second safety check.
 - Revokes only the selected active school-wide assignment; historical row is retained with `revoked_at`.
