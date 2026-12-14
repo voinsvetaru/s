@@ -66,6 +66,48 @@ Important separation:
 - Parent/trainer/student data scope comes from family/pupil/group relationship rows and database RLS, never from the internal Better Auth role.
 - `auth-operator.mjs` is used only by the CLI and schema migration; the public API imports `auth.mjs` without the Admin plugin.
 
+
+## Controlled school-role revocation (Windows PowerShell)
+
+Role revocation is a separate operator-only action; it is not exposed as an HTTP endpoint. From `backend/`, with the local `MIGRATION_DATABASE_URL` configured for the dedicated non-superuser `school_owner` role:
+
+```powershell
+npm run user:revoke-role
+```
+
+The CLI requires an operator-entered Better Auth user ID for the acting owner, the exact UUID of the target active school-wide role assignment, and the confirmation phrase `REVOKE SCHOOL ROLE`. Use an assignment ID obtained from a trusted operator review; do not guess or derive it from a person's email. The command verifies that the supplied ID currently has an active, non-banned school-owner assignment. It does not independently authenticate the human at the terminal against a Better Auth login/session; the actor ID is an operator-supplied audit attribution. Verify the owner's identity out-of-band. Do not use this workflow in production until actor approval is bound to an authenticated owner session.
+
+Safety properties:
+- Requires database identity `school_owner`; rejects SUPERUSER and BYPASSRLS.
+- The supplied actor ID must resolve to an active, non-banned school `owner` assignment; admin is not sufficient. This is a trusted-operator check, not interactive human authentication.
+- The actor cannot revoke their own role through this workflow.
+- Locks active owner assignments in a transaction and refuses the last-owner state as a second safety check.
+- Revokes only the selected active school-wide assignment; historical row is retained with `revoked_at`.
+- Appends the audit event in the same transaction; audit failure rolls back the role change.
+- No Auth account is banned/deleted, no relationship row is removed, and no email or invitation is sent.
+- Re-running against an already revoked/missing assignment fails closed without a duplicate audit event.
+
+This is a controlled access revocation tool, not an account deletion or relationship-cleanup workflow. Review the target assignment and business context before execution. Never run it against production until production credentials, owner identity, backup/restore and an explicit operational approval are independently verified.
+
+## Provider-neutral invitations (email delivery disabled)
+
+Invitations are role grants for an **existing, active Better Auth account**. Self-signup remains disabled; this API does not create accounts and does not send email.
+
+API:
+- `GET /api/v1/admin/invitations` — owner/admin list of the latest 100 invitations with computed `pending`, `accepted`, `revoked` or `expired` status. Token hashes are never returned.
+- `POST /api/v1/admin/invitations` — create an invitation. Owner/admin may invite parent, trainer or student; only owner may invite admin/owner. Parent requires an active family, trainer an active group, student an active pupil. Expiry is 1–168 hours (default 168).
+- `PATCH /api/v1/admin/invitations/:invitationId/revoke` — revoke a pending invitation.
+- `POST /api/v1/invitations/accept` — authenticated invitee submits the token. The signed-in account email must match the invitation email.
+
+Security and lifecycle:
+- 32 random bytes per token; only SHA-256 hash is stored.
+- Raw token is returned once at creation and is not written to audit logs.
+- Token is single-use, expires, and can be revoked.
+- Acceptance rechecks that the inviter still has an active, non-banned role allowed to issue that invitation and that the invitee account is active and email-matched.
+- Role assignment, family/trainer/student relationship, invitation acceptance and audit event commit atomically.
+- Concurrent duplicate invitations are serialized by an advisory transaction lock.
+- No SMTP/provider adapter is called. API response explicitly marks delivery as not sent; use a separately approved secure handoff. No invitation UI is included yet.
+
 ## Database identities and migration rules
 
 - `postgres` is used only during local Docker/CI bootstrap. The HTTP service never connects as this built-in superuser.
@@ -164,3 +206,24 @@ Implementation SHA `143de6c5aedae43f6caa5332305ff2b020578d3d` passed all push an
 - Browser/mobile/accessibility PR #48928381577 — SUCCESS.
 
 A subsequent documentation-only update records this result in `docs/PASS-8-BOOKING-LEDGER.md`. Recheck all applicable workflows on the current PR head before merge. PR remains Draft and no deployment is authorized.
+
+
+## Identity lifecycle — read-only orphan-account reconciliation
+
+The operator-only report checks Auth users that have no active school-wide role assignment. It separately flags accounts that still have an active family/trainer/student relationship without an active role, because that is a consistency issue requiring manual investigation.
+
+From `backend/` in PowerShell, with the local `MIGRATION_DATABASE_URL` configured for the dedicated non-superuser `school_owner` role:
+
+```powershell
+npm run user:reconcile-report
+```
+
+Safety properties:
+- Read-only SQL only; no account is banned, deleted, invited, or granted a role.
+- Requires database identity `school_owner` and rejects SUPERUSER/BYPASSRLS.
+- E-mail local parts are masked in the report.
+- Accounts younger than 24 hours are classified as recent; older unassigned accounts are flagged stale.
+- Relationship-without-role inconsistencies are highlighted independently of age.
+- Every result requires human review. Never automatically grant roles based on an orphan report.
+
+This command is an operator diagnostic, not an invitation or recovery delivery workflow. Email and MFA remain disabled pending provider and policy approval.
