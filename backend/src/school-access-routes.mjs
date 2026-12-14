@@ -886,6 +886,10 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         throw new SchoolAccessError(404, "ACCOUNT_NOT_FOUND", "Активная учётная запись с таким e-mail не найдена.");
       }
 
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtext($1))",
+        [email + ":" + role + ":" + targetType + ":" + (targetId || "school")]
+      );
       const duplicate = await client.query(
         "SELECT invitation_id FROM school.user_invitations " +
         "WHERE lower(email) = $1 AND role = $2 AND target_type = $3 " +
