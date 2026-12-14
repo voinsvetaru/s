@@ -46,6 +46,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
   const password = randomBytes(32).toString("base64url");
   const groupId = randomUUID();
   const pupilId = randomUUID();
+  const concurrentPupilId = randomUUID();
   const familyId = randomUUID();
   const createdUsers = [];
 
@@ -72,8 +73,8 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     [groupId]
   );
   await operatorPool.query(
-    "INSERT INTO school.pupils (pupil_id, display_name, status) VALUES ($1, 'Synthetic membership pupil', 'active')",
-    [pupilId]
+    "INSERT INTO school.pupils (pupil_id, display_name, status) VALUES ($1, 'Synthetic membership pupil', 'active'), ($2, 'Synthetic concurrent pupil', 'active')",
+    [pupilId, concurrentPupilId]
   );
   await operatorPool.query(
     "INSERT INTO school.families (family_id, family_label, status) VALUES ($1, 'Synthetic membership family', 'active')",
@@ -101,18 +102,45 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(create.statusCode, 201, create.body);
     const oldMembershipId = create.json().item.group_membership_id;
 
+    // Concurrent attempts to create the same current membership must never produce
+    // two active rows or leak a PostgreSQL unique-constraint error as HTTP 500.
+    const concurrentCreates = await Promise.all([1, 2].map(() => ownerApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-memberships",
+      payload: { group_id: groupId, pupil_id: concurrentPupilId, starts_on: todayMoscow(), ends_on: addDays(todayMoscow(), 90) }
+    })));
+    assert.equal(concurrentCreates.filter((response) => response.statusCode === 201).length, 1,
+      "exactly one concurrent create may succeed; responses=" + JSON.stringify(concurrentCreates.map((response) => ({ status: response.statusCode, body: response.body }))));
+    const createConflict = concurrentCreates.find((response) => response.statusCode === 409);
+    assert.equal(createConflict?.json().error.code, "MEMBERSHIP_ALREADY_CURRENT");
+    const concurrentCreateCount = await operatorPool.query(
+      "SELECT count(*)::integer AS total FROM school.group_memberships WHERE group_id = $1 AND pupil_id = $2 AND status IN ('active', 'paused')",
+      [groupId, concurrentPupilId]
+    );
+    assert.equal(concurrentCreateCount.rows[0].total, 1);
+
     const myMemberships = await ownerApp.inject({ method: "GET", url: "/api/v1/me/group-memberships" });
     assert.equal(myMemberships.statusCode, 200, myMemberships.body);
     assert.equal(myMemberships.json().items.find((item) => item.group_membership_id === oldMembershipId)?.effective_status, "expired");
 
-    const renew = await ownerApp.inject({
+    const renewalPayload = { starts_on: todayMoscow(), ends_on: addDays(todayMoscow(), 180), reason: "Synthetic concurrent renewal" };
+    const renewalAttempts = await Promise.all([1, 2].map(() => ownerApp.inject({
       method: "POST",
       url: "/api/v1/admin/group-memberships/" + oldMembershipId + "/renew",
-      payload: { starts_on: todayMoscow(), ends_on: addDays(todayMoscow(), 180), reason: "Synthetic renewal" }
-    });
-    assert.equal(renew.statusCode, 201, renew.body);
+      payload: renewalPayload
+    })));
+    assert.equal(renewalAttempts.filter((response) => response.statusCode === 201).length, 1,
+      "exactly one concurrent renewal may succeed; responses=" + JSON.stringify(renewalAttempts.map((response) => ({ status: response.statusCode, body: response.body }))));
+    const renewalConflict = renewalAttempts.find((response) => response.statusCode === 409);
+    assert.equal(renewalConflict?.json().error.code, "MEMBERSHIP_ALREADY_CURRENT");
+    const renew = renewalAttempts.find((response) => response.statusCode === 201);
     const newMembershipId = renew.json().item.group_membership_id;
     assert.notEqual(newMembershipId, oldMembershipId);
+    const currentTerms = await operatorPool.query(
+      "SELECT count(*)::integer AS total FROM school.group_memberships WHERE group_id = $1 AND pupil_id = $2 AND status IN ('active', 'paused')",
+      [groupId, pupilId]
+    );
+    assert.equal(currentTerms.rows[0].total, 1, "concurrent renewal must leave exactly one current term");
 
     const pause = await ownerApp.inject({
       method: "PATCH", url: "/api/v1/admin/group-memberships/" + newMembershipId,
