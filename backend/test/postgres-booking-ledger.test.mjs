@@ -88,16 +88,81 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     assert.equal(successCount, 1, "exactly one confirmation may consume the only seat; responses=" + JSON.stringify(confirmations.map((response) => ({ status: response.statusCode, body: response.body }))));
     assert.equal(fullCount, 1, "the competing confirmation must receive SESSION_FULL");
 
-    const ledgerResponse = await app.inject({
+    const ledgerPayload = {
+      membership_id: membershipIds[0], pupil_id: pupilIds[0], entry_type: "payment",
+      amount_minor: 12500, currency: "RUB", effective_at: "2027-01-01T12:00:00+03:00",
+      external_reference: "synthetic-reference-1",
+      idempotency_key: randomUUID(), description: "Synthetic CI ledger row"
+    };
+    const ledgerCreates = await Promise.all([1, 2].map(() => app.inject({
+      method: "POST", url: "/api/v1/admin/membership-ledger-entries", payload: ledgerPayload
+    })));
+    assert.equal(ledgerCreates.filter((response) => response.statusCode === 201).length, 1,
+      "concurrent identical ledger writes must create one row; responses=" + JSON.stringify(ledgerCreates.map((response) => ({ status: response.statusCode, body: response.body }))));
+    const duplicateLedger = ledgerCreates.find((response) => response.statusCode === 200);
+    assert.equal(duplicateLedger?.json().duplicate, true);
+    ledgerEntryId = ledgerCreates.find((response) => response.statusCode === 201).json().item.ledger_entry_id;
+    const conflictingLedgerReplay = await app.inject({
       method: "POST", url: "/api/v1/admin/membership-ledger-entries",
-      payload: {
-        membership_id: membershipIds[0], pupil_id: pupilIds[0], entry_type: "payment",
-        amount_minor: 12500, currency: "RUB", effective_at: "2027-01-01T12:00:00+03:00",
-        idempotency_key: randomUUID(), description: "Synthetic CI ledger row"
-      }
+      payload: { ...ledgerPayload, amount_minor: 12501 }
     });
-    assert.equal(ledgerResponse.statusCode, 201, ledgerResponse.body);
-    ledgerEntryId = ledgerResponse.json().item.ledger_entry_id;
+    assert.equal(conflictingLedgerReplay.statusCode, 409);
+    assert.equal(conflictingLedgerReplay.json().error.code, "IDEMPOTENCY_CONFLICT");
+
+    const secondLedgerPayload = {
+      membership_id: membershipIds[1], pupil_id: pupilIds[1], entry_type: "charge",
+      amount_minor: 4000, currency: "RUB", effective_at: "2027-01-01T12:00:00+03:00",
+      idempotency_key: randomUUID(), description: "Synthetic reversal race A"
+    };
+    const thirdLedgerPayload = {
+      membership_id: membershipIds[1], pupil_id: pupilIds[1], entry_type: "credit",
+      amount_minor: 1500, currency: "RUB", effective_at: "2027-01-01T12:00:00+03:00",
+      idempotency_key: randomUUID(), description: "Synthetic reversal race B"
+    };
+    const [secondLedger, thirdLedger] = await Promise.all([secondLedgerPayload, thirdLedgerPayload].map((payload) =>
+      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries", payload })
+    ));
+    assert.equal(secondLedger.statusCode, 201, secondLedger.body);
+    assert.equal(thirdLedger.statusCode, 201, thirdLedger.body);
+    const secondLedgerId = secondLedger.json().item.ledger_entry_id;
+    const thirdLedgerId = thirdLedger.json().item.ledger_entry_id;
+
+    const sameSourceKey = randomUUID();
+    const sameSourceReversals = await Promise.all([1, 2].map(() => app.inject({
+      method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse",
+      payload: { idempotency_key: sameSourceKey }
+    })));
+    assert.equal(sameSourceReversals.filter((response) => response.statusCode === 201).length, 1,
+      "same-source concurrent reversal with one key must append once");
+    const duplicateReversal = sameSourceReversals.find((response) => response.statusCode === 200);
+    assert.equal(duplicateReversal?.json().duplicate, true);
+
+    const sharedReversalKey = randomUUID();
+    const crossSourceReversals = await Promise.all([
+      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + secondLedgerId + "/reverse", payload: { idempotency_key: sharedReversalKey } }),
+      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + thirdLedgerId + "/reverse", payload: { idempotency_key: sharedReversalKey } })
+    ]);
+    assert.equal(crossSourceReversals.filter((response) => response.statusCode === 201).length, 1,
+      "one idempotency key cannot reverse two different source entries");
+    const crossSourceConflict = crossSourceReversals.find((response) => response.statusCode === 409);
+    assert.equal(crossSourceConflict?.json().error.code, "IDEMPOTENCY_CONFLICT");
+
+    const secondReversalKey = randomUUID();
+    const alreadyReversed = await app.inject({
+      method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse",
+      payload: { idempotency_key: secondReversalKey }
+    });
+    assert.equal(alreadyReversed.statusCode, 409);
+    assert.equal(alreadyReversed.json().error.code, "LEDGER_ALREADY_REVERSED");
+
+    const ledgerCounts = await ownerPool.query(
+      "SELECT count(*) FILTER (WHERE idempotency_key = $1)::integer AS same_key_count, " +
+      "count(*) FILTER (WHERE reverses_entry_id = $2)::integer AS same_source_reversals " +
+      "FROM school.membership_ledger_entries",
+      [ledgerPayload.idempotency_key, ledgerEntryId]
+    );
+    assert.equal(ledgerCounts.rows[0].same_key_count, 1);
+    assert.equal(ledgerCounts.rows[0].same_source_reversals, 1);
 
     const client = await runtimePool.connect();
     try {
