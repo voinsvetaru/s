@@ -53,8 +53,10 @@ CREATE POLICY membership_lifecycle_events_read_scope ON school.membership_lifecy
   USING (
     school.has_school_role(ARRAY['owner', 'admin']::text[])
     OR EXISTS (
-      SELECT 1 FROM school.family_pupils fp
-       WHERE fp.pupil_id = membership_lifecycle_events.membership_id::uuid
+      SELECT 1
+        FROM school.group_memberships gm
+        JOIN school.family_pupils fp ON fp.pupil_id = gm.pupil_id
+       WHERE gm.group_membership_id = membership_lifecycle_events.membership_id
          AND fp.revoked_at IS NULL
     )
     OR EXISTS (
