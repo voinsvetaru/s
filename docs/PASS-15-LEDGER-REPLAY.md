@@ -28,4 +28,11 @@ No accounting sign rules were changed. The existing candidate balance remains ex
 
 ## Verification
 
-Pending CI on the Pass 15 head. Synthetic fixtures only; no migration, live financial data, merge or deployment.
+Final application head: `1f6b9287635d02f75fe28f5cb0b2ec01cdd3973f`.
+
+- Backend/RLS push CI `49363418711` — SUCCESS; 104 unit/API tests passed, 9 integration-only tests skipped in the unit phase, then PostgreSQL integration suite 113/113 passed with zero failures or skips.
+- Static/site CI `49363418697` — SUCCESS.
+- Browser/mobile/accessibility CI `49363418727` — SUCCESS: 14 public routes, 14 mobile routes, parent and owner portal flows, zero accessibility violations and zero page errors.
+- The browser test caught and drove a fix for stale duplicate ledger panels after reversal; the final head rebuilds the owner workspace after reversal.
+
+Synthetic fixtures and isolated PostgreSQL only; no migration, live financial data, merge or deployment.
