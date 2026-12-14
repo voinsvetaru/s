@@ -37,6 +37,11 @@ function isExactProductionOrigin(value) {
 export function assertProductionConfig() {
   if (config.nodeEnv !== "production") return;
   if (!config.databaseUrl || !config.authDatabaseUrl) throw new Error("DATABASE_URL and AUTH_DATABASE_URL are required.");
+  const identityKey = process.env.IDENTITY_CONTEXT_HMAC_KEY || "";
+  const decodedIdentityKey = Buffer.from(identityKey, "base64");
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(identityKey) || decodedIdentityKey.length !== 32 || decodedIdentityKey.toString("base64") !== identityKey) {
+    throw new Error("IDENTITY_CONTEXT_HMAC_KEY must be base64 for exactly 32 random bytes.");
+  }
   if (config.betterAuthSecret.length < 32 || config.betterAuthSecret.startsWith("LOCAL-ONLY-")) {
     throw new Error("BETTER_AUTH_SECRET must be a unique production secret of at least 32 characters.");
   }
