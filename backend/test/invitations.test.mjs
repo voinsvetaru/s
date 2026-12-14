@@ -26,7 +26,8 @@ function invitationPool({
   accountAllowed = true,
   duplicate = false,
   acceptResult = [{ invitation_id: invitationId, role: "parent" }],
-  acceptError = null
+  acceptError = null,
+  listRows = [{ invitation_id: invitationId, email, role: "parent", target_type: "family", target_id: familyId, status: "pending" }]
 } = {}) {
   const calls = [];
   const client = {
@@ -35,6 +36,9 @@ function invitationPool({
       calls.push({ q, params });
       if (q.includes("SELECT role FROM school.user_role_assignments")) {
         return { rowCount: roles.length, rows: roles.map((role) => ({ role })) };
+      }
+      if (q.includes("FROM school.user_invitations ORDER BY created_at DESC")) {
+        return { rowCount: listRows.length, rows: listRows };
       }
       if (q.includes("SELECT family_id FROM school.families")) {
         return { rowCount: 1, rows: [{ family_id: params[0] }] };
@@ -84,6 +88,24 @@ function invitationPool({
     async end() {}
   };
 }
+
+test("owner can list invitation states without exposing token hashes", async () => {
+  const pool = invitationPool({
+    roles: ["owner"],
+    listRows: [
+      { invitation_id: invitationId, email, role: "parent", target_type: "family", target_id: familyId, status: "pending" },
+      { invitation_id: randomUUID(), email: "other@example.invalid", role: "admin", target_type: "school", target_id: null, status: "accepted" }
+    ]
+  });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs("synthetic-owner-123456"), enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/api/v1/admin/invitations" });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.json().items.length, 2);
+  assert.equal(response.json().items[0].status, "pending");
+  assert.equal(response.json().items[1].status, "accepted");
+  assert.doesNotMatch(response.body, /token_hash/);
+  await app.close();
+});
 
 test("owner creates a pre-provisioned parent invitation; raw token is returned once and only hash is stored", async () => {
   const pool = invitationPool({ roles: ["owner"] });
