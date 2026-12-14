@@ -30,7 +30,9 @@ Connect the Pass 11 membership lifecycle API to the existing server-rendered wor
 
 - `assets/js/server-workspace.js`: family history rendering, event timeline loading, admin lifecycle panel and action handlers.
 - `assets/css/server-workspace.css`: responsive lifecycle cards and action layout.
-- `scripts/smoke-test.mjs`: static assertions for history endpoints, lifecycle UI wiring and provisional ledger reconciliation.
+- `scripts/smoke-test.mjs`: static assertions for history endpoints, lifecycle UI wiring, provisional ledger reconciliation, safe refresh and browser-QA workflow coverage.
+- `scripts/browser-qa.mjs`: synthetic Playwright tests for parent/student privacy rendering, admin lifecycle actions, expired-term action restrictions and reconciliation rendering.
+- `.github/workflows/browser-qa.yml`: now runs on this Pass 12 branch and PRs targeting the stacked Pass 11 branch.
 
 No new API route or database migration is introduced. No live records are changed by UI implementation.
 
@@ -45,4 +47,4 @@ No new API route or database migration is introduced. No live records are change
 
 ## Verification
 
-Static/site workflow run 49333885119 passed on the earlier UI-only head `c6700ff25634ad9abc8ad63601a0fb29487c79b5`. The subsequent reconciliation UI and its smoke assertions changed the branch head; CI must be rerun and verified for the final head. Browser/device QA is not claimed.
+Static/site and backend/RLS workflows passed on the reconciliation head `ecea481000cf70ea7e41eca45ae3a29ae54b0a35`. Subsequent QA hardening added refresh de-duplication and synthetic browser tests; the final head requires fresh CI. Browser/device QA is pending the new workflow run.
