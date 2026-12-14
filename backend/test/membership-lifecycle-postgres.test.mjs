@@ -62,11 +62,13 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
 
   const ownerId = await createUser("Synthetic membership owner", ownerEmail);
   const parentId = await createUser("Synthetic membership parent", parentEmail);
+  const studentId = await createUser("Synthetic membership student", "membership-student-" + suffix + "@example.invalid");
+  const trainerId = await createUser("Synthetic membership trainer", "membership-trainer-" + suffix + "@example.invalid");
 
   await operatorPool.query(
     "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) " +
-    "VALUES ($1, 'owner', 'school', 'ci-membership-fixture'), ($2, 'parent', 'school', 'ci-membership-fixture')",
-    [ownerId, parentId]
+    "VALUES ($1, 'owner', 'school', 'ci-membership-fixture'), ($2, 'parent', 'school', 'ci-membership-fixture'), ($3, 'student', 'school', 'ci-membership-fixture'), ($4, 'trainer', 'school', 'ci-membership-fixture')",
+    [ownerId, parentId, studentId, trainerId]
   );
   await operatorPool.query(
     "INSERT INTO school.training_groups (group_id, group_name, status) VALUES ($1, 'Synthetic membership group', 'active')",
@@ -88,10 +90,19 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES ($1, $2, 'child')",
     [familyId, pupilId]
   );
+  await operatorPool.query(
+    "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
+    [studentId, pupilId]
+  );
+  await operatorPool.query(
+    "INSERT INTO school.group_trainer_assignments (group_id, trainer_user_id) VALUES ($1, $2)",
+    [groupId, trainerId]
+  );
 
   const runtimePool = createPool(config.databaseUrl, { max: 4 });
   const ownerApp = await buildApp({ dbPool: runtimePool, authInstance: authAs(ownerId, ownerEmail), enableRateLimit: false });
   const parentApp = await buildApp({ dbPool: runtimePool, authInstance: authAs(parentId, parentEmail), enableRateLimit: false });
+  const studentApp = await buildApp({ dbPool: runtimePool, authInstance: authAs(studentId, "membership-student-" + suffix + "@example.invalid"), enableRateLimit: false });
 
   try {
     const create = await ownerApp.inject({
@@ -165,6 +176,8 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(oldEvents.statusCode, 200, oldEvents.body);
     assert.ok(oldEvents.json().items.some((event) => event.event_type === "expired"));
     assert.ok(oldEvents.json().items.some((event) => event.event_type === "renewed"));
+    assert.ok(oldEvents.json().items.some((event) => event.reason === "Synthetic concurrent renewal" && event.actor_user_id === ownerId && event.request_id),
+      "Owner must retain internal lifecycle audit details");
 
     // A linked parent must retain read access to historical membership and lifecycle events.
     const parentHistory = await parentApp.inject({
@@ -172,6 +185,95 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     });
     assert.equal(parentHistory.statusCode, 200, parentHistory.body);
     assert.ok(parentHistory.json().items.length >= 2);
+    assert.ok(parentHistory.json().items.every((event) =>
+      !("reason" in event) && !("actor_user_id" in event) && !("request_id" in event)
+    ), "Parent API timeline must omit internal lifecycle metadata");
+
+    const foreignMembershipResult = await operatorPool.query(
+      "SELECT group_membership_id FROM school.group_memberships WHERE pupil_id = $1 ORDER BY created_at LIMIT 1",
+      [concurrentPupilId]
+    );
+    assert.equal(foreignMembershipResult.rowCount, 1);
+    const foreignMembershipId = foreignMembershipResult.rows[0].group_membership_id;
+    const privacyClient = await runtimePool.connect();
+    try {
+      await privacyClient.query("BEGIN");
+      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      const ownSafeEvents = await privacyClient.query(
+        "SELECT membership_event_id, membership_id, event_type, created_at FROM school.membership_lifecycle_events WHERE membership_id = $1",
+        [oldMembershipId]
+      );
+      assert.ok(ownSafeEvents.rowCount >= 2, "Parent may read safe event fields for their own pupil");
+      await privacyClient.query("SAVEPOINT privacy_denied_0");
+      await assert.rejects(
+        privacyClient.query("SELECT reason FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
+        (error) => error.code === "42501",
+        "Parent must not SELECT internal lifecycle reason directly"
+      );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_0");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_0");
+      await privacyClient.query("SAVEPOINT privacy_denied_1");
+      await assert.rejects(
+        privacyClient.query("SELECT actor_user_id, request_id FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
+        (error) => error.code === "42501",
+        "Parent must not SELECT actor or request identifiers directly"
+      );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_1");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_1");
+      const safeFunctionEvents = await privacyClient.query(
+        "SELECT * FROM school.get_membership_lifecycle_events($1)",
+        [oldMembershipId]
+      );
+      assert.ok(safeFunctionEvents.rowCount >= 2);
+      assert.ok(safeFunctionEvents.rows.every((event) =>
+        event.reason === null && event.actor_user_id === null && event.request_id === null
+      ), "Database function must null internal metadata for parent");
+      const crossMembershipEvents = await privacyClient.query(
+        "SELECT * FROM school.get_membership_lifecycle_events($1)",
+        [foreignMembershipId]
+      );
+      assert.equal(crossMembershipEvents.rowCount, 0, "Parent must not read another pupil's membership timeline");
+      await privacyClient.query("COMMIT");
+
+      await privacyClient.query("BEGIN");
+      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [studentId]);
+      const studentEvents = await privacyClient.query(
+        "SELECT * FROM school.get_membership_lifecycle_events($1)",
+        [oldMembershipId]
+      );
+      assert.ok(studentEvents.rowCount >= 2, "Student may read their own timeline");
+      assert.ok(studentEvents.rows.every((event) =>
+        event.reason === null && event.actor_user_id === null && event.request_id === null
+      ), "Student database timeline must omit internal metadata");
+      await privacyClient.query("SAVEPOINT privacy_denied_2");
+      await assert.rejects(
+        privacyClient.query("SELECT reason FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
+        (error) => error.code === "42501",
+        "Student must not SELECT internal lifecycle reason directly"
+      );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_2");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_2");
+      await privacyClient.query("COMMIT");
+
+      await privacyClient.query("BEGIN");
+      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      const trainerEvents = await privacyClient.query(
+        "SELECT membership_event_id, membership_id, event_type FROM school.membership_lifecycle_events WHERE membership_id = $1",
+        [oldMembershipId]
+      );
+      assert.equal(trainerEvents.rowCount, 0, "Trainer must not read lifecycle event details");
+      const trainerFunctionEvents = await privacyClient.query(
+        "SELECT * FROM school.get_membership_lifecycle_events($1)",
+        [oldMembershipId]
+      );
+      assert.equal(trainerFunctionEvents.rowCount, 0, "Trainer must not use the privacy-filtered function to read lifecycle details");
+      await privacyClient.query("COMMIT");
+    } catch (error) {
+      try { await privacyClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      privacyClient.release();
+    }
 
     const parentMemberships = await parentApp.inject({
       method: "GET", url: "/api/v1/me/group-memberships"
@@ -181,6 +283,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.ok(parentMemberships.json().items.some((item) => item.group_membership_id === newMembershipId));
 
     const effectiveAt = new Date().toISOString().replace("Z", "+00:00");
+    const ledgerPayloadKeyForPrivacy = randomUUID();
     const entries = [
       { type: "charge", amount: 10000 },
       { type: "payment", amount: 3000 },
@@ -198,7 +301,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
           amount_minor: entry.amount,
           currency: "RUB",
           effective_at: effectiveAt,
-          idempotency_key: randomUUID(),
+          idempotency_key: entry.type === "charge" ? ledgerPayloadKeyForPrivacy : randomUUID(),
           description: "Synthetic reconciliation fixture"
         }
       });
@@ -285,6 +388,95 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(Number(usdProjection.entry_count), 1);
     assert.equal(Number(usdProjection.needs_review), 0);
 
+    const foreignLedgerEntry = await ownerApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/membership-ledger-entries",
+      payload: {
+        membership_id: foreignMembershipId,
+        pupil_id: concurrentPupilId,
+        entry_type: "charge",
+        amount_minor: 8800,
+        currency: "RUB",
+        effective_at: effectiveAt,
+        idempotency_key: randomUUID(),
+        external_reference: "synthetic-private-reference",
+        description: "Synthetic foreign pupil ledger fixture"
+      }
+    });
+    assert.equal(foreignLedgerEntry.statusCode, 201, foreignLedgerEntry.body);
+
+    const financePrivacyClient = await runtimePool.connect();
+    try {
+      await financePrivacyClient.query("BEGIN");
+      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      const parentLedgerRows = await financePrivacyClient.query(
+        "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
+      );
+      assert.ok(parentLedgerRows.rowCount > 0, "Parent may read safe ledger facts for linked pupil");
+      assert.ok(parentLedgerRows.rows.every((entry) => entry.pupil_id === pupilId),
+        "Parent ledger rows must remain restricted to linked pupil");
+      await financePrivacyClient.query("SAVEPOINT privacy_denied_3");
+      await assert.rejects(
+        financePrivacyClient.query("SELECT idempotency_key FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
+        (error) => error.code === "42501",
+        "Parent must not read ledger idempotency keys directly"
+      );
+      await financePrivacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_3");
+      await financePrivacyClient.query("RELEASE SAVEPOINT privacy_denied_3");
+      await financePrivacyClient.query("SAVEPOINT privacy_denied_4");
+      await assert.rejects(
+        financePrivacyClient.query("SELECT external_reference, description, created_by_user_id FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
+        (error) => error.code === "42501",
+        "Parent must not read internal ledger references, descriptions or creator identity"
+      );
+      await financePrivacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_4");
+      await financePrivacyClient.query("RELEASE SAVEPOINT privacy_denied_4");
+      const parentAdminLookup = await financePrivacyClient.query(
+        "SELECT * FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
+        [ledgerPayloadKeyForPrivacy]
+      );
+      assert.equal(parentAdminLookup.rowCount, 0, "Parent must not use the administrator-only ledger lookup");
+      await financePrivacyClient.query("COMMIT");
+
+      await financePrivacyClient.query("BEGIN");
+      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [studentId]);
+      const studentLedgerRows = await financePrivacyClient.query(
+        "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
+      );
+      assert.ok(studentLedgerRows.rowCount > 0, "Student may read safe ledger facts for their own pupil");
+      assert.ok(studentLedgerRows.rows.every((entry) => entry.pupil_id === pupilId));
+      await financePrivacyClient.query("COMMIT");
+
+      await financePrivacyClient.query("BEGIN");
+      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      const trainerLedgerRows = await financePrivacyClient.query(
+        "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
+      );
+      assert.equal(trainerLedgerRows.rowCount, 0, "Trainer must not read ledger entries");
+      await financePrivacyClient.query("COMMIT");
+    } catch (error) {
+      try { await financePrivacyClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      financePrivacyClient.release();
+    }
+
+    const parentReconciliation = await parentApp.inject({
+      method: "GET", url: "/api/v1/admin/membership-ledger/reconciliation"
+    });
+    assert.equal(parentReconciliation.statusCode, 403, "Parent must not access administrator reconciliation API");
+    const trainerReconciliation = await buildApp({
+      dbPool: runtimePool, authInstance: authAs(trainerId, "membership-trainer-" + suffix + "@example.invalid"), enableRateLimit: false
+    });
+    try {
+      const denied = await trainerReconciliation.inject({
+        method: "GET", url: "/api/v1/admin/membership-ledger/reconciliation"
+      });
+      assert.equal(denied.statusCode, 403, "Trainer must not access administrator reconciliation API");
+    } finally {
+      await trainerReconciliation.close();
+    }
+
     await assert.rejects(
       operatorPool.query(
         "UPDATE school.membership_lifecycle_events SET reason = 'tampered' WHERE membership_id = $1",
@@ -293,6 +485,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       (error) => error.code === "55000"
     );
   } finally {
+    await studentApp.close();
     await parentApp.close();
     await ownerApp.close();
     await runtimePool.end();

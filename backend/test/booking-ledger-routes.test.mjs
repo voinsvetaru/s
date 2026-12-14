@@ -38,10 +38,12 @@ function harness({ role = "owner", capacity = 2, confirmed = 0, membershipStatus
         return { rowCount: 1, rows: [{ session_booking_id: bookingId }] };
       }
       if (q.includes("UPDATE school.group_sessions SET capacity")) return { rowCount: 1, rows: [{ session_id: sessionId, capacity: params[0] }] };
-      if (q.includes("FROM school.membership_ledger_entries WHERE ledger_entry_id = $1")) {
-        return { rowCount: 1, rows: [{ ledger_entry_id: ledgerId, membership_id: membershipId, pupil_id: pupilId, amount_minor: "2500", currency: "RUB", entry_type: "payment" }] };
+      if (q.includes("school.admin_membership_ledger_lookup")) {
+        if (q.includes("admin_membership_ledger_lookup($1, NULL, NULL)")) {
+          return { rowCount: 1, rows: [{ ledger_entry_id: ledgerId, membership_id: membershipId, pupil_id: pupilId, amount_minor: "2500", currency: "RUB", entry_type: "payment" }] };
+        }
+        return { rowCount: 0, rows: [] };
       }
-      if (q.includes("FROM school.membership_ledger_entries WHERE idempotency_key = $1")) return { rowCount: 0, rows: [] };
       if (q.includes("INSERT INTO school.membership_ledger_entries")) {
         return { rowCount: 1, rows: [{ ledger_entry_id: ledgerId, reverses_entry_id: ledgerId, amount_minor: "2500", currency: "RUB", effective_at: "2026-12-12T00:00:00.000Z", created_at: "2026-12-12T00:00:00.000Z" }] };
       }

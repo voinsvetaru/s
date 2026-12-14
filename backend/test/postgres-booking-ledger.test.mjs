@@ -238,14 +238,21 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     try {
       await ledgerCheckClient.query("BEGIN");
       await ledgerCheckClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
-      const ledgerCounts = await ledgerCheckClient.query(
-        "SELECT count(*) FILTER (WHERE idempotency_key = $1)::integer AS same_key_count, " +
-        "count(*) FILTER (WHERE reverses_entry_id = $2)::integer AS same_source_reversals " +
-        "FROM school.membership_ledger_entries",
-        [ledgerPayload.idempotency_key, ledgerEntryId]
+      const ledgerKeyCount = await ledgerCheckClient.query(
+        "SELECT count(*)::integer AS total FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
+        [ledgerPayload.idempotency_key]
       );
-      assert.equal(ledgerCounts.rows[0].same_key_count, 1);
-      assert.equal(ledgerCounts.rows[0].same_source_reversals, 1);
+      const ledgerReversalCount = await ledgerCheckClient.query(
+        "SELECT count(*)::integer AS total FROM school.admin_membership_ledger_lookup(NULL, NULL, $1)",
+        [ledgerEntryId]
+      );
+      assert.equal(ledgerKeyCount.rows[0].total, 1);
+      assert.equal(ledgerReversalCount.rows[0].total, 1);
+      await assert.rejects(
+        ledgerCheckClient.query("SELECT idempotency_key FROM school.membership_ledger_entries WHERE ledger_entry_id = $1", [ledgerEntryId]),
+        (error) => error.code === "42501",
+        "Runtime must not directly read ledger idempotency keys"
+      );
       await ledgerCheckClient.query("COMMIT");
     } catch (error) {
       await ledgerCheckClient.query("ROLLBACK");
