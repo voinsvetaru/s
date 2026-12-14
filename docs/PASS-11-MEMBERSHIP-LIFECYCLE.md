@@ -38,10 +38,10 @@ Migration 016:
 
 ## Verification
 
-Latest exact-head CI is pending after the final family-history metadata visibility change. Earlier exact head 47a7c3af51f3e518099854102c2c276bef44d848 passed:
-- Backend/RLS run 49320660210 — SUCCESS.
-- Static/site run 49320644252 — SUCCESS.
-- Unit/API 101 passed; PostgreSQL integration 110 passed; zero failures.
+Latest exact-head verification: 23132f12993990676a6887df649a4310dd3120e1 passed:
+- Backend/RLS run 49321945357 — SUCCESS.
+- Static/site run 49321926800 — SUCCESS.
+- Unit/API 104 passed; PostgreSQL integration 113 passed; zero failures.
 
 No live membership or ledger records were changed. No production deployment, merge or email delivery.
 
@@ -61,3 +61,13 @@ Exact final s HEAD: `23132f12993990676a6887df649a4310dd3120e1`.
 - Migration 016 applied in isolated PostgreSQL 17 CI.
 
 No real school data, memberships or ledger rows changed. No merge, deployment, paid infrastructure or external messages.
+
+
+## Final verification
+
+Exact s code head: 23132f12993990676a6887df649a4310dd3120e1.
+- Backend/RLS CI: 49321945357 SUCCESS (104 unit/API + 113 PostgreSQL integration, zero failures).
+- Static/site CI: 49321926800 SUCCESS.
+- Parent/student event history hides staff reason, actor ID and request ID; owner/admin retain operational details.
+- Date expiry applies to active and paused terms; pause never extends ends_on. Expired paused terms may be renewed, but not resumed without an audited date adjustment.
+
