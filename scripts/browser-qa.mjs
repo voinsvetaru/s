@@ -25,6 +25,114 @@ async function waitForServer() {
   throw new Error("Static test server did not become ready");
 }
 
+async function runMembershipPortalChecks(browser, role) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const membershipId = "11111111-1111-4111-8111-111111111111";
+  const expiredMembershipId = "22222222-2222-4222-8222-222222222222";
+  const pupilId = "33333333-3333-4333-8333-333333333333";
+  const groupId = "44444444-4444-4444-8444-444444444444";
+  let signedIn = false;
+  let membershipStatus = "active";
+  const lifecycleRequests = [];
+  const membership = (id, status, effectiveStatus) => ({
+    group_membership_id: id, pupil_id: pupilId, group_id: groupId,
+    display_name: "Синтетический ученик", group_name: "Тестовая группа",
+    status, effective_status: effectiveStatus, starts_on: "2026-12-01", ends_on: "2027-01-31"
+  });
+
+  await page.route("**/assets/js/runtime-config.js", route => route.fulfill({
+    status: 200, contentType: "application/javascript",
+    body: 'window.SCHOOL_RUNTIME_CONFIG = Object.freeze({ mode: "server", apiBaseUrl: "" });'
+  }));
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+    const json = (status, body) => route.fulfill({
+      status, contentType: "application/json", body: JSON.stringify(body)
+    });
+
+    if (path === "/api/auth/sign-in/email" && method === "POST") {
+      signedIn = true;
+      return json(200, { user: { id: "synthetic-user", email: "qa@example.invalid" } });
+    }
+    if (path === "/api/v1/me") {
+      if (!signedIn) return json(401, { error: { code: "UNAUTHENTICATED" } });
+      return json(200, {
+        user: { name: "Synthetic QA", email: "qa@example.invalid" },
+        roles: role === "owner" ? ["owner"] : ["parent"],
+        capabilities: { can_manage_leads: role === "owner" }
+      });
+    }
+    if (path === "/api/v1/admin/group-memberships/" + membershipId && method === "PATCH") {
+      const payload = request.postDataJSON();
+      lifecycleRequests.push(payload);
+      membershipStatus = payload.status;
+      return json(200, { item: membership(membershipId, membershipStatus, membershipStatus) });
+    }
+    if (path === "/api/v1/admin/leads") return json(200, { items: [] });
+    if (path === "/api/v1/me/group-memberships") {
+      return json(200, { items: role === "owner"
+        ? [membership(membershipId, membershipStatus, membershipStatus), membership(expiredMembershipId, "active", "expired")]
+        : [membership(membershipId, "active", "active")] });
+    }
+    if (path === "/api/v1/me/group-memberships/" + membershipId + "/events") {
+      return json(200, { items: [{
+        event_type: "paused", created_at: "2026-12-14T10:00:00Z",
+        reason: "SENSITIVE_REASON_SHOULD_NOT_RENDER",
+        actor_user_id: "SENSITIVE_ACTOR_SHOULD_NOT_RENDER",
+        request_id: "SENSITIVE_REQUEST_SHOULD_NOT_RENDER"
+      }] });
+    }
+    if (path === "/api/v1/admin/membership-ledger/reconciliation") {
+      return json(200, {
+        balance_note: "PROVISIONAL ONLY: currencies remain separate; no conversion.",
+        items: [{
+          group_membership_id: membershipId, display_name: "Синтетический ученик",
+          group_name: "Тестовая группа", effective_status: membershipStatus,
+          currency: "RUB", entry_count: 2, charges_minor: 15000,
+          payments_minor: 2500, credits_minor: 0, refunds_minor: 0,
+          adjustments_minor: 0, reversal_effect_minor: 0,
+          candidate_balance_minor: 12500, needs_review: false
+        }]
+      });
+    }
+    if (path === "/api/v1/me/pupils") return json(200, { items: [{ pupil_id: pupilId, display_name: "Синтетический ученик" }] });
+    if (path === "/api/v1/me/groups") return json(200, { items: [{ group_id: groupId, group_name: "Тестовая группа" }] });
+    return json(200, { items: [] });
+  });
+
+  await page.goto(baseUrl + "/#/workspace/portal", { waitUntil: "domcontentloaded" });
+  await page.locator("#server-login-form").waitFor({ state: "visible" });
+  await page.locator("#server-login-email").fill("qa@example.invalid");
+  await page.locator("#server-login-password").fill("Synthetic-Only-Password-123!");
+  await page.locator("#server-login-form button[type=submit]").click();
+
+  if (role === "parent") {
+    await page.getByText("История абонементов", { exact: true }).waitFor({ state: "visible" });
+    const content = await page.locator("#server-workspace-content").innerText();
+    assert.match(content, /История изменений абонементов/);
+    assert.match(content, /Приостановлен/);
+    assert.doesNotMatch(content, /SENSITIVE_REASON_SHOULD_NOT_RENDER|SENSITIVE_ACTOR_SHOULD_NOT_RENDER|SENSITIVE_REQUEST_SHOULD_NOT_RENDER/);
+  } else {
+    await page.getByText("Жизненный цикл абонементов", { exact: true }).waitFor({ state: "visible" });
+    await page.getByText("Сверка по абонементам", { exact: true }).waitFor({ state: "visible" });
+    assert.ok(await page.locator('[data-membership-id="' + expiredMembershipId + '"][data-membership-action="renew"]').count() === 1);
+    assert.equal(await page.locator('[data-membership-id="' + expiredMembershipId + '"][data-membership-action="pause"]').count(), 0);
+    page.on("dialog", dialog => dialog.accept("Synthetic lifecycle QA"));
+    await page.locator('[data-membership-id="' + membershipId + '"][data-membership-action="pause"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-membership-id="' + membershipId + '"][data-membership-action="resume"]') !== null);
+    assert.equal(lifecycleRequests.length, 1);
+    assert.equal(lifecycleRequests[0].status, "paused");
+    assert.equal(lifecycleRequests[0].reason, "Synthetic lifecycle QA");
+    assert.equal(await page.locator(".server-membership-lifecycle").count(), 1, "Lifecycle refresh must replace, not duplicate, admin panels");
+    assert.match(await page.locator("#server-workspace-content").innerText(), /12500/);
+  }
+  await page.close();
+  return role + " membership portal: PASS";
+}
+
 async function audit(page, label) {
   await page.addScriptTag({ path: axePath });
   const result = await page.evaluate(async () => window.axe.run(document, {
@@ -88,6 +196,10 @@ try {
   assert.match(await form.locator(".form-hint").innerText(), /временно отключён/i);
   await audit(desktop, "desktop/contacts-form");
 
+  const portalResults = [];
+  portalResults.push(await runMembershipPortalChecks(browser, "parent"));
+  portalResults.push(await runMembershipPortalChecks(browser, "owner"));
+
   await desktop.goto(baseUrl + "/#/route-that-does-not-exist", { waitUntil: "domcontentloaded" });
   await desktop.locator("#app h1").waitFor();
   assert.match(await desktop.locator("#app h1").innerText(), /страницы|страница/i, "Unknown route must render a not-found page");
@@ -133,6 +245,7 @@ try {
     publicRoutesChecked: routes.length,
     mobileRoutesChecked: routes.length,
     mobileNavigation: "PASS",
+    serverPortals: portalResults,
     leadFormNativeValidation: "PASS",
     unknownRoute: "PASS",
     accessibilityAudits: accessibility.length,
