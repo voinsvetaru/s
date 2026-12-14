@@ -44,3 +44,20 @@ Latest exact-head CI is pending after the final family-history metadata visibili
 - Unit/API 101 passed; PostgreSQL integration 110 passed; zero failures.
 
 No live membership or ledger records were changed. No production deployment, merge or email delivery.
+
+
+## Final refinements and verification — 14 December 2026
+
+- Renewal treats both active and paused memberships with `ends_on < Europe/Moscow today` as expired. On explicit renewal, either status is finalized to completed before the new active term is inserted. Expired paused memberships cannot simply be resumed.
+- Effective status in member and admin listings reports expired for both active and paused terms after the inclusive end date.
+- Parent/student event history omits internal reason, actor_user_id and request_id. Owner/admin retains those operational details. Trainers do not receive lifecycle event detail through RLS.
+- Ledger API accepts ISO timestamps with optional fractional seconds (1–6 digits) and requires Z or an explicit offset.
+
+Exact final s HEAD: `23132f12993990676a6887df649a4310dd3120e1`.
+- Backend/RLS CI [49321945357](https://github.com/voinsvetaru/s/actions/runs/49321945357) — SUCCESS.
+- Static/site CI [49321926800](https://github.com/voinsvetaru/s/actions/runs/49321926800) — SUCCESS.
+- Backend unit/API: 113 tests, 104 passed, 0 failed, 9 integration-only skipped.
+- PostgreSQL/RLS integration: 113 passed, 0 failed, 0 skipped.
+- Migration 016 applied in isolated PostgreSQL 17 CI.
+
+No real school data, memberships or ledger rows changed. No merge, deployment, paid infrastructure or external messages.
