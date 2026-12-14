@@ -14,7 +14,8 @@
     "db:migrate": "node src/migrate.mjs",
     "auth:migrate": "auth migrate --config ./src/auth-operator.mjs",
     "auth:generate": "auth generate --config ./src/auth-operator.mjs",
-    "user:provision": "node scripts/provision-school-user.mjs"
+    "user:provision": "node scripts/provision-school-user.mjs",
+    "user:reconcile-report": "node scripts/report-unassigned-auth-accounts.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.0",
