@@ -35,7 +35,6 @@ DECLARE
 BEGIN
   -- SECURITY DEFINER changes current_user; session_user remains the login role.
   IF session_user <> 'school_runtime' THEN
-    RAISE LOG 'Pass20 identity validator rejected login role';
     RETURN NULL;
   END IF;
 
@@ -47,38 +46,30 @@ BEGIN
   v_signature := current_setting('app.identity_signature', true);
 
   IF v_user_b64 IS NULL OR length(v_user_b64) NOT BETWEEN 1 AND 512 OR v_user_b64 !~ '^[A-Za-z0-9_-]+$' THEN
-    RAISE LOG 'Pass20 identity validator rejected user identifier encoding';
     RETURN NULL;
   END IF;
   IF v_xid IS NULL OR v_xid !~ '^[0-9]{1,20}$' THEN
-    RAISE LOG 'Pass20 identity validator rejected transaction identifier format';
     RETURN NULL;
   END IF;
   IF v_issued IS NULL OR v_issued !~ '^[0-9]{10}$' THEN
-    RAISE LOG 'Pass20 identity validator rejected issue timestamp format';
     RETURN NULL;
   END IF;
   IF v_nonce IS NULL OR v_nonce !~ '^[A-Za-z0-9_-]{22}$' THEN
-    RAISE LOG 'Pass20 identity validator rejected nonce format';
     RETURN NULL;
   END IF;
   IF v_request IS NULL OR v_request !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN
-    RAISE LOG 'Pass20 identity validator rejected request identifier format';
     RETURN NULL;
   END IF;
   IF v_signature IS NULL OR v_signature !~ '^[0-9a-f]{64}$' THEN
-    RAISE LOG 'Pass20 identity validator rejected signature format';
     RETURN NULL;
   END IF;
 
   IF v_xid <> pg_current_xact_id()::text THEN
-    RAISE LOG 'Pass20 identity validator rejected transaction binding';
     RETURN NULL;
   END IF;
 
   v_now := floor(extract(epoch FROM clock_timestamp()))::bigint;
   IF v_issued::bigint > v_now + 30 OR v_issued::bigint < v_now - 120 THEN
-    RAISE LOG 'Pass20 identity validator rejected assertion time';
     RETURN NULL;
   END IF;
 
@@ -86,7 +77,6 @@ BEGIN
     FROM school.identity_context_key
    WHERE singleton = true;
   IF v_key IS NULL THEN
-    RAISE LOG 'Pass20 identity validator could not load verification key';
     RETURN NULL;
   END IF;
 
@@ -94,7 +84,6 @@ BEGIN
                '|' || v_nonce || '|' || v_request;
   v_expected := public.hmac(convert_to(v_payload, 'UTF8'), v_key, 'sha256');
   IF v_expected IS DISTINCT FROM decode(v_signature, 'hex') THEN
-    RAISE LOG 'Pass20 identity validator rejected HMAC';
     RETURN NULL;
   END IF;
 
@@ -104,13 +93,11 @@ BEGIN
     'UTF8'
   );
   IF v_user = '' THEN
-    RAISE LOG 'Pass20 identity validator rejected empty principal';
     RETURN NULL;
   END IF;
   RETURN v_user;
 EXCEPTION WHEN OTHERS THEN
-  -- Temporary diagnostic reason only; no assertion data or secrets are logged.
-  RAISE LOG 'Pass20 identity validator caught exception SQLSTATE %', SQLSTATE;
+  -- Malformed or unverifiable context always fails closed.
   RETURN NULL;
 END;
 $fn$;
