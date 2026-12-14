@@ -1132,6 +1132,9 @@ async function loadWorkspace(root, api) {
           });
           message.textContent = "Статус абонемента обновлён. История сохранена.";
         }
+        const refreshedLeads = await api("/api/v1/admin/leads");
+        content.innerHTML = "";
+        renderLeads(content, refreshedLeads.items || []);
         await loadAdminSchoolPanel(content, api);
         await loadBookingLedgerPanel(content, api);
       } catch (error) {
