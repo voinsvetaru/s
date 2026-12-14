@@ -980,7 +980,11 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         "SELECT * FROM school.get_membership_lifecycle_events($1) ORDER BY created_at DESC LIMIT 100",
         [request.params.membershipId]
       );
-      return { items: result.rows };
+      const canSeeAdminDetails = roles.some((role) => ["owner", "admin"].includes(role));
+      const items = canSeeAdminDetails
+        ? result.rows
+        : result.rows.map(({ reason, actor_user_id, request_id, ...safe }) => safe);
+      return { items };
     })
   );
 
