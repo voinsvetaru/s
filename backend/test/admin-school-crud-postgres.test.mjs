@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
-import { createPool } from "../src/db.mjs";
+import { createPool, setIdentityContext } from "../src/db.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -381,7 +381,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
     const parentClient = await runtimePool.connect();
     try {
       await parentClient.query("BEGIN");
-      await parentClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      await setIdentityContext(parentClient, parentId, randomUUID());
       const forgedRoleCheck = await parentClient.query(
         "SELECT school.can_assign_active_school_role($1, 'trainer') AS allowed",
         [trainerId]

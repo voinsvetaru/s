@@ -8,6 +8,8 @@ function fakePool({ roles = [], rows = [] } = {}) {
   const client = {
     async query(sql, values = []) {
       calls.push({ sql: String(sql), values });
+      if (String(sql).includes("SELECT pg_current_xact_id()::text AS transaction_id")) return { rowCount: 1, rows: [{ transaction_id: "424242" }] };
+      if (String(sql).includes("set_config('app.identity_user_b64'")) return { rowCount: 1, rows: [{}] };
       if (String(sql).includes("INSERT INTO school.leads")) {
         return { rowCount: 1, rows: [{ lead_id: "4f8ebd5a-c0e3-4b8f-a776-2ec571e14b62" }] };
       }
@@ -180,8 +182,9 @@ test("owner role reads scoped leads after server-derived session identity", asyn
   const response = await app.inject({ method: "GET", url: "/api/v1/admin/leads" });
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().items.length, 1);
-  const contextCall = pool.calls.find((call) => call.sql.includes("set_config('app.user_id'"));
-  assert.deepEqual(contextCall.values, ["synthetic-owner-id"]);
+  const contextCall = pool.calls.find((call) => call.sql.includes("set_config('app.identity_user_b64'"));
+  assert.equal(Buffer.from(contextCall.values[0], "base64url").toString("utf8"), "synthetic-owner-id");
+  assert.equal(contextCall.values.length, 6);
   await app.close();
 });
 

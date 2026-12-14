@@ -1,5 +1,5 @@
 import { fromNodeHeaders } from "better-auth/node";
-import { inTransaction } from "./db.mjs";
+import { withIdentityTransaction } from "./db.mjs";
 
 class BookingLedgerError extends Error {
   constructor(statusCode, code, message) {
@@ -17,8 +17,7 @@ async function withIdentity(request, dbPool, authInstance, callback) {
   const session = await authInstance.api.getSession({ headers: fromNodeHeaders(request.headers) });
   if (!session?.user?.id) throw new BookingLedgerError(401, "AUTH_REQUIRED", "Требуется вход.");
   const identity = { id: String(session.user.id) };
-  return inTransaction(dbPool, async (client) => {
-    await client.query("SELECT set_config('app.user_id', $1, true)", [identity.id]);
+  return withIdentityTransaction(dbPool, identity.id, request.id, async (client) => {
     const result = await client.query(
       "SELECT role FROM school.user_role_assignments WHERE user_id = $1 AND scope_type = 'school' AND revoked_at IS NULL ORDER BY role",
       [identity.id]

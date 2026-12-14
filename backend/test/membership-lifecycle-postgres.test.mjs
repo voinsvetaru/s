@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
-import { createPool } from "../src/db.mjs";
+import { createPool, setIdentityContext } from "../src/db.mjs";
 import { buildApp } from "../src/server.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -129,7 +129,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     const roleGateClient = await runtimePool.connect();
     try {
       await roleGateClient.query("BEGIN");
-      await roleGateClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      await setIdentityContext(roleGateClient, parentId, randomUUID());
       const parentEmailProbe = await roleGateClient.query(
         "SELECT school.has_active_auth_email($1) AS allowed",
         [ownerEmail]
@@ -145,7 +145,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       await roleGateClient.query("COMMIT");
 
       await roleGateClient.query("BEGIN");
-      await roleGateClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      await setIdentityContext(roleGateClient, ownerId, randomUUID());
       const ownerEmailProbe = await roleGateClient.query(
         "SELECT school.has_active_auth_email($1) AS allowed",
         [parentEmail]
@@ -259,7 +259,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     const privacyClient = await runtimePool.connect();
     try {
       await privacyClient.query("BEGIN");
-      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      await setIdentityContext(privacyClient, parentId, randomUUID());
       const ownSafeEvents = await privacyClient.query(
         "SELECT membership_event_id, membership_id, event_type, created_at FROM school.membership_lifecycle_events WHERE membership_id = $1",
         [oldMembershipId]
@@ -297,7 +297,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       await privacyClient.query("COMMIT");
 
       await privacyClient.query("BEGIN");
-      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [studentId]);
+      await setIdentityContext(privacyClient, studentId, randomUUID());
       const studentEvents = await privacyClient.query(
         "SELECT * FROM school.get_membership_lifecycle_events($1)",
         [oldMembershipId]
@@ -317,7 +317,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       await privacyClient.query("COMMIT");
 
       await privacyClient.query("BEGIN");
-      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      await setIdentityContext(privacyClient, trainerId, randomUUID());
       const trainerEvents = await privacyClient.query(
         "SELECT membership_event_id, membership_id, event_type FROM school.membership_lifecycle_events WHERE membership_id = $1",
         [oldMembershipId]
@@ -469,7 +469,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     const financePrivacyClient = await runtimePool.connect();
     try {
       await financePrivacyClient.query("BEGIN");
-      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      await setIdentityContext(financePrivacyClient, parentId, randomUUID());
       const parentLedgerRows = await financePrivacyClient.query(
         "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
       );
@@ -500,7 +500,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       await financePrivacyClient.query("COMMIT");
 
       await financePrivacyClient.query("BEGIN");
-      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [studentId]);
+      await setIdentityContext(financePrivacyClient, studentId, randomUUID());
       const studentLedgerRows = await financePrivacyClient.query(
         "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
       );
@@ -509,7 +509,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       await financePrivacyClient.query("COMMIT");
 
       await financePrivacyClient.query("BEGIN");
-      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      await setIdentityContext(financePrivacyClient, trainerId, randomUUID());
       const trainerLedgerRows = await financePrivacyClient.query(
         "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
       );

@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { fromNodeHeaders } from "better-auth/node";
 import { config, assertProductionConfig } from "./config.mjs";
-import { createPool, inTransaction } from "./db.mjs";
+import { createPool, inTransaction, withIdentityTransaction } from "./db.mjs";
 import { normalizePublicLead, publicLeadSchema } from "./lead-contract.mjs";
 import { registerSchoolAccessRoutes } from "./school-access-routes.mjs";
 
@@ -222,8 +222,7 @@ export async function buildApp({
   app.get("/api/v1/me", async (request) => {
     const identity = await getIdentity(request, authInstance);
     if (!identity) throw new ApiError(401, "AUTH_REQUIRED", "Требуется вход.");
-    const roles = await inTransaction(dbPool, async (client) => {
-      await client.query("SELECT set_config('app.user_id', $1, true)", [identity.id]);
+    const roles = await withIdentityTransaction(dbPool, identity.id, request.id, async (client) => {
       return getSchoolRoles(client, identity.id);
     });
     return {
@@ -237,8 +236,7 @@ export async function buildApp({
   app.get("/api/v1/admin/leads", async (request) => {
     const identity = await getIdentity(request, authInstance);
     if (!identity) throw new ApiError(401, "AUTH_REQUIRED", "Требуется вход.");
-    return inTransaction(dbPool, async (client) => {
-      await client.query("SELECT set_config('app.user_id', $1, true)", [identity.id]);
+    return withIdentityTransaction(dbPool, identity.id, request.id, async (client) => {
       const roles = await getSchoolRoles(client, identity.id);
       if (!canManageLeads(roles)) throw new ApiError(403, "FORBIDDEN", "Недостаточно прав.");
       const result = await client.query(
@@ -270,8 +268,7 @@ export async function buildApp({
   }, async (request, reply) => {
     const identity = await getIdentity(request, authInstance);
     if (!identity) throw new ApiError(401, "AUTH_REQUIRED", "Требуется вход.");
-    const result = await inTransaction(dbPool, async (client) => {
-      await client.query("SELECT set_config('app.user_id', $1, true)", [identity.id]);
+    const result = await withIdentityTransaction(dbPool, identity.id, request.id, async (client) => {
       const roles = await getSchoolRoles(client, identity.id);
       if (!canManageLeads(roles)) throw new ApiError(403, "FORBIDDEN", "Недостаточно прав.");
       const updated = await client.query(

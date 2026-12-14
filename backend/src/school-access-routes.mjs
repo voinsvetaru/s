@@ -1,6 +1,6 @@
 import { fromNodeHeaders } from "better-auth/node";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { inTransaction } from "./db.mjs";
+import { withIdentityTransaction } from "./db.mjs";
 import { registerBookingLedgerRoutes } from "./booking-ledger-routes.mjs";
 
 class SchoolAccessError extends Error {
@@ -76,8 +76,7 @@ async function identityFromRequest(request, authInstance) {
 async function withSchoolIdentity(request, dbPool, authInstance, callback) {
   const identity = await identityFromRequest(request, authInstance);
   if (!identity) throw new SchoolAccessError(401, "AUTH_REQUIRED", "Требуется вход.");
-  return inTransaction(dbPool, async (client) => {
-    await client.query("SELECT set_config('app.user_id', $1, true)", [identity.id]);
+  return withIdentityTransaction(dbPool, identity.id, request.id, async (client) => {
     const rolesResult = await client.query(
       "SELECT role FROM school.user_role_assignments " +
       "WHERE user_id = $1 AND scope_type = 'school' AND revoked_at IS NULL ORDER BY role",

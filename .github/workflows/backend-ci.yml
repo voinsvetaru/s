@@ -17,6 +17,7 @@ on:
       - pass-17-ledger-integrity-2026-12-14
       - pass-18-ledger-privacy-rls-2026-12-14
       - pass-19-auth-context-security-definer-2026-12-14
+      - pass-20-signed-db-identity-2026-12-14
     paths:
       - "backend/**"
       - "assets/js/**"
@@ -59,6 +60,7 @@ jobs:
       BETTER_AUTH_URL: http://127.0.0.1:4010
       BETTER_AUTH_SECRET: CI-ONLY-SECRET-DO-NOT-USE-OUTSIDE-THIS-EPHEMERAL-JOB
       TRUSTED_ORIGINS: http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:4010
+      IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,8 +71,12 @@ jobs:
       - name: Create local-only database roles
         run: |
           PGPASSWORD="$POSTGRES_PASSWORD" psql --host 127.0.0.1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --file backend/db/init/001-local-roles.sql
+      - name: Verify pgcrypto HMAC capability as school_owner
+        run: node backend/scripts/check-pgcrypto-capability.mjs
       - name: Apply school database migrations
         run: npm --prefix backend run db:migrate
+      - name: Provision isolated identity-context key
+        run: node backend/scripts/provision-identity-context-key.mjs
       - name: Apply Better Auth schema to isolated CI database
         run: npm --prefix backend run auth:migrate -- --yes
         env:

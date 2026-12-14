@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { setIdentityContext } from "../src/db.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -75,7 +76,13 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
 
     mark("verify parent cannot read or update the lead");
     await client.query("BEGIN");
-    await client.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+    await setIdentityContext(client, parentId, randomUUID());
+    // A parent cannot impersonate the real owner by setting the legacy caller-writable GUC.
+    await client.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+    const verifiedPrincipal = await client.query("SELECT school.current_user_id() AS user_id");
+    assert.equal(verifiedPrincipal.rows[0].user_id, parentId, "Signed parent identity must override a forged legacy owner GUC");
+    const forgedOwnerRoles = await client.query("SELECT role FROM school.user_role_assignments WHERE user_id = $1", [ownerId]);
+    assert.equal(forgedOwnerRoles.rowCount, 0, "Parent must not read owner roles by forging app.user_id");
     const parentRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
     assert.equal(parentRead.rowCount, 0, "Parent must not read the synthetic lead");
     const parentUpdate = await client.query(
@@ -87,7 +94,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
 
     mark("verify owner read, update and staff audit insert");
     await client.query("BEGIN");
-    await client.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+    await setIdentityContext(client, ownerId, randomUUID());
     const ownerRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
     assert.equal(ownerRead.rowCount, 1, "Owner must read the synthetic lead");
     await client.query("UPDATE school.leads SET stage = 'contacted' WHERE lead_id = $1", [leadId]);

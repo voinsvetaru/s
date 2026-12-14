@@ -12,6 +12,8 @@ function fakePool({ roles = [], pupils = [], attendanceUpdateRows = 0, sessionSt
         return { rowCount: attendanceUpdateRows, rows: attendanceUpdateRows ? [{ session_id: "b4c9c463-139c-4b88-b31e-9e1c8d0d6f94", status: sessionStatus }] : [] };
       }
       calls.push({ sql: text, params });
+      if (text.includes("SELECT pg_current_xact_id()::text AS transaction_id")) return { rowCount: 1, rows: [{ transaction_id: "424242" }] };
+      if (text.includes("set_config('app.identity_user_b64'")) return { rowCount: 1, rows: [{}] };
       if (text.includes("INSERT INTO school.families")) return { rowCount: 1, rows: [{ family_id: "36d45d1c-b2c0-4d8d-9e6c-9d490e5ba823", family_label: params[0], status: params[1] || "active", created_at: "2026-12-11T00:00:00.000Z" }] };
       if (text.includes("INSERT INTO school.pupils")) return { rowCount: 1, rows: [{ pupil_id: "a2dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", display_name: params[0], status: params[1] || "active", created_at: "2026-12-11T00:00:00.000Z" }] };
       if (text.includes("INSERT INTO school.family_pupils")) return { rowCount: 1, rows: [{ family_pupil_link_id: "b1dfe7eb-30b2-4e8b-9c3e-88cce8607fbf", family_id: params[0], pupil_id: params[1], relationship_label: params[2], created_at: "2026-12-11T00:00:00.000Z" }] };
@@ -83,8 +85,9 @@ test("authenticated parent reads only RLS-filtered pupil rows through the server
   const response = await app.inject({ method: "GET", url: "/api/v1/me/pupils" });
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().items.length, 1);
-  const identity = pool.calls.find((call) => call.sql.includes("set_config('app.user_id'"));
-  assert.deepEqual(identity.params, ["synthetic-parent-id"]);
+  const identity = pool.calls.find((call) => call.sql.includes("set_config('app.identity_user_b64'"));
+  assert.equal(Buffer.from(identity.params[0], "base64url").toString("utf8"), "synthetic-parent-id");
+  assert.equal(identity.params.length, 6);
   await app.close();
 });
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
+import { setIdentityContext } from "../src/db.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 const { Pool } = pg;
@@ -176,7 +177,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const integrityClient = await runtimePool.connect();
     try {
       await integrityClient.query("BEGIN");
-      await integrityClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      await setIdentityContext(integrityClient, ownerId, randomUUID());
       const reversalLookup = await integrityClient.query(
         "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE reverses_entry_id = $1",
         [ledgerEntryId]
@@ -237,7 +238,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const ledgerCheckClient = await runtimePool.connect();
     try {
       await ledgerCheckClient.query("BEGIN");
-      await ledgerCheckClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      await setIdentityContext(ledgerCheckClient, ownerId, randomUUID());
       const ledgerKeyCount = await ledgerCheckClient.query(
         "SELECT count(*)::integer AS total FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
         [ledgerPayload.idempotency_key]
@@ -264,7 +265,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const client = await runtimePool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      await setIdentityContext(client, ownerId, randomUUID());
       const confirmed = await client.query(
         "SELECT count(*)::integer AS total FROM school.session_bookings WHERE session_id = $1 AND status = 'confirmed'",
         [sessionId]
@@ -285,7 +286,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       await client.query("COMMIT");
 
       await client.query("BEGIN");
-      await client.query("SELECT set_config('app.user_id', $1, true)", [outsiderId]);
+      await setIdentityContext(client, outsiderId, randomUUID());
       const hidden = await client.query(
         "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE ledger_entry_id = $1",
         [ledgerEntryId]
@@ -294,7 +295,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       await client.query("COMMIT");
 
       await client.query("BEGIN");
-      await client.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      await setIdentityContext(client, trainerId, randomUUID());
       const trainerLedger = await client.query(
         "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE ledger_entry_id = $1",
         [ledgerEntryId]
