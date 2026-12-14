@@ -32,4 +32,12 @@ No schema migration, no change to sign convention, no accounting decision, no li
 
 ## Verification
 
-Pending CI on the Pass 16 head.
+Final application code head: `859c65107ef0e36bb708be3bef86c4f46c53720b`. PR head: `09f425108a50ddac097e3775a34ba376d739f94b` (documentation-only commit after the tested application code).
+
+- Backend/RLS PR CI `49369813903` — SUCCESS on PR head; 104 unit/API passed, 9 integration-only skipped in unit phase; PostgreSQL integration 113/113 passed, zero failures/skips.
+- Backend/RLS push CI `49369654572` — SUCCESS on the exact application code head; same 113/113 PostgreSQL integration result.
+- Static/site CI `49369700382` — SUCCESS.
+- Browser/mobile/accessibility CI `49369700800` — SUCCESS: 14 public routes, 14 mobile routes, parent/owner portals, 7 accessibility audits, zero violations, zero page errors.
+- PostgreSQL projection fixture assertions passed: RUB candidate balance 1,750 minor units; reversal effect -8,000; gross unclassified adjustment movements 1,250 across 3 rows; separate USD candidate balance 999.
+
+Synthetic fixtures and ephemeral PostgreSQL only; no migration, live data, merge or deployment.
