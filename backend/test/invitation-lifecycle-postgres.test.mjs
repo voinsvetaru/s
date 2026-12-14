@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
-import { createPool } from "../src/db.mjs";
+import { createPool, setIdentityContext } from "../src/db.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
@@ -38,7 +38,7 @@ test("invitation acceptance atomically grants role, relationship and audit; toke
     const client = await runtimePool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      await setIdentityContext(client, userId, randomUUID());
       const result = await client.query(
         "SELECT invitation_id, role FROM school.accept_user_invitation($1, $2, $3, $4)",
         [tokenHash, userId, email, requestId]
