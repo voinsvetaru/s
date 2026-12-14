@@ -366,9 +366,16 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
   }, async (request, reply) =>
     withIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!isAdmin(roles)) throw new BookingLedgerError(403, "FORBIDDEN", "Недостаточно прав.");
+      // The ledger is append-only and runtime has no UPDATE privilege, so a row lock
+      // requiring UPDATE would be denied. Serialize reversals with a transaction advisory
+      // lock while the unique reversal index remains the database-level final guard.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [request.params.entryId]
+      );
       const original = await client.query(
         "SELECT ledger_entry_id, membership_id, pupil_id, amount_minor, currency, entry_type " +
-        "FROM school.membership_ledger_entries WHERE ledger_entry_id = $1 FOR UPDATE",
+        "FROM school.membership_ledger_entries WHERE ledger_entry_id = $1",
         [request.params.entryId]
       );
       if (!original.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Финансовая запись не найдена.");
