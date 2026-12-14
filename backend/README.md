@@ -238,7 +238,7 @@ Membership API:
 - GET /api/v1/admin/membership-ledger/reconciliation — per-membership/per-currency projection.
 
 Lifecycle rules:
-- starts_on and ends_on are inclusive date-only values. Effective expiry is derived using Europe/Moscow local date; there is no scheduled mutation or expiry worker.
+- starts_on and ends_on are inclusive date-only values. Effective expiry is derived for active or paused memberships using Europe/Moscow local date; there is no scheduled mutation or expiry worker. An expired paused term cannot be resumed without a date adjustment or renewal.
 - Pause does not extend ends_on. No pause-extension rule is assumed.
 - One active/paused membership slot is enforced per pupil/group. Completed/cancelled terms remain historical records.
 - Lifecycle events are append-only; UPDATE/DELETE are rejected. Audit events are written in the same transaction.
