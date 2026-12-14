@@ -64,7 +64,11 @@ function membershipPool({ roles = ["owner"], current = null, projectionRows = []
         return { rowCount: 1, rows: [row] };
       }
       if (q.includes("school.membership_ledger_projection")) return { rowCount: projectionRows.length, rows: projectionRows };
-      if (q.includes("FROM school.membership_lifecycle_events WHERE membership_id")) return { rowCount: eventRows.length, rows: eventRows };
+      if (q.includes("school.get_membership_lifecycle_events")) {
+        const isAdmin = roles.some((role) => ["owner", "admin"].includes(role));
+        const rows = isAdmin ? eventRows : eventRows.map(({ reason, actor_user_id, request_id, ...safe }) => safe);
+        return { rowCount: rows.length, rows };
+      }
       if (q.includes("INSERT INTO school.membership_lifecycle_events")) return { rowCount: 1, rows: [] };
       if (q.includes("INSERT INTO school.audit_events")) return { rowCount: 1, rows: [] };
       return { rowCount: 0, rows: [] };
@@ -253,8 +257,11 @@ test("owner lifecycle history includes operational event details", async () => {
     method: "GET", url: "/api/v1/me/group-memberships/" + membershipId + "/events"
   });
   assert.equal(response.statusCode, 200, response.body);
-  const eventQuery = pool.calls.find((call) => call.q.includes("FROM school.membership_lifecycle_events WHERE membership_id"));
-  assert.match(eventQuery.q, /reason, actor_user_id, request_id/);
+  const eventQuery = pool.calls.find((call) => call.q.includes("school.get_membership_lifecycle_events"));
+  assert.ok(eventQuery, "Lifecycle route must use the database privacy function");
+  assert.equal(response.json().items[0].reason, "Owner-approved cancellation");
+  assert.equal(response.json().items[0].actor_user_id, userId);
+  assert.equal(response.json().items[0].request_id, "request-123");
   await app.close();
 });
 
@@ -269,7 +276,10 @@ test("membership lifecycle event history is scoped by database RLS", async () =>
   });
   assert.equal(response.statusCode, 200, response.body);
   assert.equal(response.json().items[0].event_type, "paused");
-  const eventQuery = pool.calls.find((call) => call.q.includes("FROM school.membership_lifecycle_events WHERE membership_id"));
-  assert.doesNotMatch(eventQuery.q, /reason, actor_user_id, request_id/);
+  const eventQuery = pool.calls.find((call) => call.q.includes("school.get_membership_lifecycle_events"));
+  assert.ok(eventQuery, "Parent timeline must use the database privacy function");
+  assert.equal("reason" in response.json().items[0], false);
+  assert.equal("actor_user_id" in response.json().items[0], false);
+  assert.equal("request_id" in response.json().items[0], false);
   await app.close();
 });
