@@ -2,9 +2,9 @@ name: Browser, mobile and accessibility QA
 
 on:
   push:
-    branches: ["pass-5-multifunctional-site-2026-12-11"]
+    branches: ["pass-5-multifunctional-site-2026-12-11", "pass-12-membership-ui-2026-12-14"]
   pull_request:
-    branches: [main]
+    branches: [main, "pass-11-membership-lifecycle-2026-12-14"]
 
 permissions:
   contents: read

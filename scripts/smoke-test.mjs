@@ -125,6 +125,23 @@ assert.ok(serverWorkspace.includes("/api/v1/me/family-pupils") && serverWorkspac
 assert.ok(serverWorkspace.includes("/api/v1/me/group-trainer-assignments") && serverWorkspace.includes("/api/v1/me/student-identities"), "Owner/admin UI must load trainer and student identity links");
 
 assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships"), "Admin panel must load RLS-scoped group membership rows");
+assert.ok(serverWorkspace.includes("История абонементов") && serverWorkspace.includes("История изменений абонементов"), "Family/student portal must expose membership history and lifecycle events");
+assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships/") && serverWorkspace.includes("/events"), "Family/student portal must load scoped lifecycle event timelines");
+assert.ok(serverWorkspace.includes("function renderMembershipLifecyclePanel"), "Admin workspace must render lifecycle controls for memberships");
+assert.ok(serverWorkspace.includes('data-membership-action') && serverWorkspace.includes('"/renew"'), "Admin workspace must expose audited membership actions and renewal");
+assert.ok(serverWorkspace.includes('statusByAction = { pause: "paused", resume: "active", complete: "completed", cancel: "cancelled" }'), "Admin lifecycle controls must map only supported transitions");
+assert.ok(serverWorkspace.includes("/api/v1/admin/membership-ledger/reconciliation"), "Admin workspace must load per-membership ledger reconciliation");
+assert.ok(serverWorkspace.includes("Сверка по абонементам") && serverWorkspace.includes("Кандидатный остаток"), "Admin workspace must display provisional membership reconciliation");
+assert.ok(serverWorkspace.includes("без конвертации") || serverWorkspace.includes("без конвертации"), "Reconciliation UI must disclose that currencies are not converted");
+assert.ok(serverWorkspace.includes('content.innerHTML = "";') && serverWorkspace.includes("const refreshedLeads = await api(\"/api/v1/admin/leads\")"), "Lifecycle refresh must replace admin panels without duplicating them");
+const browserQa = readText("scripts/browser-qa.mjs");
+assert.ok(browserQa.includes("runMembershipPortalChecks") && browserQa.includes("SENSITIVE_REASON_SHOULD_NOT_RENDER"), "Browser QA must exercise parent membership history and privacy rendering");
+assert.ok(browserQa.includes("Synthetic lifecycle QA") && browserQa.includes("expiredMembershipId"), "Browser QA must exercise admin lifecycle transitions and expired-term action restrictions");
+const browserWorkflow = readText(".github/workflows/browser-qa.yml");
+assert.ok(browserWorkflow.includes("pass-12-membership-ui-2026-12-14") && browserWorkflow.includes("pass-11-membership-lifecycle-2026-12-14"), "Browser QA must run for the Pass 12 branch and stacked Pass 11 PR target");
+
+
+
 const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
 for (const route of [
   "/api/v1/admin/families/:familyId",
