@@ -1187,11 +1187,20 @@ async function loadWorkspace(root, api) {
         };
         await api("/api/v1/admin/membership-ledger-entries/" + encodeURIComponent(reverseButton.dataset.ledgerReverse) + "/reverse", { method: "POST", body: reversalPayload });
         message.textContent = "Компенсирующая запись добавлена.";
+        const refreshedLeads = await api("/api/v1/admin/leads");
+        content.innerHTML = "";
+        renderLeads(content, refreshedLeads.items || []);
+        await loadAdminSchoolPanel(content, api);
         await loadBookingLedgerPanel(content, api);
       } catch (error) {
         message.textContent = error.message;
-        if (error.code === "LEDGER_ALREADY_REVERSED") await loadBookingLedgerPanel(content, api);
-        else reverseButton.disabled = false;
+        if (error.code === "LEDGER_ALREADY_REVERSED") {
+          const refreshedLeads = await api("/api/v1/admin/leads");
+          content.innerHTML = "";
+          renderLeads(content, refreshedLeads.items || []);
+          await loadAdminSchoolPanel(content, api);
+          await loadBookingLedgerPanel(content, api);
+        } else reverseButton.disabled = false;
       }
       return;
     }
