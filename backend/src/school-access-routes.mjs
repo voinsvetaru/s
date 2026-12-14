@@ -658,6 +658,145 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     })
   );
 
+  app.post("/api/v1/admin/group-memberships/:membershipId/renew", {
+    schema: {
+      params: {
+        type: "object", additionalProperties: false, required: ["membershipId"],
+        properties: { membershipId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: {
+        type: "object", additionalProperties: false,
+        required: ["starts_on", "ends_on"],
+        properties: {
+          starts_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          ends_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          effective_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          reason: { type: "string", maxLength: 240 }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
+      const startsOn = request.body.starts_on;
+      const endsOn = request.body.ends_on;
+      if (!isValidDateOnly(startsOn) || !isValidDateOnly(endsOn)) {
+        throw new SchoolAccessError(400, "INVALID_DATE", "Укажите существующую дату в формате ГГГГ-ММ-ДД.");
+      }
+      if (endsOn < startsOn) {
+        throw new SchoolAccessError(400, "INVALID_DATE_RANGE", "Дата окончания раньше даты начала.");
+      }
+      const current = await client.query(
+        "SELECT group_membership_id, group_id, pupil_id, status, starts_on, ends_on, cancelled_at " +
+        "FROM school.group_memberships WHERE group_membership_id = $1 FOR UPDATE",
+        [request.params.membershipId]
+      );
+      if (!current.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Членство не найдено.");
+      const before = current.rows[0];
+      const oldStartsOn = dateOnlyFromDatabase(before.starts_on);
+      const oldEndsOn = dateOnlyFromDatabase(before.ends_on);
+      const expired = before.status === "active" && oldEndsOn !== null && oldEndsOn < todayInMoscow();
+      if (!["completed", "cancelled"].includes(before.status) && !expired) {
+        throw new SchoolAccessError(409, "MEMBERSHIP_NOT_RENEWABLE", "Продлить можно только завершённое, отменённое или истёкшее членство. Приостановленное сначала возобновите или завершите.");
+      }
+      await requireActiveRow(client, "training_groups", "group_id", before.group_id, "Группа");
+      await requireActiveRow(client, "pupils", "pupil_id", before.pupil_id, "Ученик");
+
+      let oldFinalStatus = before.status;
+      if (expired) {
+        oldFinalStatus = "completed";
+        await client.query(
+          "UPDATE school.group_memberships SET status = 'completed' " +
+          "WHERE group_membership_id = $1 AND status = 'active'",
+          [before.group_membership_id]
+        );
+        await appendMembershipLifecycleEvent(client, {
+          membershipId: before.group_membership_id,
+          eventType: "expired",
+          oldStatus: "active",
+          newStatus: "completed",
+          oldStartsOn,
+          newStartsOn: oldStartsOn,
+          oldEndsOn,
+          newEndsOn: oldEndsOn,
+          effectiveOn: addDaysToDateOnly(oldEndsOn, 1),
+          reason: request.body.reason?.trim() || "Срок членства истёк перед продлением",
+          actorUserId: identity.id,
+          requestId: request.id
+        });
+        await appendSchoolAdminAudit(client, identity, "school.group_membership.expired", "group_membership", before.group_membership_id, request.id);
+      }
+
+      const created = await client.query(
+        "INSERT INTO school.group_memberships (group_id, pupil_id, status, starts_on, ends_on) " +
+        "VALUES ($1, $2, 'active', $3, $4) " +
+        "RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on, cancelled_at, created_at",
+        [before.group_id, before.pupil_id, startsOn, endsOn]
+      );
+      const item = created.rows[0];
+      const effectiveOn = request.body.effective_on || startsOn;
+      if (!isValidDateOnly(effectiveOn)) {
+        throw new SchoolAccessError(400, "INVALID_EFFECTIVE_DATE", "Укажите корректную дату вступления продления в силу.");
+      }
+      await appendMembershipLifecycleEvent(client, {
+        membershipId: before.group_membership_id,
+        eventType: "renewed",
+        oldStatus: before.status,
+        newStatus: oldFinalStatus,
+        oldStartsOn,
+        newStartsOn: oldStartsOn,
+        oldEndsOn,
+        newEndsOn: oldEndsOn,
+        effectiveOn,
+        relatedMembershipId: item.group_membership_id,
+        reason: request.body.reason?.trim() || null,
+        actorUserId: identity.id,
+        requestId: request.id
+      });
+      await appendMembershipLifecycleEvent(client, {
+        membershipId: item.group_membership_id,
+        eventType: "created",
+        newStatus: "active",
+        newStartsOn: startsOn,
+        newEndsOn: endsOn,
+        effectiveOn: startsOn,
+        relatedMembershipId: before.group_membership_id,
+        reason: request.body.reason?.trim() || null,
+        actorUserId: identity.id,
+        requestId: request.id
+      });
+      await appendSchoolAdminAudit(client, identity, "school.group_membership.renewed", "group_membership", before.group_membership_id, request.id);
+      await appendSchoolAdminAudit(client, identity, "school.group_membership.created", "group_membership", item.group_membership_id, request.id);
+      return reply.code(201).send({ item, renewed_from_membership_id: before.group_membership_id });
+    })
+  );
+
+  app.get("/api/v1/admin/membership-ledger/reconciliation", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) {
+        throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав для финансовой сверки.");
+      }
+      const result = await client.query(
+        "SELECT gm.group_membership_id, gm.group_id, g.group_name, gm.pupil_id, p.display_name, " +
+        "gm.status, CASE WHEN gm.status = 'active' AND gm.ends_on IS NOT NULL " +
+        "AND gm.ends_on < (now() AT TIME ZONE 'Europe/Moscow')::date THEN 'expired' ELSE gm.status END AS effective_status, " +
+        "gm.starts_on, gm.ends_on, lp.currency, COALESCE(lp.entry_count, 0) AS entry_count, " +
+        "lp.charges_minor, lp.payments_minor, lp.credits_minor, lp.refunds_minor, lp.adjustments_minor, " +
+        "lp.reversal_effect_minor, lp.unclassified_adjustments_minor, lp.unclassified_adjustment_count, " +
+        "lp.candidate_balance_minor, lp.balance_basis, COALESCE(lp.needs_review, false) AS needs_review " +
+        "FROM school.group_memberships gm " +
+        "JOIN school.training_groups g ON g.group_id = gm.group_id " +
+        "JOIN school.pupils p ON p.pupil_id = gm.pupil_id " +
+        "LEFT JOIN school.membership_ledger_projection lp ON lp.membership_id = gm.group_membership_id " +
+        "ORDER BY gm.ends_on NULLS LAST, g.group_name, p.display_name, lp.currency LIMIT 500"
+      );
+      return {
+        items: result.rows,
+        balance_note: "PROVISIONAL ONLY: charge/refund increase the candidate balance; payment/credit reduce it; adjustments are excluded and flagged. Results are grouped by currency and are not a confirmed amount due."
+      };
+    })
+  );
+
   app.patch("/api/v1/admin/group-sessions/:sessionId", {
     schema: {
       params: {
