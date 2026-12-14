@@ -99,6 +99,45 @@ CREATE TRIGGER membership_lifecycle_events_append_only
   BEFORE UPDATE OR DELETE ON school.membership_lifecycle_events
   FOR EACH ROW EXECUTE FUNCTION school.reject_membership_lifecycle_event_mutation();
 
+-- Historical membership visibility must not be lost through joined pupil/group RLS.
+DROP POLICY IF EXISTS pupils_read_scope ON school.pupils;
+CREATE POLICY pupils_read_scope ON school.pupils
+  FOR SELECT TO school_runtime
+  USING (
+    school.has_school_role(ARRAY['owner', 'admin']::text[])
+    OR EXISTS (
+      SELECT 1 FROM school.family_pupils fp
+       WHERE fp.pupil_id = pupils.pupil_id AND fp.revoked_at IS NULL
+    )
+    OR EXISTS (
+      SELECT 1 FROM school.student_identity_links sil
+       WHERE sil.pupil_id = pupils.pupil_id
+         AND sil.user_id = NULLIF(current_setting('app.user_id', true), '')
+         AND sil.revoked_at IS NULL
+    )
+    OR EXISTS (
+      SELECT 1 FROM school.group_memberships gm
+       WHERE gm.pupil_id = pupils.pupil_id AND gm.status = 'active'
+    )
+  );
+
+DROP POLICY IF EXISTS training_groups_read_scope ON school.training_groups;
+CREATE POLICY training_groups_read_scope ON school.training_groups
+  FOR SELECT TO school_runtime
+  USING (
+    school.has_school_role(ARRAY['owner', 'admin']::text[])
+    OR EXISTS (
+      SELECT 1 FROM school.group_trainer_assignments gta
+       WHERE gta.group_id = training_groups.group_id
+         AND gta.trainer_user_id = NULLIF(current_setting('app.user_id', true), '')
+         AND gta.revoked_at IS NULL
+    )
+    OR EXISTS (
+      SELECT 1 FROM school.group_memberships gm
+       WHERE gm.group_id = training_groups.group_id
+    )
+  );
+
 -- Parents and students retain read access to their own historical memberships.
 -- Trainers retain access to their assigned group's roster, but not lifecycle reason/event details.
 DROP POLICY IF EXISTS group_memberships_read_scope ON school.group_memberships;
