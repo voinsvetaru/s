@@ -66,7 +66,7 @@ function invitationPool({
         };
       }
       if (q.includes("UPDATE school.user_invitations")) {
-        return { rowCount: 1, rows: [{ invitation_id }] };
+        return { rowCount: 1, rows: [{ invitation_id: invitationId }] };
       }
       if (q.includes("school.accept_user_invitation")) {
         if (acceptError) throw acceptError;
