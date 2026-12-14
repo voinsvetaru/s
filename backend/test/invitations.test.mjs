@@ -180,7 +180,7 @@ test("owner can revoke a pending invitation and the mutation is audited", async 
     url: "/api/v1/admin/invitations/" + invitationId + "/revoke",
     payload: {}
   });
-  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.statusCode, 200, response.body + " calls=" + JSON.stringify(pool.calls));
   assert.deepEqual(response.json(), { revoked: true });
   assert.ok(pool.calls.some((call) => call.q.includes("UPDATE school.user_invitations")));
   assert.ok(pool.calls.some((call) => call.q.includes("INSERT INTO school.audit_events")));
