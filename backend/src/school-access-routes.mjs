@@ -444,7 +444,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       }
       throw error;
     }
-  );
+  });
 
   app.post("/api/v1/admin/group-sessions", {
     schema: {
@@ -786,7 +786,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       }
       throw error;
     }
-  );
+  });
 
   app.get("/api/v1/admin/membership-ledger/reconciliation", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
