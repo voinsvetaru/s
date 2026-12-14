@@ -252,3 +252,35 @@ Ledger projection is a **provisional candidate**, not an official amount due:
 - Owner approval of accounting semantics is required before treating the candidate as accounting truth.
 
 Migration 016 also supplies the runtime INSERT/UPDATE grants and RLS policies required by the pre-existing group_membership create/update API.
+
+## Signed database identity context (Pass 20)
+
+The authenticated API no longer treats the caller-writable `app.user_id` GUC as an identity. Every authenticated request starts a database transaction, obtains its PostgreSQL transaction ID, and sets a short-lived HMAC-SHA-256 assertion. RLS policies and identity-sensitive helpers resolve the principal through `school.current_user_id()`; missing, malformed, forged, expired or cross-transaction assertions return no identity.
+
+### Local setup
+
+1. Generate a fresh 32-byte key with Node.js:
+
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+   ```
+
+2. Put the generated value in the local `.env` file as `IDENTITY_CONTEXT_HMAC_KEY=...`. Do not commit `.env` or share the key.
+3. Apply migrations and provision the same key into the isolated database using the migration/operator connection:
+
+   ```powershell
+   npm run db:migrate
+   npm run identity:key:provision
+   ```
+
+4. Start the API. `DATABASE_URL` must use `school_runtime`; `MIGRATION_DATABASE_URL` must use the non-superuser `school_owner` role only for migrations and key provisioning.
+
+### Production boundary and rotation
+
+- Generate a new independent 32-byte key in the production secret manager. Never reuse the CI test value or local development key.
+- Set `IDENTITY_CONTEXT_HMAC_KEY` only in the trusted backend process environment and provision the identical bytes through the operator-only migration connection.
+- The key table is not readable or writable by `school_runtime`; only the SECURITY DEFINER validator can read it.
+- This version has one active key row. Rotation replaces the stored key and invalidates outstanding assertions. Coordinate backend secret replacement and database provisioning during a controlled maintenance window.
+- Never expose `DATABASE_URL`, `MIGRATION_DATABASE_URL`, or `IDENTITY_CONTEXT_HMAC_KEY` to browsers, public artifacts, or untrusted agents.
+- CI provisions a deterministic test-only key in an ephemeral PostgreSQL instance. That value is not a production secret.
+- Pass 20 does not provision a production key, connect to production databases, merge this PR, or deploy the application.
