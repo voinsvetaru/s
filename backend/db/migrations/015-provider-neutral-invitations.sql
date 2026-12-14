@@ -85,6 +85,18 @@ GRANT EXECUTE ON FUNCTION school.has_active_auth_email(text) TO school_runtime;
 -- The acceptance function runs as school_owner under an explicit operator RLS policy.
 -- It is callable only by the authenticated school API runtime and binds acceptance
 -- to app.user_id, the existing Better Auth account's email, and a one-time token hash.
+DROP POLICY IF EXISTS operator_accept_invitation_families ON school.families;
+CREATE POLICY operator_accept_invitation_families ON school.families
+  FOR ALL TO school_owner USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS operator_accept_invitation_pupils ON school.pupils;
+CREATE POLICY operator_accept_invitation_pupils ON school.pupils
+  FOR ALL TO school_owner USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS operator_accept_invitation_groups ON school.training_groups;
+CREATE POLICY operator_accept_invitation_groups ON school.training_groups
+  FOR ALL TO school_owner USING (true) WITH CHECK (true);
+
 DROP POLICY IF EXISTS operator_accept_invitation_family_guardians ON school.family_guardians;
 CREATE POLICY operator_accept_invitation_family_guardians ON school.family_guardians
   FOR ALL TO school_owner USING (true) WITH CHECK (true);
