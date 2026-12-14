@@ -1023,6 +1023,8 @@ async function loadBookingLedgerPanel(content, api) {
     item.credits_minor ?? 0,
     item.refunds_minor ?? 0,
     item.adjustments_minor ?? 0,
+    item.unclassified_adjustments_minor ?? 0,
+    item.unclassified_adjustment_count ?? 0,
     item.reversal_effect_minor ?? 0,
     item.candidate_balance_minor ?? "—",
     item.needs_review ? "Проверить корректировки" : "—"
@@ -1030,7 +1032,7 @@ async function loadBookingLedgerPanel(content, api) {
   appendDataTable(
     reconciliationSection,
     "Предварительные суммы в минимальных единицах валюты (без конвертации)",
-    ["Ученик", "Группа", "Статус", "Валюта", "Операций", "Начисления", "Платежи", "Кредиты", "Возвраты", "Корректировки", "Сторно", "Кандидатный остаток", "Контроль"],
+    ["Ученик", "Группа", "Статус", "Валюта", "Операций", "Начисления", "Платежи", "Кредиты", "Возвраты", "Корректировки", "Корректировки без классификации", "Их записей", "Сторно", "Кандидатный остаток", "Контроль"],
     reconciliationRows,
     "Нет записей для сверки."
   );

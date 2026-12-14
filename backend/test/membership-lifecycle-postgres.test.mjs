@@ -186,6 +186,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       { type: "payment", amount: 3000 },
       { type: "adjustment", amount: 500 }
     ];
+    const initialLedgerIds = [];
     for (const entry of entries) {
       const createdEntry = await ownerApp.inject({
         method: "POST",
@@ -202,6 +203,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
         }
       });
       assert.equal(createdEntry.statusCode, 201, createdEntry.body);
+      initialLedgerIds.push(createdEntry.json().item.ledger_entry_id);
     }
 
     const reconciliation = await ownerApp.inject({
@@ -214,6 +216,74 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(Number(projection.unclassified_adjustments_minor), 500);
     assert.equal(projection.needs_review, true);
     assert.match(reconciliation.json().balance_note, /PROVISIONAL ONLY/);
+
+    const addLedgerEntry = async (entryType, amountMinor, currencyCode = "RUB") => {
+      const response = await ownerApp.inject({
+        method: "POST",
+        url: "/api/v1/admin/membership-ledger-entries",
+        payload: {
+          membership_id: newMembershipId,
+          pupil_id: pupilId,
+          entry_type: entryType,
+          amount_minor: amountMinor,
+          currency: currencyCode,
+          effective_at: effectiveAt,
+          idempotency_key: randomUUID(),
+          description: "Synthetic Pass 16 projection fixture"
+        }
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      return response.json().item.ledger_entry_id;
+    };
+    const reverseLedgerEntry = async (entryId, label) => {
+      const response = await ownerApp.inject({
+        method: "POST",
+        url: "/api/v1/admin/membership-ledger-entries/" + entryId + "/reverse",
+        payload: {
+          idempotency_key: randomUUID(),
+          effective_at: effectiveAt,
+          description: "Synthetic Pass 16 reversal " + label
+        }
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      return response.json().item.ledger_entry_id;
+    };
+
+    const extraIds = {};
+    extraIds.refund = await addLedgerEntry("refund", 2000);
+    extraIds.credit = await addLedgerEntry("credit", 1000);
+    extraIds.charge = await addLedgerEntry("charge", 2500);
+    extraIds.payment = await addLedgerEntry("payment", 750);
+    extraIds.adjustment = await addLedgerEntry("adjustment", 250);
+    await addLedgerEntry("charge", 999, "USD");
+
+    await reverseLedgerEntry(initialLedgerIds[0], "charge");
+    await reverseLedgerEntry(initialLedgerIds[1], "payment");
+    await reverseLedgerEntry(extraIds.refund, "refund");
+    await reverseLedgerEntry(extraIds.credit, "credit");
+    await reverseLedgerEntry(initialLedgerIds[2], "adjustment");
+
+    const fullReconciliation = await ownerApp.inject({
+      method: "GET", url: "/api/v1/admin/membership-ledger/reconciliation"
+    });
+    assert.equal(fullReconciliation.statusCode, 200, fullReconciliation.body);
+    const rubProjection = fullReconciliation.json().items.find((item) => item.group_membership_id === newMembershipId && item.currency === "RUB");
+    const usdProjection = fullReconciliation.json().items.find((item) => item.group_membership_id === newMembershipId && item.currency === "USD");
+    assert.ok(rubProjection, "RUB projection must remain separate");
+    assert.ok(usdProjection, "USD projection must remain separate");
+    assert.equal(Number(rubProjection.charges_minor), 12500);
+    assert.equal(Number(rubProjection.payments_minor), 3750);
+    assert.equal(Number(rubProjection.credits_minor), 1000);
+    assert.equal(Number(rubProjection.refunds_minor), 2000);
+    assert.equal(Number(rubProjection.adjustments_minor), 750);
+    assert.equal(Number(rubProjection.reversal_effect_minor), -8000);
+    assert.equal(Number(rubProjection.candidate_balance_minor), 1750);
+    assert.equal(Number(rubProjection.unclassified_adjustments_minor), 1250);
+    assert.equal(Number(rubProjection.unclassified_adjustment_count), 3);
+    assert.equal(rubProjection.needs_review, true);
+    assert.equal(Number(usdProjection.candidate_balance_minor), 999);
+    assert.equal(Number(usdProjection.entry_count), 1);
+    assert.equal(Number(usdProjection.needs_review), 0);
 
     await assert.rejects(
       operatorPool.query(

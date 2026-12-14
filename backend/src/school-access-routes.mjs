@@ -809,7 +809,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       );
       return {
         items: result.rows,
-        balance_note: "PROVISIONAL ONLY: charge/refund increase the candidate balance; payment/credit reduce it; adjustments are excluded and flagged. Results are grouped by currency and are not a confirmed amount due."
+        balance_note: "PROVISIONAL ONLY: charge/refund increase the candidate balance; payment/credit reduce it; adjustments and their reversals are excluded from the candidate balance and shown as gross unclassified movements for review. Results are grouped by currency and are not a confirmed amount due."
       };
     })
   );

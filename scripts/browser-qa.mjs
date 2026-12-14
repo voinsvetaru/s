@@ -123,7 +123,8 @@ async function runMembershipPortalChecks(browser, role) {
           group_name: "Тестовая группа", effective_status: membershipStatus,
           currency: "RUB", entry_count: 2, charges_minor: 15000,
           payments_minor: 2500, credits_minor: 0, refunds_minor: 0,
-          adjustments_minor: 0, reversal_effect_minor: 0,
+          adjustments_minor: 0, unclassified_adjustments_minor: 0,
+          unclassified_adjustment_count: 0, reversal_effect_minor: 0,
           candidate_balance_minor: 12500, needs_review: false
         }]
       });
@@ -158,6 +159,7 @@ async function runMembershipPortalChecks(browser, role) {
     assert.equal(lifecycleRequests[0].reason, "Synthetic lifecycle QA");
     assert.equal(await page.locator(".server-membership-lifecycle").count(), 1, "Lifecycle refresh must replace, not duplicate, admin panels");
     await page.getByText("Сверка по абонементам", { exact: true }).waitFor({ state: "visible" });
+    await page.getByText("Корректировки без классификации", { exact: true }).waitFor({ state: "visible" });
     const contentText = await page.locator("#server-workspace-content").innerText();
     assert.ok(contentText.includes("Сверка по абонементам"), "Reconciliation panel missing after lifecycle refresh; status: " + await page.locator("#server-workspace-message").innerText() + "; API paths: " + apiPaths.join(", "));
     assert.match(contentText, /12500/);

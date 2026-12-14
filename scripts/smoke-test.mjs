@@ -155,6 +155,12 @@ assert.ok(ledgerRouteSource.includes("pg_advisory_xact_lock") && !ledgerRouteSou
 const ledgerRaceTests = readText("backend/test/postgres-booking-ledger.test.mjs");
 assert.ok(ledgerRaceTests.includes("concurrent identical ledger writes") && ledgerRaceTests.includes("same-source concurrent reversal") && ledgerRaceTests.includes("one idempotency key cannot reverse two different source entries") && ledgerRaceTests.includes("mismatchedReversalTime") && ledgerRaceTests.includes("mismatchedReversalDescription"), "PostgreSQL tests must cover ledger idempotency and reversal concurrency");
 assert.ok(serverWorkspace.includes("reversedEntryIds") && serverWorkspace.includes("ledgerReverseKey") && serverWorkspace.includes("ledgerReverseEffectiveAt"), "Ledger UI must disable already reversed rows and reuse idempotency data on retry");
+assert.ok(serverWorkspace.includes("unclassified_adjustments_minor") && serverWorkspace.includes("unclassified_adjustment_count") && serverWorkspace.includes("Корректировки без классификации"), "Reconciliation UI must expose gross unclassified adjustment amount and count");
+const ledgerProjectionMigration = readText("backend/db/migrations/016-membership-lifecycle-and-ledger-projection.sql");
+assert.ok(ledgerProjectionMigration.includes("entry.entry_type = 'reversal' AND original.entry_type = 'charge'") && ledgerProjectionMigration.includes("original.entry_type IN ('payment', 'credit')") && ledgerProjectionMigration.includes("original.entry_type = 'refund'"), "Projection must apply the provisional inverse sign to each classified entry type");
+assert.ok(ledgerProjectionMigration.includes("original.entry_type = 'adjustment'") && ledgerProjectionMigration.includes("PROVISIONAL_SIGN_RULES"), "Adjustment reversals must remain explicitly unclassified and provisional");
+const projectionIntegrationTests = readText("backend/test/membership-lifecycle-postgres.test.mjs");
+assert.ok(projectionIntegrationTests.includes("unclassified_adjustment_count") && projectionIntegrationTests.includes("rubProjection") && projectionIntegrationTests.includes("usdProjection") && projectionIntegrationTests.includes("reverseLedgerEntry"), "PostgreSQL projection tests must cover reversal classes, adjustment review and currency isolation");
 
 
 
