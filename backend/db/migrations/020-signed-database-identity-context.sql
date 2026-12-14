@@ -187,6 +187,40 @@ ALTER FUNCTION school.has_school_role(text[]) OWNER TO school_owner;
 REVOKE ALL ON FUNCTION school.has_school_role(text[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION school.has_school_role(text[]) TO school_runtime, school_owner;
 
+-- Role-assignment authorization is another identity-sensitive SECURITY DEFINER path.
+CREATE OR REPLACE FUNCTION school.can_assign_active_school_role(
+  target_user_id text,
+  expected_role text
+)
+RETURNS boolean
+LANGUAGE sql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, school, pg_temp
+AS $fn$
+  SELECT
+    expected_role = ANY(ARRAY['parent', 'trainer', 'student']::text[])
+    AND EXISTS (
+      SELECT 1
+        FROM school.user_role_assignments actor
+       WHERE actor.user_id = school.current_user_id()
+         AND actor.scope_type = 'school'
+         AND actor.revoked_at IS NULL
+         AND actor.role IN ('owner', 'admin')
+    )
+    AND EXISTS (
+      SELECT 1
+        FROM school.user_role_assignments target
+       WHERE target.user_id = target_user_id
+         AND target.scope_type = 'school'
+         AND target.revoked_at IS NULL
+         AND target.role = expected_role
+    );
+$fn$;
+ALTER FUNCTION school.can_assign_active_school_role(text, text) OWNER TO school_owner;
+REVOKE ALL ON FUNCTION school.can_assign_active_school_role(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION school.can_assign_active_school_role(text, text) TO school_runtime;
+
 -- Invitation acceptance must compare the authenticated principal to the signed identity.
 CREATE OR REPLACE FUNCTION school.accept_user_invitation(
   p_token_hash text,
