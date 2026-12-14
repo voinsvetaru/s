@@ -130,6 +130,10 @@ assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships/") && serverWor
 assert.ok(serverWorkspace.includes("function renderMembershipLifecyclePanel"), "Admin workspace must render lifecycle controls for memberships");
 assert.ok(serverWorkspace.includes('data-membership-action') && serverWorkspace.includes('"/renew"'), "Admin workspace must expose audited membership actions and renewal");
 assert.ok(serverWorkspace.includes('statusByAction = { pause: "paused", resume: "active", complete: "completed", cancel: "cancelled" }'), "Admin lifecycle controls must map only supported transitions");
+assert.ok(serverWorkspace.includes("/api/v1/admin/membership-ledger/reconciliation"), "Admin workspace must load per-membership ledger reconciliation");
+assert.ok(serverWorkspace.includes("Сверка по абонементам") && serverWorkspace.includes("Кандидатный остаток"), "Admin workspace must display provisional membership reconciliation");
+assert.ok(serverWorkspace.includes("без конвертации") || serverWorkspace.includes("без конвертации"), "Reconciliation UI must disclose that currencies are not converted");
+
 
 const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
 for (const route of [
