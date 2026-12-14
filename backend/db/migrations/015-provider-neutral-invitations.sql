@@ -65,6 +65,23 @@ DROP POLICY IF EXISTS operator_manage_user_invitations ON school.user_invitation
 CREATE POLICY operator_manage_user_invitations ON school.user_invitations
   FOR ALL TO school_owner USING (true) WITH CHECK (true);
 
+CREATE OR REPLACE FUNCTION school.has_active_auth_email(p_email text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, school
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM auth."user" u
+     WHERE lower(u.email) = lower(p_email)
+       AND COALESCE(u.banned, false) = false
+  );
+$;
+
+REVOKE ALL ON FUNCTION school.has_active_auth_email(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION school.has_active_auth_email(text) TO school_runtime;
+
 -- The acceptance function runs as school_owner under an explicit operator RLS policy.
 -- It is callable only by the authenticated school API runtime and binds acceptance
 -- to app.user_id, the existing Better Auth account's email, and a one-time token hash.
