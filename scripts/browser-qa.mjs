@@ -73,6 +73,12 @@ async function runMembershipPortalChecks(browser, role) {
       membershipStatus = payload.status;
       return json(200, { item: membership(membershipId, membershipStatus, membershipStatus) });
     }
+    if (path === "/api/v1/admin/group-memberships" && method === "POST") {
+      return json(409, { error: {
+        code: "MEMBERSHIP_ALREADY_CURRENT",
+        message: "Для этого ученика в группе уже есть активный или приостановленный абонемент."
+      } });
+    }
     if (path === "/api/v1/admin/leads") return json(200, { items: [] });
     if (path === "/api/v1/me/group-memberships") {
       return json(200, { items: role === "owner"
@@ -133,6 +139,12 @@ async function runMembershipPortalChecks(browser, role) {
     const contentText = await page.locator("#server-workspace-content").innerText();
     assert.ok(contentText.includes("Сверка по абонементам"), "Reconciliation panel missing after lifecycle refresh; status: " + await page.locator("#server-workspace-message").innerText() + "; API paths: " + apiPaths.join(", "));
     assert.match(contentText, /12500/);
+    const membershipForm = page.locator('form[data-admin-school-action="membership"]');
+    await membershipForm.locator('select[name="group_id"]').selectOption(groupId);
+    await membershipForm.locator('select[name="pupil_id"]').selectOption(pupilId);
+    await membershipForm.locator('button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector("#server-workspace-message")?.textContent.includes("уже есть активный"));
+    assert.match(await page.locator("#server-workspace-message").innerText(), /уже есть активный или приостановленный абонемент/i);
   }
   await page.close();
   return role + " membership portal: PASS";
