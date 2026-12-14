@@ -43,6 +43,29 @@ test("signed database identity rejects forged, tampered, expired and replayed co
     assert.equal(result.rows[0].count, 0);
 
     const valid = await setIdentityContext(client, "synthetic-signed-parent-" + randomUUID(), randomUUID());
+    const assertionState = await client.query(
+      "SELECT session_user, current_setting('app.identity_user_b64', true) AS user_b64, " +
+      "current_setting('app.identity_xid', true) AS xid, " +
+      "current_setting('app.identity_issued_at', true) AS issued_at, " +
+      "current_setting('app.identity_nonce', true) AS nonce, " +
+      "current_setting('app.identity_request_id', true) AS request_id, " +
+      "current_setting('app.identity_signature', true) AS signature, " +
+      "pg_current_xact_id()::text AS current_xid"
+    );
+    assert.equal(assertionState.rows[0].session_user, "school_runtime");
+    assert.equal(assertionState.rows[0].xid, assertionState.rows[0].current_xid);
+    assert.equal(assertionState.rows[0].user_b64, valid.userB64);
+    assert.equal(assertionState.rows[0].issued_at, valid.issuedAt);
+    assert.equal(assertionState.rows[0].nonce, valid.nonce);
+    assert.equal(assertionState.rows[0].request_id, valid.requestId);
+    const canonical = "v1|" + valid.userB64 + "|" + valid.transactionId + "|" + valid.issuedAt + "|" + valid.nonce + "|" + valid.requestId;
+    const nodeDigest = createHmac("sha256", signingKey()).update(canonical, "utf8").digest("hex");
+    assert.equal(assertionState.rows[0].signature, nodeDigest);
+    const databaseDigest = await client.query(
+      "SELECT encode(public.hmac(convert_to($1, 'UTF8'), $2, 'sha256'), 'hex') AS digest",
+      [canonical, signingKey()]
+    );
+    assert.equal(databaseDigest.rows[0].digest, nodeDigest);
     result = await client.query("SELECT school.current_user_id() AS user_id");
     assert.equal(result.rows[0].user_id, Buffer.from(valid.userB64, "base64url").toString("utf8"));
 
