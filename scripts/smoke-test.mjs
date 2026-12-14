@@ -125,6 +125,12 @@ assert.ok(serverWorkspace.includes("/api/v1/me/family-pupils") && serverWorkspac
 assert.ok(serverWorkspace.includes("/api/v1/me/group-trainer-assignments") && serverWorkspace.includes("/api/v1/me/student-identities"), "Owner/admin UI must load trainer and student identity links");
 
 assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships"), "Admin panel must load RLS-scoped group membership rows");
+assert.ok(serverWorkspace.includes("История абонементов") && serverWorkspace.includes("История изменений абонементов"), "Family/student portal must expose membership history and lifecycle events");
+assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships/") && serverWorkspace.includes("/events"), "Family/student portal must load scoped lifecycle event timelines");
+assert.ok(serverWorkspace.includes("function renderMembershipLifecyclePanel"), "Admin workspace must render lifecycle controls for memberships");
+assert.ok(serverWorkspace.includes('data-membership-action') && serverWorkspace.includes('"/renew"'), "Admin workspace must expose audited membership actions and renewal");
+assert.ok(serverWorkspace.includes('statusByAction = { pause: "paused", resume: "active", complete: "completed", cancel: "cancelled" }'), "Admin lifecycle controls must map only supported transitions");
+
 const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
 for (const route of [
   "/api/v1/admin/families/:familyId",
