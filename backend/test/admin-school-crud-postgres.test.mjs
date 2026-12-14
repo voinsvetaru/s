@@ -339,7 +339,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
       "school.group_trainer_assignment.revoked",
       "school.group.updated",
       "school.group_membership.created",
-      "school.group_membership.updated",
+      "school.group_membership.paused",
       "school.group_session.created",
       "school.group_session.updated",
       "school.pupil.created",
