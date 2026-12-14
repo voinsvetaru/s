@@ -204,16 +204,22 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
         [oldMembershipId]
       );
       assert.ok(ownSafeEvents.rowCount >= 2, "Parent may read safe event fields for their own pupil");
+      await privacyClient.query("SAVEPOINT privacy_denied_0");
       await assert.rejects(
         privacyClient.query("SELECT reason FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
         (error) => error.code === "42501",
         "Parent must not SELECT internal lifecycle reason directly"
       );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_0");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_0");
+      await privacyClient.query("SAVEPOINT privacy_denied_1");
       await assert.rejects(
         privacyClient.query("SELECT actor_user_id, request_id FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
         (error) => error.code === "42501",
         "Parent must not SELECT actor or request identifiers directly"
       );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_1");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_1");
       const safeFunctionEvents = await privacyClient.query(
         "SELECT * FROM school.get_membership_lifecycle_events($1)",
         [oldMembershipId]
@@ -239,11 +245,14 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       assert.ok(studentEvents.rows.every((event) =>
         event.reason === null && event.actor_user_id === null && event.request_id === null
       ), "Student database timeline must omit internal metadata");
+      await privacyClient.query("SAVEPOINT privacy_denied_2");
       await assert.rejects(
         privacyClient.query("SELECT reason FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
         (error) => error.code === "42501",
         "Student must not SELECT internal lifecycle reason directly"
       );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_2");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_2");
       await privacyClient.query("COMMIT");
 
       await privacyClient.query("BEGIN");
@@ -406,16 +415,22 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       assert.ok(parentLedgerRows.rowCount > 0, "Parent may read safe ledger facts for linked pupil");
       assert.ok(parentLedgerRows.rows.every((entry) => entry.pupil_id === pupilId),
         "Parent ledger rows must remain restricted to linked pupil");
+      await privacyClient.query("SAVEPOINT privacy_denied_3");
       await assert.rejects(
         financePrivacyClient.query("SELECT idempotency_key FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
         (error) => error.code === "42501",
         "Parent must not read ledger idempotency keys directly"
       );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_3");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_3");
+      await privacyClient.query("SAVEPOINT privacy_denied_4");
       await assert.rejects(
         financePrivacyClient.query("SELECT external_reference, description, created_by_user_id FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
         (error) => error.code === "42501",
         "Parent must not read internal ledger references, descriptions or creator identity"
       );
+      await privacyClient.query("ROLLBACK TO SAVEPOINT privacy_denied_4");
+      await privacyClient.query("RELEASE SAVEPOINT privacy_denied_4");
       const parentAdminLookup = await financePrivacyClient.query(
         "SELECT * FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
         [ledgerPayloadKeyForPrivacy]
