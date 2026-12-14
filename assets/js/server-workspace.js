@@ -36,7 +36,9 @@ function createApi(apiBaseUrl) {
         ? "Требуется повторный вход."
         : response.status === 403
           ? "У этой учётной записи нет доступа к операции."
-          : "Не удалось выполнить операцию. Повторите попытку.");
+          : response.status >= 400 && response.status < 500 && typeof body.error?.message === "string"
+            ? body.error.message
+            : "Не удалось выполнить операцию. Повторите попытку.");
       error.status = response.status;
       error.code = body.error?.code || "REQUEST_FAILED";
       throw error;

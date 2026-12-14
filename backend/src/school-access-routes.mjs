@@ -402,8 +402,9 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         }
       }
     }
-  }, async (request, reply) =>
-    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+  }, async (request, reply) => {
+    try {
+      return await withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
       await requireActiveRow(client, "training_groups", "group_id", request.body.group_id, "Группа");
       await requireActiveRow(client, "pupils", "pupil_id", request.body.pupil_id, "Ученик");
@@ -436,8 +437,14 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       });
       await appendSchoolAdminAudit(client, identity, "school.group_membership.created", "group_membership", item.group_membership_id, request.id);
       return reply.code(201).send({ item });
-    })
-  );
+      });
+    } catch (error) {
+      if (error?.code === "23505" && error?.constraint === "group_memberships_current_unique_idx") {
+        throw new SchoolAccessError(409, "MEMBERSHIP_ALREADY_CURRENT", "Для этого ученика в группе уже есть активный или приостановленный абонемент.");
+      }
+      throw error;
+    }
+  });
 
   app.post("/api/v1/admin/group-sessions", {
     schema: {
@@ -678,8 +685,9 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         }
       }
     }
-  }, async (request, reply) =>
-    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+  }, async (request, reply) => {
+    try {
+      return await withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
       const startsOn = request.body.starts_on;
       const endsOn = request.body.ends_on;
@@ -771,8 +779,14 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       await appendSchoolAdminAudit(client, identity, "school.group_membership.renewed", "group_membership", before.group_membership_id, request.id);
       await appendSchoolAdminAudit(client, identity, "school.group_membership.created", "group_membership", item.group_membership_id, request.id);
       return reply.code(201).send({ item, renewed_from_membership_id: before.group_membership_id });
-    })
-  );
+      });
+    } catch (error) {
+      if (error?.code === "23505" && error?.constraint === "group_memberships_current_unique_idx") {
+        throw new SchoolAccessError(409, "MEMBERSHIP_ALREADY_CURRENT", "Для этого ученика в группе уже есть активный или приостановленный абонемент.");
+      }
+      throw error;
+    }
+  });
 
   app.get("/api/v1/admin/membership-ledger/reconciliation", async (request) =>
     withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
