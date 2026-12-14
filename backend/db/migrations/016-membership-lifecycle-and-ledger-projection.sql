@@ -163,19 +163,31 @@ CREATE POLICY group_memberships_read_scope ON school.group_memberships
     )
   );
 
+CREATE OR REPLACE FUNCTION school.active_membership_targets(p_group_id uuid, p_pupil_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, school
+AS $fn$
+  SELECT EXISTS (
+    SELECT 1 FROM school.training_groups g
+     WHERE g.group_id = p_group_id AND g.status = 'active'
+  ) AND EXISTS (
+    SELECT 1 FROM school.pupils p
+     WHERE p.pupil_id = p_pupil_id AND p.status = 'active'
+  );
+$fn$;
+
+REVOKE ALL ON FUNCTION school.active_membership_targets(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION school.active_membership_targets(uuid, uuid) TO school_runtime;
+
 DROP POLICY IF EXISTS group_memberships_admin_insert ON school.group_memberships;
 CREATE POLICY group_memberships_admin_insert ON school.group_memberships
   FOR INSERT TO school_runtime
   WITH CHECK (
     school.has_school_role(ARRAY['owner', 'admin']::text[])
-    AND EXISTS (
-      SELECT 1 FROM school.training_groups g
-       WHERE g.group_id = group_memberships.group_id AND g.status = 'active'
-    )
-    AND EXISTS (
-      SELECT 1 FROM school.pupils p
-       WHERE p.pupil_id = group_memberships.pupil_id AND p.status = 'active'
-    )
+    AND school.active_membership_targets(group_memberships.group_id, group_memberships.pupil_id)
   );
 
 DROP POLICY IF EXISTS group_memberships_admin_update ON school.group_memberships;
