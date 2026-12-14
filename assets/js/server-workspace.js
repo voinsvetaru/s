@@ -996,9 +996,13 @@ async function loadBookingLedgerPanel(content, api) {
   const submit = createNode("button", "site-btn site-btn-primary", "Добавить запись");
   submit.type = "submit"; submit.disabled = !membershipSelect.options.length; form.append(submit);
   finance.append(form);
+  const reversedEntryIds = new Set((ledger.items || []).map((item) => item.reverses_entry_id).filter(Boolean));
   const ledgerRows = (ledger.items || []).map((item) => {
     const reverse = createNode("button", "site-btn site-btn-light site-btn-compact", "Сторнировать");
-    reverse.type = "button"; reverse.dataset.ledgerReverse = item.ledger_entry_id; reverse.disabled = item.entry_type === "reversal";
+    reverse.type = "button";
+    reverse.dataset.ledgerReverse = item.ledger_entry_id;
+    reverse.disabled = item.entry_type === "reversal" || reversedEntryIds.has(item.ledger_entry_id);
+    if (reversedEntryIds.has(item.ledger_entry_id)) reverse.textContent = "Уже сторнировано";
     return [item.entry_type, item.amount_minor + " " + String(item.currency || "").trim(), formatPortalDate(item.effective_at), item.description || "—", reverse];
   });
   appendDataTable(finance, "Операции (только добавление)", ["Тип", "Сумма", "Дата", "Описание", "Действие"], ledgerRows, "Финансовых записей пока нет.");
@@ -1177,11 +1181,17 @@ async function loadWorkspace(root, api) {
       if (!window.confirm("Добавить компенсирующую запись? Исходная операция останется неизменной.")) return;
       reverseButton.disabled = true;
       try {
-        await api("/api/v1/admin/membership-ledger-entries/" + encodeURIComponent(reverseButton.dataset.ledgerReverse) + "/reverse", { method: "POST", body: { idempotency_key: crypto.randomUUID() } });
+        const reversalPayload = {
+          idempotency_key: reverseButton.dataset.ledgerReverseKey || (reverseButton.dataset.ledgerReverseKey = crypto.randomUUID()),
+          effective_at: reverseButton.dataset.ledgerReverseEffectiveAt || (reverseButton.dataset.ledgerReverseEffectiveAt = new Date().toISOString())
+        };
+        await api("/api/v1/admin/membership-ledger-entries/" + encodeURIComponent(reverseButton.dataset.ledgerReverse) + "/reverse", { method: "POST", body: reversalPayload });
         message.textContent = "Компенсирующая запись добавлена.";
         await loadBookingLedgerPanel(content, api);
       } catch (error) {
-        message.textContent = error.message; reverseButton.disabled = false;
+        message.textContent = error.message;
+        if (error.code === "LEDGER_ALREADY_REVERSED") await loadBookingLedgerPanel(content, api);
+        else reverseButton.disabled = false;
       }
       return;
     }
