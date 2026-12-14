@@ -152,7 +152,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.ok(parentMemberships.json().items.some((item) => item.group_membership_id === oldMembershipId));
     assert.ok(parentMemberships.json().items.some((item) => item.group_membership_id === newMembershipId));
 
-    const effectiveAt = new Date().toISOString();
+    const effectiveAt = new Date().toISOString().replace("Z", "+00:00");
     const entries = [
       { type: "charge", amount: 10000 },
       { type: "payment", amount: 3000 },
