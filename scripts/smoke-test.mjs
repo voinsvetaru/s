@@ -130,6 +130,8 @@ assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships/") && serverWor
 assert.ok(serverWorkspace.includes("function renderMembershipLifecyclePanel"), "Admin workspace must render lifecycle controls for memberships");
 assert.ok(serverWorkspace.includes('data-membership-action') && serverWorkspace.includes('"/renew"'), "Admin workspace must expose audited membership actions and renewal");
 assert.ok(serverWorkspace.includes('statusByAction = { pause: "paused", resume: "active", complete: "completed", cancel: "cancelled" }'), "Admin lifecycle controls must map only supported transitions");
+assert.ok(serverWorkspace.includes("body.error?.message"), "Client must surface safe server-side 4xx conflict messages");
+
 assert.ok(readText("backend/src/school-access-routes.mjs").includes("MEMBERSHIP_ALREADY_CURRENT") && readText("backend/src/school-access-routes.mjs").includes("group_memberships_current_unique_idx"), "Membership uniqueness races must map to a stable 409 conflict");
 const membershipRaceTests = readText("backend/test/membership-lifecycle-postgres.test.mjs");
 assert.ok(membershipRaceTests.includes("Concurrent attempts to create the same current membership") && membershipRaceTests.includes("concurrent renewal"), "PostgreSQL integration tests must exercise concurrent membership create and renewal");
@@ -141,8 +143,9 @@ assert.ok(serverWorkspace.includes('content.innerHTML = "";') && serverWorkspace
 const browserQa = readText("scripts/browser-qa.mjs");
 assert.ok(browserQa.includes("runMembershipPortalChecks") && browserQa.includes("SENSITIVE_REASON_SHOULD_NOT_RENDER"), "Browser QA must exercise parent membership history and privacy rendering");
 assert.ok(browserQa.includes("Synthetic lifecycle QA") && browserQa.includes("expiredMembershipId"), "Browser QA must exercise admin lifecycle transitions and expired-term action restrictions");
+assert.ok(browserQa.includes("уже есть активный или приостановленный абонемент"), "Browser QA must verify that duplicate-membership conflicts are visible to the operator");
 const browserWorkflow = readText(".github/workflows/browser-qa.yml");
-assert.ok(browserWorkflow.includes("pass-12-membership-ui-2026-12-14") && browserWorkflow.includes("pass-11-membership-lifecycle-2026-12-14"), "Browser QA must run for the Pass 12 branch and stacked Pass 11 PR target");
+assert.ok(browserWorkflow.includes("pass-13-membership-concurrency-2026-12-14") && browserWorkflow.includes("pass-12-membership-ui-2026-12-14"), "Browser QA must run for the Pass 13 branch and stacked Pass 12 PR target");
 
 
 
