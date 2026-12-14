@@ -214,5 +214,7 @@ test("membership lifecycle event history is scoped by database RLS", async () =>
   });
   assert.equal(response.statusCode, 200, response.body);
   assert.equal(response.json().items[0].event_type, "paused");
+  const eventQuery = pool.calls.find((call) => call.q.includes("FROM school.membership_lifecycle_events WHERE membership_id"));
+  assert.doesNotMatch(eventQuery.q, /reason, actor_user_id, request_id/);
   await app.close();
 });
