@@ -172,6 +172,65 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     assert.equal(alreadyReversed.statusCode, 409);
     assert.equal(alreadyReversed.json().error.code, "LEDGER_ALREADY_REVERSED");
 
+    // Database-level reversal invariants must hold even when a caller bypasses the HTTP route.
+    const integrityClient = await runtimePool.connect();
+    try {
+      await integrityClient.query("BEGIN");
+      await integrityClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      const reversalLookup = await integrityClient.query(
+        "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE reverses_entry_id = $1",
+        [ledgerEntryId]
+      );
+      assert.equal(reversalLookup.rowCount, 1);
+      const reversalId = reversalLookup.rows[0].ledger_entry_id;
+
+      const assertRejectedByIntegrityTrigger = async (savepoint, values, description) => {
+        await integrityClient.query("SAVEPOINT " + savepoint);
+        await assert.rejects(
+          integrityClient.query(
+            "INSERT INTO school.membership_ledger_entries " +
+            "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, reverses_entry_id, description, created_by_user_id) " +
+            "VALUES ($1, $2, 'reversal', $3, $4, now(), $5, $6, $7, $8)",
+            values
+          ),
+          (error) => {
+            assert.equal(error.code, "23514", description + " must be rejected as a check violation");
+            assert.equal(error.constraint, "membership_ledger_reversal_integrity");
+            return true;
+          }
+        );
+        await integrityClient.query("ROLLBACK TO SAVEPOINT " + savepoint);
+        await integrityClient.query("RELEASE SAVEPOINT " + savepoint);
+      };
+
+      await assertRejectedByIntegrityTrigger(
+        "ledger_wrong_membership_pupil",
+        [membershipIds[1], pupilIds[1], 12500, "RUB", randomUUID(), ledgerEntryId, "wrong membership and pupil", ownerId],
+        "A reversal with a different membership and pupil"
+      );
+      await assertRejectedByIntegrityTrigger(
+        "ledger_wrong_amount",
+        [membershipIds[0], pupilIds[0], 12501, "RUB", randomUUID(), ledgerEntryId, "wrong amount", ownerId],
+        "A reversal with a different amount"
+      );
+      await assertRejectedByIntegrityTrigger(
+        "ledger_wrong_currency",
+        [membershipIds[0], pupilIds[0], 12500, "USD", randomUUID(), ledgerEntryId, "wrong currency", ownerId],
+        "A reversal with a different currency"
+      );
+      await assertRejectedByIntegrityTrigger(
+        "ledger_reverse_reversal",
+        [membershipIds[0], pupilIds[0], 12500, "RUB", randomUUID(), reversalId, "reverse a reversal", ownerId],
+        "A reversal targeting another reversal"
+      );
+      await integrityClient.query("COMMIT");
+    } catch (error) {
+      try { await integrityClient.query("ROLLBACK"); } catch { /* Preserve the original assertion/DB error. */ }
+      throw error;
+    } finally {
+      integrityClient.release();
+    }
+
     // The ledger enforces FORCE ROW LEVEL SECURITY, including for its table owner.
     // Verify through the runtime role with the synthetic owner identity instead of
     // querying through the migration connection, which intentionally has no read policy.
