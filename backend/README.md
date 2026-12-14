@@ -227,3 +227,28 @@ Safety properties:
 - Every result requires human review. Never automatically grant roles based on an orphan report.
 
 This command is an operator diagnostic, not an invitation or recovery delivery workflow. Email and MFA remain disabled pending provider and policy approval.
+
+## Membership lifecycle and ledger reconciliation
+
+Membership API:
+- POST /api/v1/admin/group-memberships — create an active or paused membership and append a created event.
+- PATCH /api/v1/admin/group-memberships/:membershipId — active/paused transitions, completion, cancellation and date adjustment. Completed/cancelled records are terminal.
+- POST /api/v1/admin/group-memberships/:membershipId/renew — create a new active term from a completed/cancelled or date-expired active record. The prior membership and new term are linked in append-only history. Paused memberships must first be resumed or explicitly completed/cancelled.
+- GET /api/v1/me/group-memberships/:membershipId/events — state/date history. Parent/student responses omit staff reason, actor ID and request ID; owner/admin can see operational details.
+- GET /api/v1/admin/membership-ledger/reconciliation — per-membership/per-currency projection.
+
+Lifecycle rules:
+- starts_on and ends_on are inclusive date-only values. Effective expiry is derived for active or paused memberships using Europe/Moscow local date; there is no scheduled mutation or expiry worker. An expired paused term cannot be resumed without a date adjustment or renewal.
+- Pause does not extend ends_on. No pause-extension rule is assumed.
+- One active/paused membership slot is enforced per pupil/group. Completed/cancelled terms remain historical records.
+- Lifecycle events are append-only; UPDATE/DELETE are rejected. Audit events are written in the same transaction.
+- Parents and students retain read access to their own historical membership rows and state/date events. Trainers retain assigned-group roster visibility, not lifecycle event reasons.
+
+Ledger projection is a **provisional candidate**, not an official amount due:
+- charge/refund are treated as positive; payment/credit as negative.
+- reversal negates a known original movement.
+- adjustment direction is absent from the source schema; adjustments are excluded from candidate balance and flagged for manual review.
+- results are grouped by currency. No FX conversion or cross-currency total is produced.
+- Owner approval of accounting semantics is required before treating the candidate as accounting truth.
+
+Migration 016 also supplies the runtime INSERT/UPDATE grants and RLS policies required by the pre-existing group_membership create/update API.

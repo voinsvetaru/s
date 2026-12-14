@@ -10,7 +10,7 @@ class BookingLedgerError extends Error {
 }
 
 const UUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$";
-const ISO_WITH_OFFSET = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$";
+const ISO_WITH_OFFSET = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$";
 
 async function withIdentity(request, dbPool, authInstance, callback) {
   if (!authInstance) throw new BookingLedgerError(401, "AUTH_REQUIRED", "Требуется вход.");
