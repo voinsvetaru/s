@@ -32,10 +32,10 @@ test("revokes a non-owner role and appends an audit event in the same transactio
       }
       if (q.includes("WHERE user_id = $1 AND role = 'owner'")) return { rowCount: 1, rows: [{ assignment_id: randomUUID() }] };
       if (q.includes("WHERE assignment_id = $1 AND scope_type = 'school'")) {
-        return { rowCount: 1, rows: [{ assignment_id, user_id: "synthetic-parent-123456", role: "parent" }] };
+        return { rowCount: 1, rows: [{ assignment_id: assignmentId, user_id: "synthetic-parent-123456", role: "parent" }] };
       }
       if (q.startsWith("UPDATE school.user_role_assignments")) {
-        return { rowCount: 1, rows: [{ assignment_id, user_id: "synthetic-parent-123456", role: "parent" }] };
+        return { rowCount: 1, rows: [{ assignment_id: assignmentId, user_id: "synthetic-parent-123456", role: "parent" }] };
       }
       return { rowCount: 1, rows: [] };
     },
@@ -59,11 +59,11 @@ test("protects the final active owner and rolls back without writing an audit ev
     async query(sql) {
       const q = String(sql); seen.push(q);
       if (q.includes("SELECT assignment_id, user_id FROM school.user_role_assignments")) {
-        return { rowCount: 1, rows: [{ assignment_id, user_id: "synthetic-last-owner-123456" }] };
+        return { rowCount: 1, rows: [{ assignment_id: assignmentId, user_id: "synthetic-last-owner-123456" }] };
       }
-      if (q.includes("WHERE user_id = $1 AND role = 'owner'")) return { rowCount: 1, rows: [{ assignment_id }] };
+      if (q.includes("WHERE user_id = $1 AND role = 'owner'")) return { rowCount: 1, rows: [{ assignment_id: assignmentId }] };
       if (q.includes("WHERE assignment_id = $1 AND scope_type = 'school'")) {
-        return { rowCount: 1, rows: [{ assignment_id, user_id: "synthetic-last-owner-123456", role: "owner" }] };
+        return { rowCount: 1, rows: [{ assignment_id: assignmentId, user_id: "synthetic-last-owner-123456", role: "owner" }] };
       }
       return { rowCount: 1, rows: [] };
     },
@@ -85,11 +85,11 @@ test("refuses self-revocation even when another owner exists", async () => {
     async query(sql) {
       const q = String(sql); seen.push(q);
       if (q.includes("SELECT assignment_id, user_id FROM school.user_role_assignments")) {
-        return { rowCount: 2, rows: [{ assignment_id, user_id: actor }, { assignment_id: randomUUID(), user_id: "another-owner-123456" }] };
+        return { rowCount: 2, rows: [{ assignment_id: assignmentId, user_id: actor }, { assignment_id: randomUUID(), user_id: "another-owner-123456" }] };
       }
-      if (q.includes("WHERE user_id = $1 AND role = 'owner'")) return { rowCount: 1, rows: [{ assignment_id }] };
+      if (q.includes("WHERE user_id = $1 AND role = 'owner'")) return { rowCount: 1, rows: [{ assignment_id: assignmentId }] };
       if (q.includes("WHERE assignment_id = $1 AND scope_type = 'school'")) {
-        return { rowCount: 1, rows: [{ assignment_id, user_id: actor, role: "owner" }] };
+        return { rowCount: 1, rows: [{ assignment_id: assignmentId, user_id: actor, role: "owner" }] };
       }
       return { rowCount: 1, rows: [] };
     },
