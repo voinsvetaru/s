@@ -325,14 +325,19 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       );
       if (!result.rowCount) {
         const existing = await client.query(
-          "SELECT ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency FROM school.membership_ledger_entries WHERE idempotency_key = $1",
+          "SELECT ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, external_reference, description FROM school.membership_ledger_entries WHERE idempotency_key = $1",
           [request.body.idempotency_key]
         );
         if (!existing.rowCount) throw new BookingLedgerError(409, "IDEMPOTENCY_CONFLICT", "Ключ идемпотентности уже использован.");
         const row = existing.rows[0];
+        const sameEffectiveAt = new Date(row.effective_at).getTime() === new Date(request.body.effective_at).getTime();
+        const expectedExternalReference = request.body.external_reference || null;
+        const expectedDescription = request.body.description?.trim() || null;
         if (row.membership_id !== request.body.membership_id || row.pupil_id !== request.body.pupil_id ||
             row.entry_type !== request.body.entry_type || Number(row.amount_minor) !== request.body.amount_minor ||
-            row.currency.trim() !== request.body.currency) {
+            row.currency.trim() !== request.body.currency || !sameEffectiveAt ||
+            (row.external_reference || null) !== expectedExternalReference ||
+            (row.description || null) !== expectedDescription) {
           throw new BookingLedgerError(409, "IDEMPOTENCY_CONFLICT", "Ключ уже использован для другой финансовой операции.");
         }
         return { item: row, duplicate: true };
@@ -395,7 +400,12 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         [row.membership_id, row.pupil_id, row.amount_minor, row.currency, request.body.effective_at || null, key, row.ledger_entry_id, request.body.description?.trim() || "Компенсирующая запись", identity.id]
         );
       } catch (error) {
-        if (error?.code === "23505") throw new BookingLedgerError(409, "LEDGER_ALREADY_REVERSED", "Для этой операции уже существует сторно.");
+        if (error?.code === "23505" && error?.constraint === "membership_ledger_single_reversal_idx") {
+          throw new BookingLedgerError(409, "LEDGER_ALREADY_REVERSED", "Для этой операции уже существует сторно.");
+        }
+        if (error?.code === "23505" && error?.constraint === "membership_ledger_entries_idempotency_key_key") {
+          throw new BookingLedgerError(409, "IDEMPOTENCY_CONFLICT", "Ключ уже использован для другой финансовой операции.");
+        }
         throw error;
       }
       await audit(client, identity, "membership_ledger.entry_reversed", "membership_ledger", reversed.rows[0].ledger_entry_id, request.id);
