@@ -77,6 +77,10 @@ CREATE POLICY membership_lifecycle_events_admin_insert ON school.membership_life
     AND actor_user_id = NULLIF(current_setting('app.user_id', true), '')
   );
 
+DROP POLICY IF EXISTS operator_manage_membership_lifecycle_events ON school.membership_lifecycle_events;
+CREATE POLICY operator_manage_membership_lifecycle_events ON school.membership_lifecycle_events
+  FOR ALL TO school_owner USING (true) WITH CHECK (true);
+
 GRANT SELECT, INSERT ON school.membership_lifecycle_events TO school_runtime;
 
 CREATE OR REPLACE FUNCTION school.reject_membership_lifecycle_event_mutation()
