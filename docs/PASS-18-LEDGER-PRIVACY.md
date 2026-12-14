@@ -47,3 +47,14 @@ Synthetic PostgreSQL 17 tests cover:
 ## Boundaries
 
 No real student or financial data, no production database, no accounting convention changes, no merge and no deployment. The reconciliation remains provisional and per currency.
+
+## Final CI verification
+
+- Application code HEAD: `ec91b07f5659fec14e309ca81f744de83ba90d65`.
+- Backend/RLS push run: [49386541973](https://github.com/voinsvetaru/s/actions/runs/49386541973) — SUCCESS.
+- Backend/RLS PR run: [49386556080](https://github.com/voinsvetaru/s/actions/runs/49386556080) — SUCCESS.
+- Static/site run: [49386541883](https://github.com/voinsvetaru/s/actions/runs/49386541883) — SUCCESS.
+- Unit/API: 104 passed, 0 failed; 9 integration-only skipped in this phase.
+- PostgreSQL 17 integration: 113 passed, 0 failed, 0 skipped.
+- Migration 018 applied successfully in ephemeral PostgreSQL 17.
+- Draft PR #12 remains unmerged; no production deployment.
