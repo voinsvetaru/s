@@ -128,19 +128,36 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const thirdLedgerId = thirdLedger.json().item.ledger_entry_id;
 
     const sameSourceKey = randomUUID();
+    const sameSourceReversalPayload = {
+      idempotency_key: sameSourceKey,
+      effective_at: "2027-01-02T12:00:00+03:00",
+      description: "Synthetic reversal replay"
+    };
     const sameSourceReversals = await Promise.all([1, 2].map(() => app.inject({
       method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse",
-      payload: { idempotency_key: sameSourceKey }
+      payload: sameSourceReversalPayload
     })));
     assert.equal(sameSourceReversals.filter((response) => response.statusCode === 201).length, 1,
       "same-source concurrent reversal with one key must append once");
     const duplicateReversal = sameSourceReversals.find((response) => response.statusCode === 200);
     assert.equal(duplicateReversal?.json().duplicate, true);
+    const mismatchedReversalTime = await app.inject({
+      method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse",
+      payload: { ...sameSourceReversalPayload, effective_at: "2027-01-03T12:00:00+03:00" }
+    });
+    assert.equal(mismatchedReversalTime.statusCode, 409);
+    assert.equal(mismatchedReversalTime.json().error.code, "IDEMPOTENCY_CONFLICT");
+    const mismatchedReversalDescription = await app.inject({
+      method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse",
+      payload: { ...sameSourceReversalPayload, description: "Different reversal" }
+    });
+    assert.equal(mismatchedReversalDescription.statusCode, 409);
+    assert.equal(mismatchedReversalDescription.json().error.code, "IDEMPOTENCY_CONFLICT");
 
     const sharedReversalKey = randomUUID();
     const crossSourceReversals = await Promise.all([
-      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + secondLedgerId + "/reverse", payload: { idempotency_key: sharedReversalKey } }),
-      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + thirdLedgerId + "/reverse", payload: { idempotency_key: sharedReversalKey } })
+      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + secondLedgerId + "/reverse", payload: { idempotency_key: sharedReversalKey, effective_at: "2027-01-02T12:00:00+03:00" } }),
+      app.inject({ method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + thirdLedgerId + "/reverse", payload: { idempotency_key: sharedReversalKey, effective_at: "2027-01-02T12:00:00+03:00" } })
     ]);
     assert.equal(crossSourceReversals.filter((response) => response.statusCode === 201).length, 1,
       "one idempotency key cannot reverse two different source entries");
@@ -150,7 +167,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const secondReversalKey = randomUUID();
     const alreadyReversed = await app.inject({
       method: "POST", url: "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse",
-      payload: { idempotency_key: secondReversalKey }
+      payload: { idempotency_key: secondReversalKey, effective_at: "2027-01-04T12:00:00+03:00" }
     });
     assert.equal(alreadyReversed.statusCode, 409);
     assert.equal(alreadyReversed.json().error.code, "LEDGER_ALREADY_REVERSED");
