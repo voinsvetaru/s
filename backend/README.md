@@ -89,6 +89,25 @@ Safety properties:
 
 This is a controlled access revocation tool, not an account deletion or relationship-cleanup workflow. Review the target assignment and business context before execution. Never run it against production until production credentials, owner identity, backup/restore and an explicit operational approval are independently verified.
 
+## Provider-neutral invitations (email delivery disabled)
+
+Invitations are role grants for an **existing, active Better Auth account**. Self-signup remains disabled; this API does not create accounts and does not send email.
+
+API:
+- `GET /api/v1/admin/invitations` — owner/admin list of the latest 100 invitations with computed `pending`, `accepted`, `revoked` or `expired` status. Token hashes are never returned.
+- `POST /api/v1/admin/invitations` — create an invitation. Owner/admin may invite parent, trainer or student; only owner may invite admin/owner. Parent requires an active family, trainer an active group, student an active pupil. Expiry is 1–168 hours (default 168).
+- `PATCH /api/v1/admin/invitations/:invitationId/revoke` — revoke a pending invitation.
+- `POST /api/v1/invitations/accept` — authenticated invitee submits the token. The signed-in account email must match the invitation email.
+
+Security and lifecycle:
+- 32 random bytes per token; only SHA-256 hash is stored.
+- Raw token is returned once at creation and is not written to audit logs.
+- Token is single-use, expires, and can be revoked.
+- Acceptance rechecks that the inviter still has an active, non-banned role allowed to issue that invitation and that the invitee account is active and email-matched.
+- Role assignment, family/trainer/student relationship, invitation acceptance and audit event commit atomically.
+- Concurrent duplicate invitations are serialized by an advisory transaction lock.
+- No SMTP/provider adapter is called. API response explicitly marks delivery as not sent; use a separately approved secure handoff. No invitation UI is included yet.
+
 ## Database identities and migration rules
 
 - `postgres` is used only during local Docker/CI bootstrap. The HTTP service never connects as this built-in superuser.
