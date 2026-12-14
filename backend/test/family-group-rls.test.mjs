@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
+import { setIdentityContext } from "../src/db.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -152,7 +153,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
 
     const readIds = async (userId, query, valueKey, params = []) => {
       await runtime.query("BEGIN");
-      await runtime.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      await setIdentityContext(runtime, userId, randomUUID());
       const result = await runtime.query(query, params);
       const foundValues = result.rows.map((row) => row[valueKey]).sort();
       await runtime.query("COMMIT");
@@ -252,7 +253,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
 
     mark("verify trainer can upsert attendance only for their group and append scoped audit");
     await runtime.query("BEGIN");
-    await runtime.query("SELECT set_config('app.user_id', $1, true)", [trainer]);
+    await setIdentityContext(runtime, trainer, randomUUID());
     const trainerInsert = await runtime.query(
       "INSERT INTO school.attendance_records (session_id, pupil_id, status, recorded_by_user_id) " +
       "VALUES ($1, $2, 'present', $3) " +
@@ -334,7 +335,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
 
     mark("verify owner can correct attendance for a cancelled session");
     await runtime.query("BEGIN");
-    await runtime.query("SELECT set_config('app.user_id', $1, true)", [owner]);
+    await setIdentityContext(runtime, owner, randomUUID());
     const ownerCancelledUpdate = await runtime.query(
       "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
       [attendanceCancelled]
@@ -343,7 +344,7 @@ test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", 
     await runtime.query("COMMIT");
 
     await runtime.query("BEGIN");
-    await runtime.query("SELECT set_config('app.user_id', $1, true)", [parentOne]);
+    await setIdentityContext(runtime, parentOne, randomUUID());
     const parentUpdate = await runtime.query(
       "UPDATE school.attendance_records SET status = 'excused' WHERE attendance_id = $1",
       [attendanceOne]
