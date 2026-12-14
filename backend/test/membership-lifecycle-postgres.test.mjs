@@ -105,6 +105,67 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
   const studentApp = await buildApp({ dbPool: runtimePool, authInstance: authAs(studentId, "membership-student-" + suffix + "@example.invalid"), enableRateLimit: false });
 
   try {
+    const definerAudit = await runtimePool.query(
+      "SELECT p.proname, pg_get_userbyid(p.proowner) AS function_owner, p.proconfig, " +
+      "EXISTS (SELECT 1 FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl " +
+      "WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE') AS public_execute " +
+      "FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace " +
+      "WHERE n.nspname = 'school' AND p.prosecdef ORDER BY p.proname"
+    );
+    const requiredDefiners = [
+      "admin_membership_ledger_lookup", "accept_user_invitation", "active_membership_targets",
+      "can_assign_active_school_role", "enforce_membership_ledger_reversal_integrity",
+      "get_membership_lifecycle_events", "has_active_auth_email"
+    ];
+    for (const functionName of requiredDefiners) {
+      const fn = definerAudit.rows.find((row) => row.proname === functionName);
+      assert.ok(fn, "Missing SECURITY DEFINER function: " + functionName);
+      assert.equal(fn.function_owner, "school_owner", functionName + " must be owned by the non-superuser migration role");
+      assert.ok(fn.proconfig?.some((setting) => setting.includes("search_path=pg_catalog, school, pg_temp")),
+        functionName + " must pin trusted schemas and put pg_temp last");
+      assert.equal(fn.public_execute, false, functionName + " must not be executable by PUBLIC");
+    }
+
+    const roleGateClient = await runtimePool.connect();
+    try {
+      await roleGateClient.query("BEGIN");
+      await roleGateClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      const parentEmailProbe = await roleGateClient.query(
+        "SELECT school.has_active_auth_email($1) AS allowed",
+        [ownerEmail]
+      );
+      assert.equal(parentEmailProbe.rows[0].allowed, false,
+        "Parent must not enumerate whether an arbitrary auth email is active");
+      const parentTargetProbe = await roleGateClient.query(
+        "SELECT school.active_membership_targets($1, $2) AS allowed",
+        [groupId, pupilId]
+      );
+      assert.equal(parentTargetProbe.rows[0].allowed, false,
+        "Parent must not probe active membership targets");
+      await roleGateClient.query("COMMIT");
+
+      await roleGateClient.query("BEGIN");
+      await roleGateClient.query("SELECT set_config('app.user_id', $1, true)", [ownerId]);
+      const ownerEmailProbe = await roleGateClient.query(
+        "SELECT school.has_active_auth_email($1) AS allowed",
+        [parentEmail]
+      );
+      assert.equal(ownerEmailProbe.rows[0].allowed, true,
+        "Owner may use the active auth email helper for invitation workflows");
+      const ownerTargetProbe = await roleGateClient.query(
+        "SELECT school.active_membership_targets($1, $2) AS allowed",
+        [groupId, pupilId]
+      );
+      assert.equal(ownerTargetProbe.rows[0].allowed, true,
+        "Owner may validate active membership targets");
+      await roleGateClient.query("COMMIT");
+    } catch (error) {
+      try { await roleGateClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      roleGateClient.release();
+    }
+
     const create = await ownerApp.inject({
       method: "POST",
       url: "/api/v1/admin/group-memberships",

@@ -16,6 +16,7 @@ on:
       - pass-16-ledger-projection-2026-12-14
       - pass-17-ledger-integrity-2026-12-14
       - pass-18-ledger-privacy-rls-2026-12-14
+      - pass-19-auth-context-security-definer-2026-12-14
     paths:
       - "backend/**"
       - "assets/js/**"
