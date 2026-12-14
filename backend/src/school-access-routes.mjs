@@ -34,6 +34,23 @@ function isValidDateOnly(value) {
     date.getUTCDate() === day;
 }
 
+function todayInMoscow() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+function addDaysToDateOnly(value, days) {
+  const date = new Date(value + "T00:00:00.000Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 function isoTimestampWithOffset(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
@@ -119,6 +136,21 @@ async function appendSchoolAdminAudit(client, identity, action, resourceType, re
     "(actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
     "VALUES ($1, $2, $3, $4, $5, 'success')",
     [identity.id, action, resourceType, resourceId, requestId]
+  );
+}
+
+async function appendMembershipLifecycleEvent(client, event) {
+  await client.query(
+    "INSERT INTO school.membership_lifecycle_events " +
+    "(membership_id, event_type, old_status, new_status, old_starts_on, new_starts_on, " +
+    "old_ends_on, new_ends_on, effective_on, related_membership_id, reason, actor_user_id, request_id) " +
+    "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+    [
+      event.membershipId, event.eventType, event.oldStatus ?? null, event.newStatus ?? null,
+      event.oldStartsOn ?? null, event.newStartsOn ?? null, event.oldEndsOn ?? null,
+      event.newEndsOn ?? null, event.effectiveOn, event.relatedMembershipId ?? null,
+      event.reason ?? null, event.actorUserId, event.requestId
+    ]
   );
 }
 
