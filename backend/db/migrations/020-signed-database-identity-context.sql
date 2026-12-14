@@ -46,7 +46,7 @@ BEGIN
   v_request := current_setting('app.identity_request_id', true);
   v_signature := current_setting('app.identity_signature', true);
 
-  IF v_user_b64 IS NULL OR v_user_b64 !~ '^[A-Za-z0-9_-]{1,512}$'
+  IF v_user_b64 IS NULL OR length(v_user_b64) NOT BETWEEN 1 AND 512 OR v_user_b64 !~ '^[A-Za-z0-9_-]+$'
      OR v_xid IS NULL OR v_xid !~ '^[0-9]{1,20}$'
      OR v_issued IS NULL OR v_issued !~ '^[0-9]{10}$'
      OR v_nonce IS NULL OR v_nonce !~ '^[A-Za-z0-9_-]{22}$'
