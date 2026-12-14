@@ -45,8 +45,10 @@ export async function revokeSchoolRole({ pool, input }) {
       "ORDER BY assignment_id FOR UPDATE"
     );
     const actor = await client.query(
-      "SELECT assignment_id FROM school.user_role_assignments " +
-      "WHERE user_id = $1 AND role = 'owner' AND scope_type = 'school' AND revoked_at IS NULL " +
+      "SELECT ura.assignment_id FROM school.user_role_assignments ura " +
+      'JOIN auth."user" u ON u.id = ura.user_id ' +
+      "WHERE ura.user_id = $1 AND ura.role = 'owner' AND ura.scope_type = 'school' AND ura.revoked_at IS NULL " +
+      "AND COALESCE(u.banned, false) = false " +
       "ORDER BY assignment_id LIMIT 1 FOR UPDATE",
       [data.actorUserId]
     );
