@@ -332,7 +332,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
           amount_minor: entry.amount,
           currency: "RUB",
           effective_at: effectiveAt,
-          idempotency_key: randomUUID(),
+          idempotency_key: entry.type === "charge" ? ledgerPayloadKeyForPrivacy : randomUUID(),
           description: "Synthetic reconciliation fixture"
         }
       });
