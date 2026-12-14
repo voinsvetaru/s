@@ -16,6 +16,7 @@ Connect the Pass 11 membership lifecycle API to the existing server-rendered wor
 - Exposes renewal for completed, cancelled and date-expired terms.
 - Sends optional operator reason with the lifecycle request.
 - Refreshes the school directory and ledger panel after a successful operation.
+- Adds a per-membership/per-currency reconciliation table using the existing admin endpoint, with raw minor-unit values, candidate balance, adjustment review flag and provisional-balance warning.
 - Leaves the append-only lifecycle event history and audit creation to the existing backend routes.
 
 ### Parent/student workspace
@@ -29,7 +30,7 @@ Connect the Pass 11 membership lifecycle API to the existing server-rendered wor
 
 - `assets/js/server-workspace.js`: family history rendering, event timeline loading, admin lifecycle panel and action handlers.
 - `assets/css/server-workspace.css`: responsive lifecycle cards and action layout.
-- `scripts/smoke-test.mjs`: static assertions for history endpoints and lifecycle UI wiring.
+- `scripts/smoke-test.mjs`: static assertions for history endpoints, lifecycle UI wiring and provisional ledger reconciliation.
 
 No new API route or database migration is introduced. No live records are changed by UI implementation.
 
@@ -44,4 +45,4 @@ No new API route or database migration is introduced. No live records are change
 
 ## Verification
 
-Pending CI on this branch. Static smoke assertions are included. Browser/device QA is not claimed until executed on this branch.
+Static/site workflow run 49333885119 passed on the earlier UI-only head `c6700ff25634ad9abc8ad63601a0fb29487c79b5`. The subsequent reconciliation UI and its smoke assertions changed the branch head; CI must be rerun and verified for the final head. Browser/device QA is not claimed.
