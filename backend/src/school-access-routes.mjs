@@ -958,12 +958,13 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       }
     }
   }, async (request) =>
-    withSchoolIdentity(request, dbPool, authInstance, async (client) => {
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      const canSeeAdminDetails = roles.some((role) => ["owner", "admin"].includes(role));
+      const adminColumns = canSeeAdminDetails ? ", reason, actor_user_id, request_id" : "";
       const result = await client.query(
         "SELECT membership_event_id, membership_id, event_type, old_status, new_status, " +
-        "old_starts_on, new_starts_on, old_ends_on, new_ends_on, effective_on, " +
-        "related_membership_id, reason, actor_user_id, created_at " +
-        "FROM school.membership_lifecycle_events WHERE membership_id = $1 " +
+        "old_starts_on, new_starts_on, old_ends_on, new_ends_on, effective_on, related_membership_id, created_at" +
+        adminColumns + " FROM school.membership_lifecycle_events WHERE membership_id = $1 " +
         "ORDER BY created_at DESC LIMIT 100",
         [request.params.membershipId]
       );
