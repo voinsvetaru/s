@@ -1,5 +1,5 @@
 import { fromNodeHeaders } from "better-auth/node";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { inTransaction } from "./db.mjs";
 import { registerBookingLedgerRoutes } from "./booking-ledger-routes.mjs";
 
@@ -826,6 +826,150 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       }
       await appendAttendanceAudit(client, identity, saved.rows[0].attendance_id, request.id);
       return reply.code(200).send({ saved: true });
+    })
+  );
+
+  app.post("/api/v1/admin/invitations", {
+    schema: {
+      body: {
+        type: "object",
+        additionalProperties: false,
+        required: ["email", "role"],
+        properties: {
+          email: { type: "string", minLength: 5, maxLength: 254 },
+          role: { type: "string", enum: ["owner", "admin", "trainer", "parent", "student"] },
+          target_id: { type: "string", pattern: UUID_PATTERN },
+          expires_in_hours: { type: "integer", minimum: 1, maximum: 168 }
+        }
+      }
+    }
+  }, async (request, reply) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) {
+        throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав для создания приглашения.");
+      }
+      const email = request.body.email.trim().toLowerCase();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        throw new SchoolAccessError(400, "INVALID_EMAIL", "Проверьте адрес электронной почты.");
+      }
+      const role = request.body.role;
+      if ((role === "owner" || role === "admin") && !roles.includes("owner")) {
+        throw new SchoolAccessError(403, "OWNER_APPROVAL_REQUIRED", "Приглашение owner/admin может создать только действующий owner.");
+      }
+
+      let targetType = "school";
+      let targetId = null;
+      if (role === "parent") {
+        targetType = "family";
+        targetId = request.body.target_id;
+        if (!targetId) throw new SchoolAccessError(400, "TARGET_REQUIRED", "Для родителя требуется семья.");
+        await requireActiveRow(client, "families", "family_id", targetId, "Семья");
+      } else if (role === "trainer") {
+        targetType = "group";
+        targetId = request.body.target_id;
+        if (!targetId) throw new SchoolAccessError(400, "TARGET_REQUIRED", "Для тренера требуется группа.");
+        await requireActiveRow(client, "training_groups", "group_id", targetId, "Группа");
+      } else if (role === "student") {
+        targetType = "pupil";
+        targetId = request.body.target_id;
+        if (!targetId) throw new SchoolAccessError(400, "TARGET_REQUIRED", "Для ученика требуется ученик.");
+        await requireActiveRow(client, "pupils", "pupil_id", targetId, "Ученик");
+      } else if (request.body.target_id) {
+        throw new SchoolAccessError(400, "UNEXPECTED_TARGET", "Для школьной роли связь с объектом не задаётся.");
+      }
+
+      const account = await client.query(
+        "SELECT school.has_active_auth_email($1) AS allowed",
+        [email]
+      );
+      if (!account.rows[0]?.allowed) {
+        throw new SchoolAccessError(404, "ACCOUNT_NOT_FOUND", "Активная учётная запись с таким e-mail не найдена.");
+      }
+
+      const duplicate = await client.query(
+        "SELECT invitation_id FROM school.user_invitations " +
+        "WHERE lower(email) = $1 AND role = $2 AND target_type = $3 " +
+        "AND target_id IS NOT DISTINCT FROM $4::uuid " +
+        "AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now() LIMIT 1",
+        [email, role, targetType, targetId]
+      );
+      if (duplicate.rowCount) {
+        throw new SchoolAccessError(409, "INVITATION_ALREADY_PENDING", "Для этой учётной записи уже есть действующее приглашение.");
+      }
+
+      const token = randomBytes(32).toString("base64url");
+      const tokenHash = createHash("sha256").update(token).digest("hex");
+      const expiresInHours = request.body.expires_in_hours || 168;
+      const expiresAt = new Date(Date.now() + expiresInHours * 60 * 60 * 1000).toISOString();
+      const created = await client.query(
+        "INSERT INTO school.user_invitations " +
+        "(email, role, target_type, target_id, token_hash, created_by_user_id, expires_at) " +
+        "VALUES ($1, $2, $3, $4, $5, $6, $7) " +
+        "RETURNING invitation_id, email, role, target_type, target_id, expires_at, created_at",
+        [email, role, targetType, targetId, tokenHash, identity.id, expiresAt]
+      );
+      const item = created.rows[0];
+      await appendSchoolAdminAudit(client, identity, "school.invitation.created", "user_invitation", item.invitation_id, request.id);
+      // The raw token is returned once. Only its SHA-256 hash is stored; no email is sent.
+      return reply.code(201).send({ item, token, delivery: "NOT_SENT_MANUAL_SECURE_HANDOFF_REQUIRED" });
+    })
+  );
+
+  app.patch("/api/v1/admin/invitations/:invitationId/revoke", {
+    schema: {
+      params: {
+        type: "object",
+        additionalProperties: false,
+        required: ["invitationId"],
+        properties: { invitationId: { type: "string", pattern: UUID_PATTERN } }
+      },
+      body: { type: "object", additionalProperties: false, maxProperties: 0 }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) {
+        throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав для отзыва приглашения.");
+      }
+      const revoked = await client.query(
+        "UPDATE school.user_invitations SET revoked_at = now() " +
+        "WHERE invitation_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL " +
+        "RETURNING invitation_id",
+        [request.params.invitationId]
+      );
+      if (!revoked.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Действующее приглашение не найдено.");
+      await appendSchoolAdminAudit(client, identity, "school.invitation.revoked", "user_invitation", request.params.invitationId, request.id);
+      return { revoked: true };
+    })
+  );
+
+  app.post("/api/v1/invitations/accept", {
+    schema: {
+      body: {
+        type: "object",
+        additionalProperties: false,
+        required: ["token"],
+        properties: { token: { type: "string", pattern: "^[A-Za-z0-9_-]{43}$" } }
+      }
+    }
+  }, async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity) => {
+      const tokenHash = createHash("sha256").update(request.body.token).digest("hex");
+      try {
+        const accepted = await client.query(
+          "SELECT invitation_id, role FROM school.accept_user_invitation($1, $2, $3, $4)",
+          [tokenHash, identity.id, identity.email, request.id]
+        );
+        if (!accepted.rowCount) throw new SchoolAccessError(400, "INVITATION_INVALID", "Приглашение недействительно или уже использовано.");
+        return { accepted: true, invitation_id: accepted.rows[0].invitation_id, role: accepted.rows[0].role };
+      } catch (error) {
+        if (error.code === "22023" || error.code === "42501") {
+          throw new SchoolAccessError(400, "INVITATION_INVALID", "Приглашение недействительно, истекло, отозвано или не соответствует этой учётной записи.");
+        }
+        if (error.code === "23505") {
+          throw new SchoolAccessError(409, "ROLE_ALREADY_ASSIGNED", "Для этой учётной записи такая роль или связь уже активна.");
+        }
+        throw error;
+      }
     })
   );
 
