@@ -112,3 +112,7 @@ COMMENT ON FUNCTION school.get_membership_lifecycle_events(uuid) IS
   'Returns a caller-scoped membership timeline. Internal reason, actor and request identifiers are NULL for parents/students; trainers and unrelated users receive no rows.';
 COMMENT ON FUNCTION school.admin_membership_ledger_lookup(uuid, uuid, uuid) IS
   'Administrator-only ledger lookup for internal idempotency and audit metadata; checks owner/admin role using the transaction identity.';
+
+-- The reversal trigger must read its source row under the migration-owner policy,
+-- because school_runtime no longer has broad table SELECT privileges.
+ALTER FUNCTION school.enforce_membership_ledger_reversal_integrity() SECURITY DEFINER;
