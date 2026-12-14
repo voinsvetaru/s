@@ -167,6 +167,39 @@ test("expired membership renewal creates a new active term and links both histor
   await app.close();
 });
 
+test("paused membership whose inclusive end date passed is expired and can renew", async () => {
+  const pool = membershipPool({ current: {
+    group_membership_id: membershipId, group_id: groupId, pupil_id: pupilId,
+    status: "paused", starts_on: "2025-01-01", ends_on: "2025-12-31", cancelled_at: null
+  } });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs(), enableRateLimit: false });
+  const response = await app.inject({
+    method: "POST", url: "/api/v1/admin/group-memberships/" + membershipId + "/renew",
+    payload: { starts_on: "2026-12-14", ends_on: "2027-06-30" }
+  });
+  assert.equal(response.statusCode, 201, response.body);
+  const expiryEvent = pool.calls.find((call) => call.q.includes("INSERT INTO school.membership_lifecycle_events"));
+  assert.equal(expiryEvent.params[1], "expired");
+  assert.equal(expiryEvent.params[2], "paused");
+  assert.equal(expiryEvent.params[3], "completed");
+  await app.close();
+});
+
+test("expired paused membership cannot be resumed without extending or renewing", async () => {
+  const pool = membershipPool({ current: {
+    group_membership_id: membershipId, group_id: groupId, pupil_id: pupilId,
+    status: "paused", starts_on: "2025-01-01", ends_on: "2025-12-31", cancelled_at: null
+  } });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs(), enableRateLimit: false });
+  const response = await app.inject({
+    method: "PATCH", url: "/api/v1/admin/group-memberships/" + membershipId,
+    payload: { status: "active" }
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.json().error.code, "MEMBERSHIP_EXPIRED");
+  await app.close();
+});
+
 test("unexpired or paused membership cannot be renewed", async () => {
   const pool = membershipPool({ current: {
     group_membership_id: membershipId, group_id: groupId, pupil_id: pupilId,
