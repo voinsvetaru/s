@@ -61,9 +61,8 @@ test("owner/admin school directory creation is audited and denied to parent", {
     if (created.sessionId) {
       await operatorPool.query("DELETE FROM school.group_sessions WHERE session_id = $1", [created.sessionId]);
     }
-    if (created.groupMembershipId) {
-      await operatorPool.query("DELETE FROM school.group_memberships WHERE group_membership_id = $1", [created.groupMembershipId]);
-    }
+    // Memberships now own append-only lifecycle events. Preserve the synthetic
+    // membership/group/pupil rows in this ephemeral CI database rather than deleting history.
     if (created.familyPupilLinkId) {
       await operatorPool.query("DELETE FROM school.family_pupils WHERE family_pupil_link_id = $1", [created.familyPupilLinkId]);
     }
@@ -76,15 +75,11 @@ test("owner/admin school directory creation is audited and denied to parent", {
     if (created.studentLinkId) {
       await operatorPool.query("DELETE FROM school.student_identity_links WHERE student_link_id = $1", [created.studentLinkId]);
     }
-    if (created.groupId) {
-      await operatorPool.query("DELETE FROM school.training_groups WHERE group_id = $1", [created.groupId]);
-    }
+    // The retained membership references its group; keep this synthetic group.
     if (created.familyId) {
       await operatorPool.query("DELETE FROM school.families WHERE family_id = $1", [created.familyId]);
     }
-    if (created.pupilId) {
-      await operatorPool.query("DELETE FROM school.pupils WHERE pupil_id = $1", [created.pupilId]);
-    }
+    // The retained membership references its pupil; keep this synthetic pupil.
     await operatorPool.query(
       "DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])",
       [[adminId, parentId, trainerId, studentId]]
