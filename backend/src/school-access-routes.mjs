@@ -829,6 +829,23 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     })
   );
 
+  app.get("/api/v1/admin/invitations", async (request) =>
+    withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
+      if (!canManageSchoolRecords(roles)) {
+        throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав для просмотра приглашений.");
+      }
+      const result = await client.query(
+        "SELECT invitation_id, email, role, target_type, target_id, created_by_user_id, " +
+        "created_at, expires_at, accepted_at, accepted_by_user_id, revoked_at, " +
+        "CASE WHEN accepted_at IS NOT NULL THEN 'accepted' " +
+        "WHEN revoked_at IS NOT NULL THEN 'revoked' " +
+        "WHEN expires_at <= now() THEN 'expired' ELSE 'pending' END AS status " +
+        "FROM school.user_invitations ORDER BY created_at DESC LIMIT 100"
+      );
+      return { items: result.rows };
+    })
+  );
+
   app.post("/api/v1/admin/invitations", {
     schema: {
       body: {
