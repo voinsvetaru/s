@@ -51,7 +51,10 @@ BEGIN
      OR v_issued IS NULL OR v_issued !~ '^[0-9]{10}$'
      OR v_nonce IS NULL OR v_nonce !~ '^[A-Za-z0-9_-]{22}$'
      OR v_request IS NULL OR v_request !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-     OR v_signature IS NULL OR v_signature !~ '^[0-9a-f]{64}
+     OR v_signature IS NULL OR v_signature !~ '^[0-9a-f]{64}$' THEN
+    RAISE LOG 'Pass20 identity validator rejected assertion format';
+    RETURN NULL;
+  END IF;
 
   IF v_xid <> pg_current_xact_id()::text THEN
     RAISE LOG 'Pass20 identity validator rejected transaction binding';
