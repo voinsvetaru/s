@@ -67,16 +67,18 @@ CREATE POLICY operator_manage_user_invitations ON school.user_invitations
 
 CREATE OR REPLACE FUNCTION school.has_active_auth_email(p_email text)
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, school
 AS $fn$
-  SELECT EXISTS (
+BEGIN
+  RETURN EXISTS (
     SELECT 1 FROM auth."user" u
      WHERE lower(u.email) = lower(p_email)
        AND COALESCE(u.banned, false) = false
   );
+END;
 $fn$;
 
 REVOKE ALL ON FUNCTION school.has_active_auth_email(text) FROM PUBLIC;
