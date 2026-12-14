@@ -395,9 +395,10 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         properties: {
           group_id: { type: "string", pattern: UUID_PATTERN },
           pupil_id: { type: "string", pattern: UUID_PATTERN },
-          status: { type: "string", enum: ["active", "paused", "completed"] },
+          status: { type: "string", enum: ["active", "paused"] },
           starts_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
-          ends_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+          ends_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          reason: { type: "string", maxLength: 240 }
         }
       }
     }
@@ -416,10 +417,23 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       const result = await client.query(
         "INSERT INTO school.group_memberships (group_id, pupil_id, status, starts_on, ends_on) " +
         "VALUES ($1, $2, COALESCE($3, 'active'), $4, $5) " +
-        "RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on, created_at",
+        "RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on, cancelled_at, created_at",
         [request.body.group_id, request.body.pupil_id, request.body.status || null, request.body.starts_on || null, request.body.ends_on || null]
       );
       const item = result.rows[0];
+      const startsOn = dateOnlyFromDatabase(item.starts_on);
+      const endsOn = dateOnlyFromDatabase(item.ends_on);
+      await appendMembershipLifecycleEvent(client, {
+        membershipId: item.group_membership_id,
+        eventType: "created",
+        newStatus: item.status,
+        newStartsOn: startsOn,
+        newEndsOn: endsOn,
+        effectiveOn: startsOn || todayInMoscow(),
+        reason: request.body.reason?.trim() || null,
+        actorUserId: identity.id,
+        requestId: request.id
+      });
       await appendSchoolAdminAudit(client, identity, "school.group_membership.created", "group_membership", item.group_membership_id, request.id);
       return reply.code(201).send({ item });
     })
@@ -565,9 +579,11 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
       body: {
         type: "object", additionalProperties: false, minProperties: 1,
         properties: {
-          status: { type: "string", enum: ["active", "paused", "completed"] },
+          status: { type: "string", enum: ["active", "paused", "completed", "cancelled"] },
           starts_on: { type: ["string", "null"], pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
-          ends_on: { type: ["string", "null"], pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+          ends_on: { type: ["string", "null"], pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          effective_on: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          reason: { type: "string", maxLength: 240 }
         }
       }
     }
@@ -575,29 +591,69 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
     withSchoolIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!canManageSchoolRecords(roles)) throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав.");
       const current = await client.query(
-        "SELECT starts_on, ends_on FROM school.group_memberships WHERE group_membership_id = $1 FOR UPDATE",
+        "SELECT group_membership_id, group_id, pupil_id, status, starts_on, ends_on, cancelled_at " +
+        "FROM school.group_memberships WHERE group_membership_id = $1 FOR UPDATE",
         [request.params.membershipId]
       );
       if (!current.rowCount) throw new SchoolAccessError(404, "NOT_FOUND", "Членство не найдено.");
+      const before = current.rows[0];
+      if (["completed", "cancelled"].includes(before.status)) {
+        throw new SchoolAccessError(409, "MEMBERSHIP_TERMINAL", "Завершённое или отменённое членство нельзя изменить. Создайте новое через продление.");
+      }
       const startsOn = request.body.starts_on === undefined
-        ? dateOnlyFromDatabase(current.rows[0].starts_on)
+        ? dateOnlyFromDatabase(before.starts_on)
         : request.body.starts_on;
       const endsOn = request.body.ends_on === undefined
-        ? dateOnlyFromDatabase(current.rows[0].ends_on)
+        ? dateOnlyFromDatabase(before.ends_on)
         : request.body.ends_on;
+      const nextStatus = request.body.status || before.status;
+      if (!["active", "paused"].includes(before.status) ||
+          !({ active: ["active", "paused", "completed", "cancelled"], paused: ["paused", "active", "completed", "cancelled"] }[before.status] || []).includes(nextStatus)) {
+        throw new SchoolAccessError(409, "INVALID_MEMBERSHIP_TRANSITION", "Недопустимый переход состояния членства.");
+      }
       if ((startsOn && !isValidDateOnly(startsOn)) || (endsOn && !isValidDateOnly(endsOn))) {
         throw new SchoolAccessError(400, "INVALID_DATE", "Укажите существующую дату в формате ГГГГ-ММ-ДД.");
       }
       if (startsOn && endsOn && endsOn < startsOn) {
         throw new SchoolAccessError(400, "INVALID_DATE_RANGE", "Дата окончания раньше даты начала.");
       }
+      const oldStartsOn = dateOnlyFromDatabase(before.starts_on);
+      const oldEndsOn = dateOnlyFromDatabase(before.ends_on);
+      const changedDates = startsOn !== oldStartsOn || endsOn !== oldEndsOn;
+      const changedStatus = nextStatus !== before.status;
+      if (!changedDates && !changedStatus) {
+        throw new SchoolAccessError(400, "NO_MEMBERSHIP_CHANGE", "Нет изменений для сохранения.");
+      }
+      const effectiveOn = request.body.effective_on || todayInMoscow();
+      if (!isValidDateOnly(effectiveOn)) {
+        throw new SchoolAccessError(400, "INVALID_EFFECTIVE_DATE", "Укажите корректную дату вступления изменения в силу.");
+      }
       const result = await client.query(
-        "UPDATE school.group_memberships SET status = COALESCE($1, status), starts_on = $2, ends_on = $3 " +
-        "WHERE group_membership_id = $4 RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on",
-        [request.body.status || null, startsOn, endsOn, request.params.membershipId]
+        "UPDATE school.group_memberships SET status = $1, starts_on = $2, ends_on = $3, " +
+        "cancelled_at = CASE WHEN $1 = 'cancelled' THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END " +
+        "WHERE group_membership_id = $4 " +
+        "RETURNING group_membership_id, group_id, pupil_id, status, starts_on, ends_on, cancelled_at",
+        [nextStatus, startsOn, endsOn, request.params.membershipId]
       );
       const item = result.rows[0];
-      await appendSchoolAdminAudit(client, identity, "school.group_membership.updated", "group_membership", item.group_membership_id, request.id);
+      const eventType = changedStatus
+        ? ({ paused: "paused", active: "resumed", completed: "completed", cancelled: "cancelled" }[nextStatus])
+        : "date_adjusted";
+      await appendMembershipLifecycleEvent(client, {
+        membershipId: item.group_membership_id,
+        eventType,
+        oldStatus: before.status,
+        newStatus: item.status,
+        oldStartsOn,
+        newStartsOn: dateOnlyFromDatabase(item.starts_on),
+        oldEndsOn,
+        newEndsOn: dateOnlyFromDatabase(item.ends_on),
+        effectiveOn,
+        reason: request.body.reason?.trim() || null,
+        actorUserId: identity.id,
+        requestId: request.id
+      });
+      await appendSchoolAdminAudit(client, identity, "school.group_membership." + eventType, "group_membership", item.group_membership_id, request.id);
       return { item };
     })
   );
