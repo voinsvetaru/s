@@ -163,7 +163,7 @@ test("ledger reversal appends a compensating row and never updates the source", 
   const response = await app.inject({
     method: "POST",
     url: "/api/v1/admin/membership-ledger-entries/" + ledgerId + "/reverse",
-    payload: { idempotency_key: key }
+    payload: { idempotency_key: key, effective_at: "2026-12-14T12:00:00+03:00" }
   });
   assert.equal(response.statusCode, 201, response.body);
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO school.membership_ledger_entries")));

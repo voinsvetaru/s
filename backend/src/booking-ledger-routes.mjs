@@ -355,7 +355,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       },
       body: {
         type: "object", additionalProperties: false,
-        required: ["idempotency_key"],
+        required: ["idempotency_key", "effective_at"],
         properties: {
           effective_at: { type: "string", pattern: ISO_WITH_OFFSET },
           description: { type: "string", maxLength: 240 },
@@ -383,14 +383,18 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       const key = request.body.idempotency_key;
       const row = original.rows[0];
       const prior = await client.query(
-        "SELECT ledger_entry_id, reverses_entry_id, amount_minor, currency FROM school.membership_ledger_entries WHERE idempotency_key = $1",
+        "SELECT ledger_entry_id, reverses_entry_id, amount_minor, currency, effective_at, description FROM school.membership_ledger_entries WHERE idempotency_key = $1",
         [key]
       );
       if (prior.rowCount) {
-        if (prior.rows[0].reverses_entry_id !== row.ledger_entry_id) {
+        const priorReversal = prior.rows[0];
+        const sameEffectiveAt = new Date(priorReversal.effective_at).getTime() === new Date(request.body.effective_at).getTime();
+        const expectedDescription = request.body.description?.trim() || "Компенсирующая запись";
+        if (priorReversal.reverses_entry_id !== row.ledger_entry_id ||
+            !sameEffectiveAt || priorReversal.description !== expectedDescription) {
           throw new BookingLedgerError(409, "IDEMPOTENCY_CONFLICT", "Ключ уже использован для другой финансовой операции.");
         }
-        return { item: prior.rows[0], duplicate: true };
+        return { item: priorReversal, duplicate: true };
       }
       const alreadyReversed = await client.query(
         "SELECT ledger_entry_id FROM school.membership_ledger_entries WHERE reverses_entry_id = $1",
@@ -402,7 +406,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
         reversed = await client.query(
         "INSERT INTO school.membership_ledger_entries " +
         "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, reverses_entry_id, description, created_by_user_id) " +
-        "VALUES ($1, $2, 'reversal', $3, $4, COALESCE($5::timestamptz, now()), $6, $7, $8, $9) " +
+        "VALUES ($1, $2, 'reversal', $3, $4, $5::timestamptz, $6, $7, $8, $9) "+
         "RETURNING ledger_entry_id, reverses_entry_id, amount_minor, currency, effective_at, created_at",
         [row.membership_id, row.pupil_id, row.amount_minor, row.currency, request.body.effective_at || null, key, row.ledger_entry_id, request.body.description?.trim() || "Компенсирующая запись", identity.id]
         );

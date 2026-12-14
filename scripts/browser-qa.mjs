@@ -31,9 +31,16 @@ async function runMembershipPortalChecks(browser, role) {
   const expiredMembershipId = "22222222-2222-4222-8222-222222222222";
   const pupilId = "33333333-3333-4333-8333-333333333333";
   const groupId = "44444444-4444-4444-8444-444444444444";
+  const ledgerEntryId = "55555555-5555-4555-8555-555555555555";
   let signedIn = false;
   let membershipStatus = "active";
+  let ledgerEntries = role === "owner" ? [{
+    ledger_entry_id: ledgerEntryId, membership_id: membershipId, pupil_id: pupilId,
+    entry_type: "charge", amount_minor: 5000, currency: "RUB",
+    effective_at: "2026-12-14T10:00:00Z", description: "Synthetic ledger QA", reverses_entry_id: null
+  }] : [];
   const lifecycleRequests = [];
+  const reversalRequests = [];
   const apiPaths = [];
   const membership = (id, status, effectiveStatus) => ({
     group_membership_id: id, pupil_id: pupilId, group_id: groupId,
@@ -93,6 +100,21 @@ async function runMembershipPortalChecks(browser, role) {
         request_id: "SENSITIVE_REQUEST_SHOULD_NOT_RENDER"
       }] });
     }
+    if (path === "/api/v1/me/membership-ledger") return json(200, { items: ledgerEntries });
+    if (path === "/api/v1/admin/membership-ledger-entries/" + ledgerEntryId + "/reverse" && method === "POST") {
+      const payload = request.postDataJSON();
+      reversalRequests.push(payload);
+      const existing = ledgerEntries.find((entry) => entry.reverses_entry_id === ledgerEntryId);
+      if (existing) return json(200, { item: existing, duplicate: true });
+      const reversal = {
+        ledger_entry_id: "66666666-6666-4666-8666-666666666666",
+        membership_id: membershipId, pupil_id: pupilId, entry_type: "reversal",
+        amount_minor: 5000, currency: "RUB", effective_at: payload.effective_at,
+        description: "Компенсирующая запись", reverses_entry_id: ledgerEntryId
+      };
+      ledgerEntries = [reversal, ...ledgerEntries];
+      return json(201, { item: reversal, duplicate: false });
+    }
     if (path === "/api/v1/admin/membership-ledger/reconciliation") {
       return json(200, {
         balance_note: "PROVISIONAL ONLY: currencies remain separate; no conversion.",
@@ -139,6 +161,15 @@ async function runMembershipPortalChecks(browser, role) {
     const contentText = await page.locator("#server-workspace-content").innerText();
     assert.ok(contentText.includes("Сверка по абонементам"), "Reconciliation panel missing after lifecycle refresh; status: " + await page.locator("#server-workspace-message").innerText() + "; API paths: " + apiPaths.join(", "));
     assert.match(contentText, /12500/);
+    const reverseButton = page.locator('[data-ledger-reverse="' + ledgerEntryId + '"]');
+    await reverseButton.click();
+    await page.waitForFunction((id) => {
+      const button = document.querySelector('[data-ledger-reverse="' + id + '"]');
+      return button && button.disabled && button.textContent.includes("Уже сторнировано");
+    }, ledgerEntryId);
+    assert.equal(reversalRequests.length, 1);
+    assert.match(reversalRequests[0].idempotency_key, /^[0-9a-f-]{36}$/i);
+    assert.match(reversalRequests[0].effective_at, /^\d{4}-\d{2}-\d{2}T/);
     const membershipForm = page.locator('form[data-admin-school-action="membership"]');
     await membershipForm.locator('select[name="group_id"]').selectOption(groupId);
     await membershipForm.locator('select[name="pupil_id"]').selectOption(pupilId);
