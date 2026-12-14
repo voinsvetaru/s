@@ -1,0 +1,196 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
+import { config } from "../src/config.mjs";
+import { createPool } from "../src/db.mjs";
+import { buildApp } from "../src/server.mjs";
+
+const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
+
+function authAs(id, email) {
+  return {
+    api: {
+      async getSession() {
+        return {
+          user: { id, name: "Synthetic membership fixture", email },
+          session: { expiresAt: new Date(Date.now() + 60_000).toISOString() }
+        };
+      }
+    }
+  };
+}
+
+function todayMoscow() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.filter((p) => p.type !== "literal").map((p) => [p.type, p.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+function addDays(value, days) {
+  const date = new Date(value + "T00:00:00.000Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+test("membership lifecycle, historical RLS and provisional ledger reconciliation work in PostgreSQL", {
+  skip: !enabled,
+  timeout: 45_000
+}, async () => {
+  assert.ok(config.databaseUrl, "DATABASE_URL must be configured");
+  const suffix = randomUUID();
+  const ownerEmail = "membership-owner-" + suffix + "@example.invalid";
+  const parentEmail = "membership-parent-" + suffix + "@example.invalid";
+  const password = randomBytes(32).toString("base64url");
+  const groupId = randomUUID();
+  const pupilId = randomUUID();
+  const familyId = randomUUID();
+  const createdUsers = [];
+
+  const createUser = async (name, email) => {
+    const created = await operatorAuth.api.createUser({
+      body: { name, email, password, role: "user" }
+    });
+    const id = created?.user?.id || created?.id;
+    assert.ok(id, "Better Auth must return a synthetic user ID");
+    createdUsers.push(id);
+    return id;
+  };
+
+  const ownerId = await createUser("Synthetic membership owner", ownerEmail);
+  const parentId = await createUser("Synthetic membership parent", parentEmail);
+
+  await operatorPool.query(
+    "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) " +
+    "VALUES ($1, 'owner', 'school', 'ci-membership-fixture'), ($2, 'parent', 'school', 'ci-membership-fixture')",
+    [ownerId, parentId]
+  );
+  await operatorPool.query(
+    "INSERT INTO school.training_groups (group_id, group_name, status) VALUES ($1, 'Synthetic membership group', 'active')",
+    [groupId]
+  );
+  await operatorPool.query(
+    "INSERT INTO school.pupils (pupil_id, display_name, status) VALUES ($1, 'Synthetic membership pupil', 'active')",
+    [pupilId]
+  );
+  await operatorPool.query(
+    "INSERT INTO school.families (family_id, family_label, status) VALUES ($1, 'Synthetic membership family', 'active')",
+    [familyId]
+  );
+  await operatorPool.query(
+    "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES ($1, $2, 'parent')",
+    [familyId, parentId]
+  );
+  await operatorPool.query(
+    "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES ($1, $2, 'child')",
+    [familyId, pupilId]
+  );
+
+  const runtimePool = createPool(config.databaseUrl, { max: 4 });
+  const ownerApp = await buildApp({ dbPool: runtimePool, authInstance: authAs(ownerId, ownerEmail), enableRateLimit: false });
+  const parentApp = await buildApp({ dbPool: runtimePool, authInstance: authAs(parentId, parentEmail), enableRateLimit: false });
+
+  try {
+    const create = await ownerApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-memberships",
+      payload: { group_id: groupId, pupil_id: pupilId, starts_on: "2025-01-01", ends_on: "2025-01-31" }
+    });
+    assert.equal(create.statusCode, 201, create.body);
+    const oldMembershipId = create.json().item.group_membership_id;
+
+    const myMemberships = await ownerApp.inject({ method: "GET", url: "/api/v1/me/group-memberships" });
+    assert.equal(myMemberships.statusCode, 200, myMemberships.body);
+    assert.equal(myMemberships.json().items.find((item) => item.group_membership_id === oldMembershipId)?.effective_status, "expired");
+
+    const renew = await ownerApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-memberships/" + oldMembershipId + "/renew",
+      payload: { starts_on: todayMoscow(), ends_on: addDays(todayMoscow(), 180), reason: "Synthetic renewal" }
+    });
+    assert.equal(renew.statusCode, 201, renew.body);
+    const newMembershipId = renew.json().item.group_membership_id;
+    assert.notEqual(newMembershipId, oldMembershipId);
+
+    const pause = await ownerApp.inject({
+      method: "PATCH", url: "/api/v1/admin/group-memberships/" + newMembershipId,
+      payload: { status: "paused", reason: "Synthetic pause" }
+    });
+    assert.equal(pause.statusCode, 200, pause.body);
+    const resume = await ownerApp.inject({
+      method: "PATCH", url: "/api/v1/admin/group-memberships/" + newMembershipId,
+      payload: { status: "active", reason: "Synthetic resume" }
+    });
+    assert.equal(resume.statusCode, 200, resume.body);
+    const cancel = await ownerApp.inject({
+      method: "PATCH", url: "/api/v1/admin/group-memberships/" + newMembershipId,
+      payload: { status: "cancelled", reason: "Synthetic cancellation" }
+    });
+    assert.equal(cancel.statusCode, 200, cancel.body);
+    assert.ok(cancel.json().item.cancelled_at);
+
+    const oldEvents = await ownerApp.inject({
+      method: "GET", url: "/api/v1/me/group-memberships/" + oldMembershipId + "/events"
+    });
+    assert.equal(oldEvents.statusCode, 200, oldEvents.body);
+    assert.ok(oldEvents.json().items.some((event) => event.event_type === "expired"));
+    assert.ok(oldEvents.json().items.some((event) => event.event_type === "renewed"));
+
+    // A linked parent must retain read access to historical membership and lifecycle events.
+    const parentHistory = await parentApp.inject({
+      method: "GET", url: "/api/v1/me/group-memberships/" + oldMembershipId + "/events"
+    });
+    assert.equal(parentHistory.statusCode, 200, parentHistory.body);
+    assert.ok(parentHistory.json().items.length >= 2);
+
+    const parentMemberships = await parentApp.inject({
+      method: "GET", url: "/api/v1/me/group-memberships"
+    });
+    assert.equal(parentMemberships.statusCode, 200, parentMemberships.body);
+    assert.ok(parentMemberships.json().items.some((item) => item.group_membership_id === oldMembershipId));
+    assert.ok(parentMemberships.json().items.some((item) => item.group_membership_id === newMembershipId));
+
+    const effectiveAt = new Date().toISOString();
+    const entries = [
+      { type: "charge", amount: 10000 },
+      { type: "payment", amount: 3000 },
+      { type: "adjustment", amount: 500 }
+    ];
+    for (const entry of entries) {
+      await operatorPool.query(
+        "INSERT INTO school.membership_ledger_entries " +
+        "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, description, created_by_user_id) " +
+        "VALUES ($1, $2, $3, $4, 'RUB', $5, $6, 'Synthetic reconciliation fixture', $7)",
+        [newMembershipId, pupilId, entry.type, entry.amount, effectiveAt, randomUUID(), ownerId]
+      );
+    }
+
+    const reconciliation = await ownerApp.inject({
+      method: "GET", url: "/api/v1/admin/membership-ledger/reconciliation"
+    });
+    assert.equal(reconciliation.statusCode, 200, reconciliation.body);
+    const projection = reconciliation.json().items.find((item) => item.group_membership_id === newMembershipId && item.currency === "RUB");
+    assert.ok(projection, "membership/currency projection must exist");
+    assert.equal(Number(projection.candidate_balance_minor), 7000);
+    assert.equal(Number(projection.unclassified_adjustments_minor), 500);
+    assert.equal(projection.needs_review, true);
+    assert.match(reconciliation.json().balance_note, /PROVISIONAL ONLY/);
+
+    await assert.rejects(
+      operatorPool.query(
+        "UPDATE school.membership_lifecycle_events SET reason = 'tampered' WHERE membership_id = $1",
+        [oldMembershipId]
+      ),
+      (error) => error.code === "55000"
+    );
+  } finally {
+    await parentApp.close();
+    await ownerApp.close();
+    await runtimePool.end();
+    // Fixtures are intentionally synthetic and isolated to the ephemeral CI database.
+    // Lifecycle events are append-only and reference memberships, so the fixture is left
+    // intact for the database container to discard at job teardown.
+  }
+});
