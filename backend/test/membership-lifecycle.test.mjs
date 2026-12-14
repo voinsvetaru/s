@@ -29,6 +29,8 @@ function membershipPool({ roles = ["owner"], current = null, projectionRows = []
     async query(sql, params = []) {
       const q = String(sql);
       calls.push({ q, params });
+      if (q.includes("SELECT pg_current_xact_id()::text AS transaction_id")) return { rowCount: 1, rows: [{ transaction_id: "424242" }] };
+      if (q.includes("set_config('app.identity_user_b64'")) return { rowCount: 1, rows: [{}] };
       if (q.includes("SELECT role FROM school.user_role_assignments")) {
         return { rowCount: roles.length, rows: roles.map((role) => ({ role })) };
       }
