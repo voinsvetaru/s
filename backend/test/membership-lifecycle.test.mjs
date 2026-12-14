@@ -63,7 +63,7 @@ function membershipPool({ roles = ["owner"], current = null, projectionRows = []
         if (renewal) active = row;
         return { rowCount: 1, rows: [row] };
       }
-      if (q.includes("FROM school.membership_ledger_projection")) return { rowCount: projectionRows.length, rows: projectionRows };
+      if (q.includes("school.membership_ledger_projection")) return { rowCount: projectionRows.length, rows: projectionRows };
       if (q.includes("FROM school.membership_lifecycle_events WHERE membership_id")) return { rowCount: eventRows.length, rows: eventRows };
       if (q.includes("INSERT INTO school.membership_lifecycle_events")) return { rowCount: 1, rows: [] };
       if (q.includes("INSERT INTO school.audit_events")) return { rowCount: 1, rows: [] };
