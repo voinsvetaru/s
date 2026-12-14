@@ -204,6 +204,11 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       };
 
       await assertRejectedByIntegrityTrigger(
+        "ledger_wrong_membership_pupil",
+        [membershipIds[1], pupilIds[1], 12500, "RUB", randomUUID(), ledgerEntryId, "wrong membership and pupil", ownerId],
+        "A reversal with a different membership and pupil"
+      );
+      await assertRejectedByIntegrityTrigger(
         "ledger_wrong_amount",
         [membershipIds[0], pupilIds[0], 12501, "RUB", randomUUID(), ledgerEntryId, "wrong amount", ownerId],
         "A reversal with a different amount"
