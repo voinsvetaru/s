@@ -710,7 +710,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         oldFinalStatus = "completed";
         await client.query(
           "UPDATE school.group_memberships SET status = 'completed' " +
-          "WHERE group_membership_id = $1 AND status = 'active'",
+          "WHERE group_membership_id = $1 AND status IN ('active', 'paused')",
           [before.group_membership_id]
         );
         await appendMembershipLifecycleEvent(client, {
