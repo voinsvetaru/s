@@ -314,6 +314,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.ok(parentMemberships.json().items.some((item) => item.group_membership_id === newMembershipId));
 
     const effectiveAt = new Date().toISOString().replace("Z", "+00:00");
+    const ledgerPayloadKeyForPrivacy = randomUUID();
     const entries = [
       { type: "charge", amount: 10000 },
       { type: "payment", amount: 3000 },
@@ -417,6 +418,89 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(Number(usdProjection.candidate_balance_minor), 999);
     assert.equal(Number(usdProjection.entry_count), 1);
     assert.equal(Number(usdProjection.needs_review), 0);
+
+    const foreignLedgerEntry = await ownerApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/membership-ledger-entries",
+      payload: {
+        membership_id: foreignMembershipId,
+        pupil_id: concurrentPupilId,
+        entry_type: "charge",
+        amount_minor: 8800,
+        currency: "RUB",
+        effective_at: effectiveAt,
+        idempotency_key: randomUUID(),
+        external_reference: "synthetic-private-reference",
+        description: "Synthetic foreign pupil ledger fixture"
+      }
+    });
+    assert.equal(foreignLedgerEntry.statusCode, 201, foreignLedgerEntry.body);
+
+    const financePrivacyClient = await runtimePool.connect();
+    try {
+      await financePrivacyClient.query("BEGIN");
+      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      const parentLedgerRows = await financePrivacyClient.query(
+        "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
+      );
+      assert.ok(parentLedgerRows.rowCount > 0, "Parent may read safe ledger facts for linked pupil");
+      assert.ok(parentLedgerRows.rows.every((entry) => entry.pupil_id === pupilId),
+        "Parent ledger rows must remain restricted to linked pupil");
+      await assert.rejects(
+        financePrivacyClient.query("SELECT idempotency_key FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
+        (error) => error.code === "42501",
+        "Parent must not read ledger idempotency keys directly"
+      );
+      await assert.rejects(
+        financePrivacyClient.query("SELECT external_reference, description, created_by_user_id FROM school.membership_ledger_entries WHERE pupil_id = $1", [pupilId]),
+        (error) => error.code === "42501",
+        "Parent must not read internal ledger references, descriptions or creator identity"
+      );
+      const parentAdminLookup = await financePrivacyClient.query(
+        "SELECT * FROM school.admin_membership_ledger_lookup(NULL, $1, NULL)",
+        [ledgerPayloadKeyForPrivacy]
+      );
+      assert.equal(parentAdminLookup.rowCount, 0, "Parent must not use the administrator-only ledger lookup");
+      await financePrivacyClient.query("COMMIT");
+
+      await financePrivacyClient.query("BEGIN");
+      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [studentId]);
+      const studentLedgerRows = await financePrivacyClient.query(
+        "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
+      );
+      assert.ok(studentLedgerRows.rowCount > 0, "Student may read safe ledger facts for their own pupil");
+      assert.ok(studentLedgerRows.rows.every((entry) => entry.pupil_id === pupilId));
+      await financePrivacyClient.query("COMMIT");
+
+      await financePrivacyClient.query("BEGIN");
+      await financePrivacyClient.query("SELECT set_config('app.user_id', $1, true)", [trainerId]);
+      const trainerLedgerRows = await financePrivacyClient.query(
+        "SELECT ledger_entry_id, pupil_id, entry_type, amount_minor, currency, effective_at FROM school.membership_ledger_entries"
+      );
+      assert.equal(trainerLedgerRows.rowCount, 0, "Trainer must not read ledger entries");
+      await financePrivacyClient.query("COMMIT");
+    } catch (error) {
+      try { await financePrivacyClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      financePrivacyClient.release();
+    }
+
+    const parentReconciliation = await parentApp.inject({
+      method: "GET", url: "/api/v1/admin/membership-ledger/reconciliation"
+    });
+    assert.equal(parentReconciliation.statusCode, 403, "Parent must not access administrator reconciliation API");
+    const trainerReconciliation = await buildApp({
+      dbPool: runtimePool, authInstance: authAs(trainerId, "membership-trainer-" + suffix + "@example.invalid"), enableRateLimit: false
+    });
+    try {
+      const denied = await trainerReconciliation.inject({
+        method: "GET", url: "/api/v1/admin/membership-ledger/reconciliation"
+      });
+      assert.equal(denied.statusCode, 403, "Trainer must not access administrator reconciliation API");
+    } finally {
+      await trainerReconciliation.close();
+    }
 
     await assert.rejects(
       operatorPool.query(
