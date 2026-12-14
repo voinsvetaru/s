@@ -130,10 +130,9 @@ assert.ok(serverWorkspace.includes("/api/v1/me/group-memberships/") && serverWor
 assert.ok(serverWorkspace.includes("function renderMembershipLifecyclePanel"), "Admin workspace must render lifecycle controls for memberships");
 assert.ok(serverWorkspace.includes('data-membership-action') && serverWorkspace.includes('"/renew"'), "Admin workspace must expose audited membership actions and renewal");
 assert.ok(serverWorkspace.includes('statusByAction = { pause: "paused", resume: "active", complete: "completed", cancel: "cancelled" }'), "Admin lifecycle controls must map only supported transitions");
-const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
-assert.ok(schoolAccessRoutes.includes("MEMBERSHIP_ALREADY_CURRENT") && schoolAccessRoutes.includes("group_memberships_current_unique_idx"), "Membership uniqueness races must map to a stable 409 conflict");
-const membershipPostgresTests = readText("backend/test/membership-lifecycle-postgres.test.mjs");
-assert.ok(membershipPostgresTests.includes("Concurrent attempts to create the same current membership") && membershipPostgresTests.includes("concurrent renewal"), "PostgreSQL integration tests must exercise concurrent membership create and renewal");
+assert.ok(readText("backend/src/school-access-routes.mjs").includes("MEMBERSHIP_ALREADY_CURRENT") && readText("backend/src/school-access-routes.mjs").includes("group_memberships_current_unique_idx"), "Membership uniqueness races must map to a stable 409 conflict");
+const membershipRaceTests = readText("backend/test/membership-lifecycle-postgres.test.mjs");
+assert.ok(membershipRaceTests.includes("Concurrent attempts to create the same current membership") && membershipRaceTests.includes("concurrent renewal"), "PostgreSQL integration tests must exercise concurrent membership create and renewal");
 
 assert.ok(serverWorkspace.includes("/api/v1/admin/membership-ledger/reconciliation"), "Admin workspace must load per-membership ledger reconciliation");
 assert.ok(serverWorkspace.includes("Сверка по абонементам") && serverWorkspace.includes("Кандидатный остаток"), "Admin workspace must display provisional membership reconciliation");
