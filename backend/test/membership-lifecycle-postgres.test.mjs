@@ -165,6 +165,8 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(oldEvents.statusCode, 200, oldEvents.body);
     assert.ok(oldEvents.json().items.some((event) => event.event_type === "expired"));
     assert.ok(oldEvents.json().items.some((event) => event.event_type === "renewed"));
+    assert.ok(oldEvents.json().items.some((event) => event.reason === "Synthetic concurrent renewal" && event.actor_user_id === ownerId && event.request_id),
+      "Owner must retain internal lifecycle audit details");
 
     // A linked parent must retain read access to historical membership and lifecycle events.
     const parentHistory = await parentApp.inject({
@@ -172,6 +174,49 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     });
     assert.equal(parentHistory.statusCode, 200, parentHistory.body);
     assert.ok(parentHistory.json().items.length >= 2);
+    assert.ok(parentHistory.json().items.every((event) =>
+      !("reason" in event) && !("actor_user_id" in event) && !("request_id" in event)
+    ), "Parent API timeline must omit internal lifecycle metadata");
+
+    const privacyClient = await runtimePool.connect();
+    try {
+      await privacyClient.query("BEGIN");
+      await privacyClient.query("SELECT set_config('app.user_id', $1, true)", [parentId]);
+      const ownSafeEvents = await privacyClient.query(
+        "SELECT membership_event_id, membership_id, event_type, created_at FROM school.membership_lifecycle_events WHERE membership_id = $1",
+        [oldMembershipId]
+      );
+      assert.ok(ownSafeEvents.rowCount >= 2, "Parent may read safe event fields for their own pupil");
+      await assert.rejects(
+        privacyClient.query("SELECT reason FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
+        (error) => error.code === "42501",
+        "Parent must not SELECT internal lifecycle reason directly"
+      );
+      await assert.rejects(
+        privacyClient.query("SELECT actor_user_id, request_id FROM school.membership_lifecycle_events WHERE membership_id = $1", [oldMembershipId]),
+        (error) => error.code === "42501",
+        "Parent must not SELECT actor or request identifiers directly"
+      );
+      const safeFunctionEvents = await privacyClient.query(
+        "SELECT * FROM school.get_membership_lifecycle_events($1)",
+        [oldMembershipId]
+      );
+      assert.ok(safeFunctionEvents.rowCount >= 2);
+      assert.ok(safeFunctionEvents.rows.every((event) =>
+        event.reason === null && event.actor_user_id === null && event.request_id === null
+      ), "Database function must null internal metadata for parent");
+      const crossMembershipEvents = await privacyClient.query(
+        "SELECT * FROM school.get_membership_lifecycle_events($1)",
+        [newMembershipId]
+      );
+      assert.equal(crossMembershipEvents.rowCount, 0, "Parent must not read another pupil's membership timeline");
+      await privacyClient.query("COMMIT");
+    } catch (error) {
+      try { await privacyClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      privacyClient.release();
+    }
 
     const parentMemberships = await parentApp.inject({
       method: "GET", url: "/api/v1/me/group-memberships"
