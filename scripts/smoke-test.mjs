@@ -133,6 +133,13 @@ assert.ok(serverWorkspace.includes('statusByAction = { pause: "paused", resume: 
 assert.ok(serverWorkspace.includes("/api/v1/admin/membership-ledger/reconciliation"), "Admin workspace must load per-membership ledger reconciliation");
 assert.ok(serverWorkspace.includes("Сверка по абонементам") && serverWorkspace.includes("Кандидатный остаток"), "Admin workspace must display provisional membership reconciliation");
 assert.ok(serverWorkspace.includes("без конвертации") || serverWorkspace.includes("без конвертации"), "Reconciliation UI must disclose that currencies are not converted");
+assert.ok(serverWorkspace.includes('content.innerHTML = "";') && serverWorkspace.includes("const refreshedLeads = await api(\"/api/v1/admin/leads\")"), "Lifecycle refresh must replace admin panels without duplicating them");
+const browserQa = readText("scripts/browser-qa.mjs");
+assert.ok(browserQa.includes("runMembershipPortalChecks") && browserQa.includes("SENSITIVE_REASON_SHOULD_NOT_RENDER"), "Browser QA must exercise parent membership history and privacy rendering");
+assert.ok(browserQa.includes("Synthetic lifecycle QA") && browserQa.includes("expiredMembershipId"), "Browser QA must exercise admin lifecycle transitions and expired-term action restrictions");
+const browserWorkflow = readText(".github/workflows/browser-qa.yml");
+assert.ok(browserWorkflow.includes("pass-12-membership-ui-2026-12-14") && browserWorkflow.includes("pass-11-membership-lifecycle-2026-12-14"), "Browser QA must run for the Pass 12 branch and stacked Pass 11 PR target");
+
 
 
 const schoolAccessRoutes = readText("backend/src/school-access-routes.mjs");
