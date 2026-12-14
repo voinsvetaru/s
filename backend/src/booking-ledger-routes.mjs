@@ -316,6 +316,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
     withIdentity(request, dbPool, authInstance, async (client, identity, roles) => {
       if (!isAdmin(roles)) throw new BookingLedgerError(403, "FORBIDDEN", "Финансовые записи может добавлять только администратор школы.");
       let result;
+      await client.query("SAVEPOINT membership_ledger_idempotency_insert");
       try {
         result = await client.query(
           "INSERT INTO school.membership_ledger_entries " +
@@ -324,7 +325,10 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
           "RETURNING ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, created_at",
           [request.body.membership_id, request.body.pupil_id, request.body.entry_type, request.body.amount_minor, request.body.currency, request.body.effective_at, request.body.external_reference || null, request.body.idempotency_key, request.body.description?.trim() || null, identity.id]
         );
+        await client.query("RELEASE SAVEPOINT membership_ledger_idempotency_insert");
       } catch (error) {
+        await client.query("ROLLBACK TO SAVEPOINT membership_ledger_idempotency_insert");
+        await client.query("RELEASE SAVEPOINT membership_ledger_idempotency_insert");
         if (error?.code !== "23505" || error?.constraint !== "membership_ledger_entries_idempotency_key_key") throw error;
         // Avoid ON CONFLICT on the private idempotency column: runtime intentionally
         // has no SELECT privilege on that column. Resolve the collision through the
