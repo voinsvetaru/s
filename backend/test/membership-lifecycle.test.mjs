@@ -203,6 +203,28 @@ test("admin ledger reconciliation exposes provisional balance and review flags",
   await app.close();
 });
 
+test("owner lifecycle history includes operational event details", async () => {
+  const pool = membershipPool({
+    roles: ["owner"],
+    eventRows: [{
+      membership_event_id: randomUUID(),
+      membership_id: membershipId,
+      event_type: "cancelled",
+      reason: "Owner-approved cancellation",
+      actor_user_id: userId,
+      request_id: "request-123"
+    }]
+  });
+  const app = await buildApp({ dbPool: pool, authInstance: authAs(), enableRateLimit: false });
+  const response = await app.inject({
+    method: "GET", url: "/api/v1/me/group-memberships/" + membershipId + "/events"
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  const eventQuery = pool.calls.find((call) => call.q.includes("FROM school.membership_lifecycle_events WHERE membership_id"));
+  assert.match(eventQuery.q, /reason, actor_user_id, request_id/);
+  await app.close();
+});
+
 test("membership lifecycle event history is scoped by database RLS", async () => {
   const pool = membershipPool({
     roles: [],
