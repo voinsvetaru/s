@@ -164,3 +164,24 @@ Implementation SHA `143de6c5aedae43f6caa5332305ff2b020578d3d` passed all push an
 - Browser/mobile/accessibility PR #48928381577 — SUCCESS.
 
 A subsequent documentation-only update records this result in `docs/PASS-8-BOOKING-LEDGER.md`. Recheck all applicable workflows on the current PR head before merge. PR remains Draft and no deployment is authorized.
+
+
+## Identity lifecycle — read-only orphan-account reconciliation
+
+The operator-only report checks Auth users that have no active school-wide role assignment. It separately flags accounts that still have an active family/trainer/student relationship without an active role, because that is a consistency issue requiring manual investigation.
+
+From `backend/` in PowerShell, with the local `MIGRATION_DATABASE_URL` configured for the dedicated non-superuser `school_owner` role:
+
+```powershell
+npm run user:reconcile-report
+```
+
+Safety properties:
+- Read-only SQL only; no account is banned, deleted, invited, or granted a role.
+- Requires database identity `school_owner` and rejects SUPERUSER/BYPASSRLS.
+- E-mail local parts are masked in the report.
+- Accounts younger than 24 hours are classified as recent; older unassigned accounts are flagged stale.
+- Relationship-without-role inconsistencies are highlighted independently of age.
+- Every result requires human review. Never automatically grant roles based on an orphan report.
+
+This command is an operator diagnostic, not an invitation or recovery delivery workflow. Email and MFA remain disabled pending provider and policy approval.
