@@ -245,6 +245,22 @@ function renderFamilyPortal(content, data, roles) {
   });
   appendDataTable(content, "Посещаемость", ["Ученик", "Занятие", "Отметка"], attendanceRows, "Записей посещаемости пока нет.");
 
+  const membershipRows = (data.memberships || []).map((membership) => [
+    pupilNames.get(membership.pupil_id) || "Ученик",
+    groupNames.get(membership.group_id) || "Группа",
+    membership.effective_status || membership.status,
+    [membership.starts_on || "без даты", membership.ends_on || "без даты"].join(" — ")
+  ]);
+  appendDataTable(content, "История абонементов", ["Ученик", "Группа", "Статус", "Период"], membershipRows, "Истории абонементов пока нет.");
+
+  const eventRows = (data.membershipEvents || []).flatMap((entry) => (entry.events || []).map((event) => [
+    pupilNames.get(entry.membership.pupil_id) || "Ученик",
+    groupNames.get(entry.membership.group_id) || "Группа",
+    ({ created: "Создан", paused: "Приостановлен", resumed: "Возобновлён", completed: "Завершён", cancelled: "Отменён", date_adjusted: "Изменены даты", expired: "Истёк", renewed: "Продлён" })[event.event_type] || event.event_type,
+    formatPortalDate(event.created_at)
+  ]));
+  appendDataTable(content, "История изменений абонементов", ["Ученик", "Группа", "Событие", "Дата"], eventRows, "Событий пока нет.");
+
   const bookingRows = (data.bookings || []).map((booking) => {
     const session = sessions.get(booking.session_id);
     const cancel = createNode("button", "site-btn site-btn-light site-btn-compact", "Отменить");
@@ -288,15 +304,23 @@ async function loadFamilyPortal(content, api, roles) {
     api("/api/v1/me/groups"),
     api("/api/v1/me/sessions"),
     api("/api/v1/me/attendance"),
-    api("/api/v1/me/session-bookings")
+    api("/api/v1/me/session-bookings"),
+    api("/api/v1/me/group-memberships")
   ]);
+  const memberships = results[6].items || [];
+  const membershipEvents = await Promise.all(memberships.map(async (membership) => ({
+    membership,
+    events: (await api("/api/v1/me/group-memberships/" + encodeURIComponent(membership.group_membership_id) + "/events")).items || []
+  })));
   renderFamilyPortal(content, {
     pupils: results[0].items || [],
     families: results[1].items || [],
     groups: results[2].items || [],
     sessions: results[3].items || [],
     attendance: results[4].items || [],
-    bookings: results[5].items || []
+    bookings: results[5].items || [],
+    memberships,
+    membershipEvents
   }, roles);
   content.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-session-booking-form]");
@@ -637,6 +661,51 @@ function appendAdminRevocableList(panel, heading, records, idKey, labelBuilder, 
   panel.append(section);
 }
 
+function renderMembershipLifecyclePanel(content, memberships) {
+  const section = createNode("section", "server-role-section server-membership-lifecycle");
+  section.append(createNode("h2", "", "Жизненный цикл абонементов"));
+  section.append(createNode("p", "server-admin-description",
+    "Управление статусом, датами и продлением. Каждое действие фиксируется в неизменяемой истории."));
+  if (!memberships.length) {
+    section.append(createNode("p", "server-empty-state", "Абонементов пока нет."));
+    content.append(section);
+    return;
+  }
+  const list = createNode("div", "server-membership-lifecycle-list");
+  for (const membership of memberships) {
+    const card = createNode("article", "server-membership-lifecycle-card");
+    const heading = createNode("div", "server-membership-lifecycle-heading");
+    heading.append(createNode("b", "", (membership.display_name || "Ученик") + " · " + (membership.group_name || "Группа")));
+    heading.append(createNode("span", "server-state-chip", membership.effective_status || membership.status));
+    card.append(heading);
+    card.append(createNode("p", "server-membership-period",
+      (membership.starts_on || "Без даты начала") + " — " + (membership.ends_on || "Без даты окончания")));
+    const actions = createNode("div", "server-membership-actions");
+    const addAction = (action, label) => {
+      const button = createNode("button", "site-btn site-btn-light site-btn-compact", label);
+      button.type = "button";
+      button.dataset.membershipAction = action;
+      button.dataset.membershipId = membership.group_membership_id;
+      button.dataset.membershipStatus = membership.status;
+      actions.append(button);
+    };
+    const status = membership.status;
+    if (status === "active") addAction("pause", "Приостановить");
+    if (status === "paused") addAction("resume", "Возобновить");
+    if (["active", "paused"].includes(status)) {
+      addAction("complete", "Завершить");
+      addAction("cancel", "Отменить");
+    }
+    if (["completed", "cancelled"].includes(status) || membership.effective_status === "expired") {
+      addAction("renew", "Оформить продление");
+    }
+    card.append(actions);
+    list.append(card);
+  }
+  section.append(list);
+  content.append(section);
+}
+
 function renderAdminSchoolPanel(content, data) {
   content.querySelector("[data-admin-school-panel]")?.remove();
   const panel = createNode("section", "server-admin-school-panel");
@@ -744,6 +813,7 @@ function renderAdminSchoolPanel(content, data) {
     { name: "starts_on", label: "Начало", type: "date" },
     { name: "ends_on", label: "Окончание", type: "date" }
   ]);
+  renderMembershipLifecyclePanel(panel, data.memberships || []);
   appendAdminStatusList(panel, "Занятия", data.sessions, "sessions", "session_id", "starts_at", [
     { value: "scheduled", label: "Запланировано" }, { value: "cancelled", label: "Отменено" }, { value: "completed", label: "Завершено" }
   ], null, [
@@ -1003,6 +1073,45 @@ async function loadWorkspace(root, api) {
   }
 
   content.addEventListener("click", async (event) => {
+    const lifecycleButton = event.target.closest("[data-membership-action]");
+    if (lifecycleButton) {
+      const action = lifecycleButton.dataset.membershipAction;
+      const membershipId = lifecycleButton.dataset.membershipId;
+      let reason = window.prompt("Причина действия (необязательно):", "");
+      if (reason === null) return;
+      reason = reason.trim();
+      lifecycleButton.disabled = true;
+      try {
+        if (action === "renew") {
+          const starts_on = window.prompt("Дата начала нового периода (ГГГГ-ММ-ДД):", new Date().toISOString().slice(0, 10));
+          if (!starts_on) { lifecycleButton.disabled = false; return; }
+          const defaultEnd = starts_on.slice(0, 4) + "-12-31";
+          const ends_on = window.prompt("Дата окончания нового периода (ГГГГ-ММ-ДД):", defaultEnd);
+          if (!ends_on) { lifecycleButton.disabled = false; return; }
+          await api("/api/v1/admin/group-memberships/" + encodeURIComponent(membershipId) + "/renew", {
+            method: "POST", body: { starts_on, ends_on, reason }
+          });
+          message.textContent = "Новый период оформлен. История сохранена.";
+        } else {
+          const statusByAction = { pause: "paused", resume: "active", complete: "completed", cancel: "cancelled" };
+          const nextStatus = statusByAction[action];
+          if (!nextStatus) throw new Error("Неизвестное действие с абонементом.");
+          if (["complete", "cancel"].includes(action) && !window.confirm(action === "cancel" ? "Отменить абонемент без возможности возобновления?" : "Завершить абонемент?")) {
+            lifecycleButton.disabled = false; return;
+          }
+          await api("/api/v1/admin/group-memberships/" + encodeURIComponent(membershipId), {
+            method: "PATCH", body: { status: nextStatus, ...(reason ? { reason } : {}) }
+          });
+          message.textContent = "Статус абонемента обновлён. История сохранена.";
+        }
+        await loadAdminSchoolPanel(content, api);
+        await loadBookingLedgerPanel(content, api);
+      } catch (error) {
+        message.textContent = error.message;
+        lifecycleButton.disabled = false;
+      }
+      return;
+    }
     const adminCancelButton = event.target.closest("[data-booking-admin-cancel]");
     if (adminCancelButton) {
       if (!window.confirm("Отменить эту запись на занятие?")) return;
