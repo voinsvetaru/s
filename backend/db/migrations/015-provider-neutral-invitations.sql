@@ -71,13 +71,13 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, school
-AS $
+AS $fn$
   SELECT EXISTS (
     SELECT 1 FROM auth."user" u
      WHERE lower(u.email) = lower(p_email)
        AND COALESCE(u.banned, false) = false
   );
-$;
+$fn$;
 
 REVOKE ALL ON FUNCTION school.has_active_auth_email(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION school.has_active_auth_email(text) TO school_runtime;
