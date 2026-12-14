@@ -66,6 +66,29 @@ Important separation:
 - Parent/trainer/student data scope comes from family/pupil/group relationship rows and database RLS, never from the internal Better Auth role.
 - `auth-operator.mjs` is used only by the CLI and schema migration; the public API imports `auth.mjs` without the Admin plugin.
 
+
+## Controlled school-role revocation (Windows PowerShell)
+
+Role revocation is a separate operator-only action; it is not exposed as an HTTP endpoint. From `backend/`, with the local `MIGRATION_DATABASE_URL` configured for the dedicated non-superuser `school_owner` role:
+
+```powershell
+npm run user:revoke-role
+```
+
+The CLI requires the acting school owner's Better Auth user ID, the exact UUID of the target active school-wide role assignment, and the confirmation phrase `REVOKE SCHOOL ROLE`. Use an assignment ID obtained from a trusted operator review; do not guess or derive it from a person's email.
+
+Safety properties:
+- Requires database identity `school_owner`; rejects SUPERUSER and BYPASSRLS.
+- Only an active school `owner` can authorize the operation; admin is not sufficient.
+- The actor cannot revoke their own role through this workflow.
+- Locks active owner assignments in a transaction and refuses the last-owner state as a second safety check.
+- Revokes only the selected active school-wide assignment; historical row is retained with `revoked_at`.
+- Appends the audit event in the same transaction; audit failure rolls back the role change.
+- No Auth account is banned/deleted, no relationship row is removed, and no email or invitation is sent.
+- Re-running against an already revoked/missing assignment fails closed without a duplicate audit event.
+
+This is a controlled access revocation tool, not an account deletion or relationship-cleanup workflow. Review the target assignment and business context before execution. Never run it against production until production credentials, owner identity, backup/restore and an explicit operational approval are independently verified.
+
 ## Database identities and migration rules
 
 - `postgres` is used only during local Docker/CI bootstrap. The HTTP service never connects as this built-in superuser.
