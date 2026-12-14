@@ -127,8 +127,6 @@ SET search_path = pg_catalog, school
 AS $$
 DECLARE
   v_inv school.user_invitations%ROWTYPE;
-  v_recipient_ok boolean;
-  v_creator_ok boolean;
 BEGIN
   IF p_user_id IS DISTINCT FROM NULLIF(current_setting('app.user_id', true), '') THEN
     RAISE EXCEPTION 'invitation identity mismatch' USING ERRCODE = '42501';
@@ -150,35 +148,46 @@ BEGIN
     RAISE EXCEPTION 'invalid invitation' USING ERRCODE = '22023';
   END IF;
 
-  SELECT EXISTS (
-    SELECT 1
-      FROM auth."user" u
-     WHERE u.id = p_user_id
-       AND lower(u.email) = lower(v_inv.email)
-       AND lower(u.email) = lower(p_email)
-       AND COALESCE(u.banned, false) = false
-  ) INTO v_recipient_ok;
-
-  IF NOT v_recipient_ok THEN
+  -- Lock the recipient account so an email change or ban cannot race acceptance.
+  PERFORM 1
+    FROM auth."user" u
+   WHERE u.id = p_user_id
+     AND lower(u.email) = lower(v_inv.email)
+     AND lower(u.email) = lower(p_email)
+     AND COALESCE(u.banned, false) = false
+   FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'invitation account mismatch' USING ERRCODE = '42501';
   END IF;
 
-  SELECT EXISTS (
-    SELECT 1
-      FROM auth."user" creator
-      JOIN school.user_role_assignments creator_role
-        ON creator_role.user_id = creator.id
-       AND creator_role.scope_type = 'school'
-       AND creator_role.revoked_at IS NULL
-     WHERE creator.id = v_inv.created_by_user_id
-       AND COALESCE(creator.banned, false) = false
-       AND (
-         (v_inv.role IN ('owner', 'admin') AND creator_role.role = 'owner')
-         OR (v_inv.role NOT IN ('owner', 'admin') AND creator_role.role IN ('owner', 'admin'))
-       )
-  ) INTO v_creator_ok;
+  -- Lock inviter account and role assignment(s) so revocation/ban serializes with acceptance.
+  PERFORM 1
+    FROM auth."user" creator
+   WHERE creator.id = v_inv.created_by_user_id
+     AND COALESCE(creator.banned, false) = false
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invitation creator is no longer authorized' USING ERRCODE = '42501';
+  END IF;
 
-  IF NOT v_creator_ok THEN
+  IF v_inv.role IN ('owner', 'admin') THEN
+    PERFORM 1
+      FROM school.user_role_assignments creator_role
+     WHERE creator_role.user_id = v_inv.created_by_user_id
+       AND creator_role.scope_type = 'school'
+       AND creator_role.role = 'owner'
+       AND creator_role.revoked_at IS NULL
+     FOR SHARE;
+  ELSE
+    PERFORM 1
+      FROM school.user_role_assignments creator_role
+     WHERE creator_role.user_id = v_inv.created_by_user_id
+       AND creator_role.scope_type = 'school'
+       AND creator_role.role IN ('owner', 'admin')
+       AND creator_role.revoked_at IS NULL
+     FOR SHARE;
+  END IF;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'invitation creator is no longer authorized' USING ERRCODE = '42501';
   END IF;
 
