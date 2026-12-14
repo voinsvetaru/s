@@ -146,6 +146,12 @@ assert.ok(browserQa.includes("Synthetic lifecycle QA") && browserQa.includes("ex
 assert.ok(browserQa.includes("уже есть активный или приостановленный абонемент"), "Browser QA must verify that duplicate-membership conflicts are visible to the operator");
 const browserWorkflow = readText(".github/workflows/browser-qa.yml");
 assert.ok(browserWorkflow.includes("pass-13-membership-concurrency-2026-12-14") && browserWorkflow.includes("pass-12-membership-ui-2026-12-14"), "Browser QA must run for the Pass 13 branch and stacked Pass 12 PR target");
+const ledgerRouteSource = readText("backend/src/booking-ledger-routes.mjs");
+assert.ok(ledgerRouteSource.includes("sameEffectiveAt") && ledgerRouteSource.includes("expectedExternalReference") && ledgerRouteSource.includes("expectedDescription"), "Ledger idempotency must compare the complete financial payload");
+assert.ok(ledgerRouteSource.includes("membership_ledger_single_reversal_idx") && ledgerRouteSource.includes("membership_ledger_entries_idempotency_key_key") && ledgerRouteSource.includes("IDEMPOTENCY_CONFLICT"), "Reversal races must distinguish duplicate source reversals from reused idempotency keys");
+const ledgerRaceTests = readText("backend/test/postgres-booking-ledger.test.mjs");
+assert.ok(ledgerRaceTests.includes("concurrent identical ledger writes") && ledgerRaceTests.includes("same-source concurrent reversal") && ledgerRaceTests.includes("one idempotency key cannot reverse two different source entries"), "PostgreSQL tests must cover ledger idempotency and reversal concurrency");
+
 
 
 
