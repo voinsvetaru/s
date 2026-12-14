@@ -173,7 +173,7 @@ LANGUAGE sql
 VOLATILE
 SECURITY INVOKER
 SET search_path = pg_catalog, school, pg_temp
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
       FROM school.user_role_assignments ura
