@@ -159,12 +159,21 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
       { type: "adjustment", amount: 500 }
     ];
     for (const entry of entries) {
-      await operatorPool.query(
-        "INSERT INTO school.membership_ledger_entries " +
-        "(membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, idempotency_key, description, created_by_user_id) " +
-        "VALUES ($1, $2, $3, $4, 'RUB', $5, $6, 'Synthetic reconciliation fixture', $7)",
-        [newMembershipId, pupilId, entry.type, entry.amount, effectiveAt, randomUUID(), ownerId]
-      );
+      const createdEntry = await ownerApp.inject({
+        method: "POST",
+        url: "/api/v1/admin/membership-ledger-entries",
+        payload: {
+          membership_id: newMembershipId,
+          pupil_id: pupilId,
+          entry_type: entry.type,
+          amount_minor: entry.amount,
+          currency: "RUB",
+          effective_at: effectiveAt,
+          idempotency_key: randomUUID(),
+          description: "Synthetic reconciliation fixture"
+        }
+      });
+      assert.equal(createdEntry.statusCode, 201, createdEntry.body);
     }
 
     const reconciliation = await ownerApp.inject({
