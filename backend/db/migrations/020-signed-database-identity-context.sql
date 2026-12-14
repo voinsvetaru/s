@@ -46,13 +46,28 @@ BEGIN
   v_request := current_setting('app.identity_request_id', true);
   v_signature := current_setting('app.identity_signature', true);
 
-  IF v_user_b64 IS NULL OR length(v_user_b64) NOT BETWEEN 1 AND 512 OR v_user_b64 !~ '^[A-Za-z0-9_-]+$'
-     OR v_xid IS NULL OR v_xid !~ '^[0-9]{1,20}$'
-     OR v_issued IS NULL OR v_issued !~ '^[0-9]{10}$'
-     OR v_nonce IS NULL OR v_nonce !~ '^[A-Za-z0-9_-]{22}$'
-     OR v_request IS NULL OR v_request !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-     OR v_signature IS NULL OR v_signature !~ '^[0-9a-f]{64}$' THEN
-    RAISE LOG 'Pass20 identity validator rejected assertion format';
+  IF v_user_b64 IS NULL OR length(v_user_b64) NOT BETWEEN 1 AND 512 OR v_user_b64 !~ '^[A-Za-z0-9_-]+$' THEN
+    RAISE LOG 'Pass20 identity validator rejected user identifier encoding';
+    RETURN NULL;
+  END IF;
+  IF v_xid IS NULL OR v_xid !~ '^[0-9]{1,20}$' THEN
+    RAISE LOG 'Pass20 identity validator rejected transaction identifier format';
+    RETURN NULL;
+  END IF;
+  IF v_issued IS NULL OR v_issued !~ '^[0-9]{10}$' THEN
+    RAISE LOG 'Pass20 identity validator rejected issue timestamp format';
+    RETURN NULL;
+  END IF;
+  IF v_nonce IS NULL OR v_nonce !~ '^[A-Za-z0-9_-]{22}$' THEN
+    RAISE LOG 'Pass20 identity validator rejected nonce format';
+    RETURN NULL;
+  END IF;
+  IF v_request IS NULL OR v_request !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN
+    RAISE LOG 'Pass20 identity validator rejected request identifier format';
+    RETURN NULL;
+  END IF;
+  IF v_signature IS NULL OR v_signature !~ '^[0-9a-f]{64}$' THEN
+    RAISE LOG 'Pass20 identity validator rejected signature format';
     RETURN NULL;
   END IF;
 
