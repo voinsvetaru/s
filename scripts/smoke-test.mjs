@@ -149,6 +149,8 @@ assert.ok(browserWorkflow.includes("pass-13-membership-concurrency-2026-12-14") 
 const ledgerRouteSource = readText("backend/src/booking-ledger-routes.mjs");
 assert.ok(ledgerRouteSource.includes("sameEffectiveAt") && ledgerRouteSource.includes("expectedExternalReference") && ledgerRouteSource.includes("expectedDescription"), "Ledger idempotency must compare the complete financial payload");
 assert.ok(ledgerRouteSource.includes("membership_ledger_single_reversal_idx") && ledgerRouteSource.includes("membership_ledger_entries_idempotency_key_key") && ledgerRouteSource.includes("IDEMPOTENCY_CONFLICT"), "Reversal races must distinguish duplicate source reversals from reused idempotency keys");
+assert.ok(ledgerRouteSource.includes("pg_advisory_xact_lock") && !ledgerRouteSource.includes("FROM school.membership_ledger_entries WHERE ledger_entry_id = $1 FOR UPDATE"), "Append-only ledger reversal must serialize without UPDATE privilege");
+
 const ledgerRaceTests = readText("backend/test/postgres-booking-ledger.test.mjs");
 assert.ok(ledgerRaceTests.includes("concurrent identical ledger writes") && ledgerRaceTests.includes("same-source concurrent reversal") && ledgerRaceTests.includes("one idempotency key cannot reverse two different source entries"), "PostgreSQL tests must cover ledger idempotency and reversal concurrency");
 
