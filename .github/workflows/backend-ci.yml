@@ -13,6 +13,7 @@ on:
       - pass-5-multifunctional-site-2026-12-11
       - pass-8-booking-ledger-2026-12-12
       - pass-15-ledger-replay-2026-12-14
+      - pass-16-ledger-projection-2026-12-14
     paths:
       - "backend/**"
       - "assets/js/**"
