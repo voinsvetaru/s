@@ -849,7 +849,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         throw new SchoolAccessError(403, "FORBIDDEN", "Недостаточно прав для создания приглашения.");
       }
       const email = request.body.email.trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new SchoolAccessError(400, "INVALID_EMAIL", "Проверьте адрес электронной почты.");
       }
       const role = request.body.role;
