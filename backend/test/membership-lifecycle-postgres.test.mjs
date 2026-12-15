@@ -442,7 +442,17 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
     assert.equal(Number(rubProjection.adjustments_minor), 750);
     assert.equal(Number(rubProjection.reversal_effect_minor), -8000);
     assert.equal(Number(rubProjection.candidate_balance_minor), 1750);
-    assert.equal(Number(rubProjection.unclassified_adjustments_minor), 1250);
+    const rawLedgerRows = await operatorPool.query(
+      "SELECT entry.entry_type, entry.amount_minor, entry.reverses_entry_id, original.entry_type AS original_type " +
+      "FROM school.membership_ledger_entries entry " +
+      "LEFT JOIN school.membership_ledger_entries original ON original.ledger_entry_id = entry.reverses_entry_id " +
+      "WHERE entry.membership_id = $1 AND entry.currency = 'RUB' ORDER BY entry.created_at",
+      [newMembershipId]
+    );
+    assert.ok(rawLedgerRows.rows.some((entry) =>
+      entry.entry_type === "reversal" && entry.original_type === "adjustment" && Number(entry.amount_minor) === 500
+    ), "the adjustment reversal must point to its original row: " + JSON.stringify(rawLedgerRows.rows));
+    assert.equal(Number(rubProjection.unclassified_adjustments_minor), 1250, "projection must include both adjustment rows and adjustment reversal: " + JSON.stringify(rubProjection));
     assert.equal(Number(rubProjection.unclassified_adjustment_count), 3);
     assert.equal(rubProjection.needs_review, true);
     assert.equal(Number(usdProjection.candidate_balance_minor), 999);
