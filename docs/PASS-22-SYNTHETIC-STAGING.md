@@ -47,7 +47,7 @@ Set-Content .env.staging $envText -NoNewline
 Then start the isolated database (Compose project name creates a separate volume):
 
 ```powershell
-docker compose --project-name voinsvetaru-staging --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml up -d db
+docker compose --project-name voinsvetaru-staging --env-file .env.staging -f docker-compose.staging.yml up -d db
 ```
 
 The root compose file currently defaults `POSTGRES_DB`, user and password; ensure the values in `.env.staging` are loaded as shown. Apply roles and migrations using the staging URLs only. Before running API commands, load `.env.staging` into the current shell or use the documented dotenv flow; do not set production credentials.
@@ -67,7 +67,7 @@ npm run staging:preflight
 Stop and remove only this disposable staging volume after preserving any required synthetic test evidence:
 
 ```powershell
-docker compose --project-name voinsvetaru-staging --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml down -v
+docker compose --project-name voinsvetaru-staging --env-file .env.staging -f docker-compose.staging.yml down -v
 ```
 
 Never use `down -v` against a development or production project.
