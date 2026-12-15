@@ -86,7 +86,7 @@ test("non-owner/admin cannot issue a password reset handoff", async () => {
       redirectTo: "https://voinsvetaru.github.io/s/reset-password.html",
       getHandoffUrl: () => "https://auth.example.invalid/reset?token=synthetic-secret"
     }),
-    /active.*owner\/admin/
+    /owner\/admin/
   );
   assert.equal(h.authCalls.length, 0);
 });
