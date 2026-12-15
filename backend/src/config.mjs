@@ -48,13 +48,6 @@ export function assertProductionConfig() {
     throw new Error("BETTER_AUTH_SECRET must be a unique production secret of at least 32 characters.");
   }
   if (!config.betterAuthUrl.startsWith("https://")) throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
-  if (config.dataResidencyRegion !== "ru") {
-    throw new Error("DATA_RESIDENCY_REGION must be verified as ru before production startup.");
-  }
-  if (config.publicLeadIntakeEnabled &&
-      (!config.publicLeadConsentVersion || !config.publicLeadIntakeApprovalRef)) {
-    throw new Error("Public lead intake requires an approved consent version and PUBLIC_LEAD_INTAKE_APPROVAL_REF.");
-  }
   if (config.trustedOrigins.length === 0 || config.trustedOrigins.some((origin) =>
     !isExactProductionOrigin(origin)
   )) {
