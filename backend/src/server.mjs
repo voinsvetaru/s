@@ -160,7 +160,23 @@ export async function buildApp({
   app.get("/readyz", async (_request, reply) => {
     try {
       await assertDatabaseLoginRole(dbPool, "school_runtime", "DATABASE_URL");
-      return { ok: true, database: "ready", database_role: "school_runtime" };
+      const migrationState = await dbPool.query(
+        "SELECT count(*)::integer AS migration_count, max(filename) AS latest_migration " +
+        "FROM school.schema_migrations"
+      );
+      const state = migrationState.rows?.[0];
+      if (!state || !Number.isInteger(state.migration_count) || state.migration_count < 1 || !state.latest_migration) {
+        throw new Error("Database migrations are not initialized.");
+      }
+      return {
+        ok: true,
+        database: "ready",
+        database_role: "school_runtime",
+        migrations: {
+          count: state.migration_count,
+          latest: state.latest_migration
+        }
+      };
     } catch {
       return reply.code(503).send({ ok: false, database: "unavailable" });
     }

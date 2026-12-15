@@ -327,3 +327,11 @@ Booking lifecycle events are written to `school.notification_outbox` in the same
 The outbox stores only the recipient's internal user ID, event key, aggregate reference, idempotency key, queue state and delivery metadata. It does not store email addresses, message bodies, child/family names, invitation tokens or password-reset links. RLS limits recipient reads to their own events and owner/admin reads to the school queue.
 
 `notification-delivery.mjs` is a provider-neutral adapter. It is deliberately unconfigured and fails closed until the owner approves a provider, data-processing terms, hosting region and budget. No worker sends notifications in this pass; queued events remain pending for a later operations/integration step. Do not enable real delivery or insert real personal data in staging.
+
+## Operations and recovery probes (Pass26)
+
+- `GET /healthz` is a liveness probe and does not query the database.
+- `GET /readyz` verifies the runtime database login/effective role is `school_runtime` and reads the migration ledger. It returns migration count and latest migration filename only; it returns a generic 503 on failure.
+- `npm run ops:health` checks both endpoints against `API_BASE_URL` (defaults to `BETTER_AUTH_URL`) with a five-second timeout.
+
+The synthetic-only backup/restore drill now preserves and compares table inventory, row counts, schema object ownership, table and column grants, required database roles, RLS enabled/forced flags, RLS policies, SECURITY DEFINER function inventory and migration ledger. This is stronger than a row-count-only restore check, but it still does not prove encrypted offsite backups, PITR, production RTO/RPO, alert delivery or incident response. See BZ `ops/` runbooks before any production deployment.
