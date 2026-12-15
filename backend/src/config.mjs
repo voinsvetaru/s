@@ -14,7 +14,9 @@ export const config = Object.freeze({
   betterAuthSecret: process.env.BETTER_AUTH_SECRET || "",
   trustedOrigins: list(process.env.TRUSTED_ORIGINS),
   publicLeadIntakeEnabled: process.env.PUBLIC_LEAD_INTAKE_ENABLED === "true",
-  publicLeadConsentVersion: String(process.env.PUBLIC_LEAD_CONSENT_VERSION || "").trim()
+  publicLeadConsentVersion: String(process.env.PUBLIC_LEAD_CONSENT_VERSION || "").trim(),
+  publicLeadIntakeApprovalRef: String(process.env.PUBLIC_LEAD_INTAKE_APPROVAL_REF || "").trim(),
+  dataResidencyRegion: String(process.env.DATA_RESIDENCY_REGION || "").trim().toLowerCase()
 });
 
 function isExactProductionOrigin(value) {

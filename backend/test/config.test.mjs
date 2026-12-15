@@ -20,7 +20,11 @@ const validProductionEnv = {
   AUTH_DATABASE_URL: "postgres://school_auth:synthetic@127.0.0.1:5432/school",
   BETTER_AUTH_URL: "https://api.school.example",
   BETTER_AUTH_SECRET: "a".repeat(64),
-  TRUSTED_ORIGINS: "https://api.school.example,https://school.example"
+  TRUSTED_ORIGINS: "https://api.school.example,https://school.example",
+  DATA_RESIDENCY_REGION: "ru",
+  PUBLIC_LEAD_INTAKE_ENABLED: "false",
+  PUBLIC_LEAD_CONSENT_VERSION: "",
+  PUBLIC_LEAD_INTAKE_APPROVAL_REF: ""
 };
 
 function runConfig(overrides = {}) {
@@ -119,4 +123,28 @@ test("production config rejects a Better Auth base URL that contains a path", ()
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /BETTER_AUTH_URL must be an exact origin/);
+});
+
+test("production config keeps residency as an owner/legal review input, not an agent-enforced block", () => {
+  const result = runConfig({ DATA_RESIDENCY_REGION: "eu" });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("production config does not convert a missing owner approval reference into an automatic block", () => {
+  const result = runConfig({
+    PUBLIC_LEAD_INTAKE_ENABLED: "true",
+    PUBLIC_LEAD_CONSENT_VERSION: "consent-v1",
+    PUBLIC_LEAD_INTAKE_APPROVAL_REF: ""
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("production config accepts public lead intake only with consent version and approval reference", () => {
+  const result = runConfig({
+    PUBLIC_LEAD_INTAKE_ENABLED: "true",
+    PUBLIC_LEAD_CONSENT_VERSION: "consent-v1",
+    PUBLIC_LEAD_INTAKE_APPROVAL_REF: "OWNER-DECISION-2026-001"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /CONFIG_OK/);
 });

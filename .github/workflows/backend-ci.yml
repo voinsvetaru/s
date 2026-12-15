@@ -20,6 +20,7 @@ on:
       - pass-20-signed-db-identity-2026-12-14
       - pass-21-production-readiness-2026-12-15
       - pass-22-synthetic-staging-2026-12-15
+      - pass-27-production-legal-gate-2026-12-15
     paths:
       - "backend/**"
       - "assets/js/**"
@@ -72,6 +73,18 @@ jobs:
         run: npm --prefix backend install --no-audit --no-fund
       - name: Validate standalone staging Compose configuration
         run: docker compose --env-file backend/.env.staging.example -f backend/docker-compose.staging.yml config --quiet
+      - name: Validate production Compose template with synthetic placeholders
+        run: docker compose -f backend/docker-compose.production.example.yml config --quiet
+        env:
+          DATABASE_URL: postgres://school_runtime:synthetic@db.example.invalid:5432/voinsvetaru?sslmode=verify-full
+          AUTH_DATABASE_URL: postgres://school_auth:synthetic@db.example.invalid:5432/voinsvetaru?sslmode=verify-full
+          BETTER_AUTH_URL: https://api.example.invalid
+          BETTER_AUTH_SECRET: CI-ONLY-SECRET-DO-NOT-USE-OUTSIDE-THIS-EPHEMERAL-JOB
+          TRUSTED_ORIGINS: https://api.example.invalid,https://example.invalid
+          IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+          DATA_RESIDENCY_REGION: ru
+      - name: Build hardened production API image
+        run: docker build --pull --file backend/Dockerfile --tag voinsvetaru-school-api:ci backend
       - name: Verify fail-closed synthetic staging profile
         run: node backend/scripts/verify-staging-config.mjs
         env:
