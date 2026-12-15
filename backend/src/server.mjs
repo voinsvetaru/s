@@ -123,7 +123,7 @@ export async function buildApp({
     reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
     reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (config.nodeEnv === "production") {
-      reply.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+      reply.header("Strict-Transport-Security", "max-age=31536000");
     }
     reply.header("Cache-Control", "no-store");
     return payload;
