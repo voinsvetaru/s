@@ -206,11 +206,25 @@ test("owner/admin school directory creation is audited and denied to parent", {
         group_id: created.groupId,
         starts_at: "2026-12-16T18:00:00+03:00",
         ends_at: "2026-12-16T19:00:00+03:00",
-        location_label: "Synthetic test hall"
+        location_label: "Synthetic test hall",
+        capacity: 12
       }
     });
     assert.equal(session.statusCode, 201, session.body);
+    assert.equal(session.json().item.capacity, 12, "admin can set capacity during session creation");
     created.sessionId = session.json().item.session_id;
+
+    const invalidCapacity = await adminApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/group-sessions",
+      payload: {
+        group_id: created.groupId,
+        starts_at: "2026-12-17T18:00:00+03:00",
+        ends_at: "2026-12-17T19:00:00+03:00",
+        capacity: 0
+      }
+    });
+    assert.equal(invalidCapacity.statusCode, 400, "zero capacity must be rejected by request validation");
 
     const familyUpdate = await adminApp.inject({
       method: "PATCH",
