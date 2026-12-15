@@ -10,7 +10,7 @@
     "dev": "node --watch src/server.mjs",
     "start": "node src/server.mjs",
     "test": "node --test --test-concurrency=1",
-    "check": "node --check src/server.mjs && node --check scripts/check-runtime-health.mjs && node --check scripts/verify-staging-config.mjs && node --check test/staging-preflight.test.mjs && node --check src/auth.mjs && node --check src/auth-operator.mjs && node --check ../assets/js/reset-password.js && node --check src/email-delivery.mjs && node --check src/notification-delivery.mjs && node --check src/auth-operator.mjs && node --check src/school-access-routes.mjs && node --check src/booking-ledger-routes.mjs && node --check src/migrate.mjs && node --check scripts/provision-identity-context-key.mjs && node --check test/identity-context-postgres.test.mjs && node --check scripts/check-pgcrypto-capability.mjs && node --check scripts/provision-school-user.mjs && node --check scripts/revoke-school-role.mjs && node --check scripts/create-password-reset-handoff.mjs && node --check test/password-reset-handoff.test.mjs && node --check test/password-reset-postgres.test.mjs && npm test",
+    "check": "node --check src/server.mjs && node --check scripts/check-runtime-health.mjs && node --check scripts/verify-production-config.mjs && node --check scripts/verify-staging-config.mjs && node --check test/staging-preflight.test.mjs && node --check src/auth.mjs && node --check src/auth-operator.mjs && node --check ../assets/js/reset-password.js && node --check src/email-delivery.mjs && node --check src/notification-delivery.mjs && node --check src/auth-operator.mjs && node --check src/school-access-routes.mjs && node --check src/booking-ledger-routes.mjs && node --check src/migrate.mjs && node --check scripts/provision-identity-context-key.mjs && node --check test/identity-context-postgres.test.mjs && node --check scripts/check-pgcrypto-capability.mjs && node --check scripts/provision-school-user.mjs && node --check scripts/revoke-school-role.mjs && node --check scripts/create-password-reset-handoff.mjs && node --check test/password-reset-handoff.test.mjs && node --check test/password-reset-postgres.test.mjs && npm test",
     "db:migrate": "node src/migrate.mjs",
     "auth:migrate": "auth migrate --config ./src/auth-operator.mjs",
     "auth:generate": "auth generate --config ./src/auth-operator.mjs",
@@ -21,7 +21,8 @@
     "staging:preflight": "node scripts/verify-staging-config.mjs",
     "staging:backup-restore": "sh scripts/check-disposable-backup-restore.sh",
     "user:password-reset": "node scripts/create-password-reset-handoff.mjs",
-    "ops:health": "node scripts/check-runtime-health.mjs"
+    "ops:health": "node scripts/check-runtime-health.mjs",
+    "production:preflight": "node scripts/verify-production-config.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.0",
