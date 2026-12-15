@@ -13,7 +13,7 @@ try {
     reviewItems.push("Public lead intake is enabled without an owner approval reference; owner/legal review remains open.");
   }
   for (const item of reviewItems) process.stdout.write("REVIEW_ITEM: " + item + "\n");
-  process.stdout.write("These review items are advisory and do not automatically block development. No resource was provisioned and no deployment was performed.\\n");
+  process.stdout.write("These review items are advisory and do not automatically block development. No resource was provisioned and no deployment was performed.\n");
 } catch (error) {
   process.stderr.write("PRODUCTION_PREFLIGHT_FAILED: " + error.message + "\n");
   process.exitCode = 1;
