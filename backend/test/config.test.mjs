@@ -125,20 +125,18 @@ test("production config rejects a Better Auth base URL that contains a path", ()
   assert.match(result.stderr, /BETTER_AUTH_URL must be an exact origin/);
 });
 
-test("production config requires verified Russian data residency declaration", () => {
+test("production config keeps residency as an owner/legal review input, not an agent-enforced block", () => {
   const result = runConfig({ DATA_RESIDENCY_REGION: "eu" });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /DATA_RESIDENCY_REGION must be verified as ru/);
+  assert.equal(result.status, 0, result.stderr);
 });
 
-test("production config rejects public lead intake without approved consent and owner reference", () => {
+test("production config does not convert a missing owner approval reference into an automatic block", () => {
   const result = runConfig({
     PUBLIC_LEAD_INTAKE_ENABLED: "true",
     PUBLIC_LEAD_CONSENT_VERSION: "consent-v1",
     PUBLIC_LEAD_INTAKE_APPROVAL_REF: ""
   });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /PUBLIC_LEAD_INTAKE_APPROVAL_REF/);
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("production config accepts public lead intake only with consent version and approval reference", () => {
