@@ -3,7 +3,7 @@
 Целевой адрес: https://voinsvetaru.github.io/s/  
 Репозиторий: https://github.com/voinsvetaru/s
 
-## Статус на 15.12.2026
+## Статус на 15.12.2026 — Pass28 technical acceptance complete
 
 Кодовая база прошла Pass22–27: синтетический staging, основные серверные CRM/API-сценарии, role-scoped access/RLS, membership/booking/ledger lifecycle, восстановление доступа, notification outbox, операционные runbooks и production deployment templates. Exact-head CI Pass27 успешен:
 - Backend/RLS: https://github.com/voinsvetaru/s/actions/runs/49616484850
@@ -52,3 +52,8 @@ Backend: Fastify + Better Auth + PostgreSQL. Реализованы сервер
 GitHub Pages workflow is configured for `main` and manual dispatch, but this project has not been publicly deployed from the current release candidate. Do not merge to `main`, switch runtime to `server`, enable public lead intake, create paid infrastructure, connect external providers or publish on behalf of the school without explicit owner approval.
 
 Pass28 is the final acceptance and release-readiness pass. Its Draft PR is an integration candidate, not a production release.
+
+
+## Итог Pass28 — 15.12.2026
+
+Exact candidate SHA: `af7cf9768219855b07d7f47998b3591ab1dec9ef`. All exact-head PR workflows passed: [Static/Site #49618113161](https://github.com/voinsvetaru/s/actions/runs/49618113161), [Backend/RLS #49618113244](https://github.com/voinsvetaru/s/actions/runs/49618113244), [Browser/Mobile/Accessibility #49618113247](https://github.com/voinsvetaru/s/actions/runs/49618113247). Pass28 technical acceptance is complete; app PR #22 remains Draft/unmerged. Main and Pages remain unchanged. Production launch is not authorized and still depends on owner/provider/legal decisions listed above.
