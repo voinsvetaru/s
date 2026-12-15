@@ -21,12 +21,14 @@ on:
       - pass-21-production-readiness-2026-12-15
       - pass-22-synthetic-staging-2026-12-15
       - pass-27-production-legal-gate-2026-12-15
+      - pass-28-final-acceptance-2026-12-15
     paths:
       - "backend/**"
       - "assets/js/**"
       - "index.html"
       - "scripts/smoke-test.mjs"
       - "package.json"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
