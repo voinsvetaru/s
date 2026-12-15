@@ -29,7 +29,7 @@ export function validateResetRedirect(redirectTo, trustedOrigins) {
   return parsed.toString();
 }
 
-export async function issuePasswordResetHandoff({ authApi, pool, input, getHandoffUrl, redirectTo }) {
+export async function issuePasswordResetHandoff({ authApi, pool, input, getHandoff, redirectTo }) {
   const data = validateRecoveryInput(input);
   const target = validateResetRedirect(redirectTo, input.trustedOrigins);
   const actor = await pool.query(
