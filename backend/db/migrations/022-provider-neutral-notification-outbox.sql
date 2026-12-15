@@ -2,7 +2,7 @@
 -- never recipient email addresses, message bodies, invitation tokens or reset links.
 CREATE TABLE school.notification_outbox (
   notification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  recipient_user_id text NOT NULL REFERENCES auth."user"(id) ON DELETE RESTRICT,
+  recipient_user_id text NOT NULL,
   event_key text NOT NULL CHECK (event_key IN (
     'session_booking.requested',
     'session_booking.confirmed',
