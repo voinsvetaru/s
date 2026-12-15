@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
 import { auth as runtimeAuth } from "../src/auth.mjs";
-import { auth as operatorAuth, operatorPool, consumePasswordResetHandoffUrl } from "../src/auth-operator.mjs";
+import { auth as operatorAuth, operatorPool, consumePasswordResetHandoff } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
 import { createPool } from "../src/db.mjs";
 import { buildApp } from "../src/server.mjs";
@@ -63,10 +63,9 @@ test("password reset is one-time, uses the approved redirect and revokes all ses
     await operatorAuth.api.requestPasswordReset({
       body: { email, redirectTo: origin + "/s/reset-password.html" }
     });
-    const resetUrl = consumePasswordResetHandoffUrl();
-    assert.ok(resetUrl, "operator auth must capture a reset URL without sending email");
-    const token = new URL(resetUrl).searchParams.get("token");
-    assert.ok(token, "reset URL must contain the one-time token");
+    const handoff = consumePasswordResetHandoff();
+    assert.ok(handoff?.token, "operator auth must capture a reset token without sending email");
+    const token = handoff.token;
 
     const reset = await fetch(origin + "/api/auth/reset-password", {
       method: "POST",
