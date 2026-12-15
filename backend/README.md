@@ -298,3 +298,20 @@ The application now fails startup unless the database pools authenticate with th
 The API also adds anti-framing, Referrer-Policy and Permissions-Policy response headers. HSTS is emitted only when `NODE_ENV=production`; the production reverse proxy must terminate HTTPS correctly.
 
 These changes are defensive startup/runtime checks, not a production deployment. Production secret-manager integration, backup/restore, external rate-limit storage, TLS/reverse-proxy deployment, monitoring, dependency lockfile and provider setup remain open. See `docs/PASS-21-PRODUCTION-READINESS.md`.
+
+## Owner-assisted password recovery (Pass24)
+
+Self-service password reset email is intentionally unavailable until an owner-approved email transport is configured. The Better Auth HTTP runtime rejects reset-email delivery when no provider exists; it does not log or expose reset URLs.
+
+A local operator can prepare a single-use, 15-minute reset link for an existing active account after independently verifying the person's identity through a known school channel:
+
+```powershell
+$env:PASSWORD_RESET_REDIRECT_URL = "https://voinsvetaru.github.io/s/reset-password.html"
+npm run user:password-reset
+```
+
+The redirect URL's origin must be present in `TRUSTED_ORIGINS`. The operator CLI requires an active, non-banned school owner/admin ID and the exact confirmation phrase `ISSUE PASSWORD RESET HANDOFF`. The ID is checked against the database, but terminal input is not proof that the human is the owner; verify the operator out of band. The CLI does not send email. It prints the reset URL once for transfer through a separately verified private channel. Never paste it into GitHub, this chat, logs, tickets or shared documents.
+
+The audit event records only the actor ID, target Auth user ID, request ID and action; it never stores the email, token or reset URL. The reset page removes the token from the address bar immediately and submits it directly to Better Auth. Password reset revokes all existing sessions. A reset token is one-time and expires after 15 minutes.
+
+No email provider, real account, real reset token or external delivery is configured by this change. Production use remains blocked until the operator workflow and recovery channel are approved and tested with the actual production origin.

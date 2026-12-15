@@ -54,7 +54,7 @@ function renderLogin(root, api, notice = "") {
         <div class="site-seal">武</div>
         <p class="server-eyebrow">ВОИН СВЕТА · ЗАЩИЩЁННЫЙ ДОСТУП</p>
         <h1>Вход в рабочее пространство</h1>
-        <p class="server-muted">Используйте учётную запись, созданную администратором школы.</p>
+        <p class="server-muted">Используйте учётную запись, созданную администратором школы. Если вы забыли пароль, обратитесь к администратору для получения одноразовой ссылки восстановления.</p>
         <form id="server-login-form">
           <label for="server-login-email">E-mail</label>
           <input id="server-login-email" name="email" type="email" autocomplete="username" required maxlength="254">
