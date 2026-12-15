@@ -1,21 +1,38 @@
 # Backend foundation — «Воин Света»
 
-**Status:** Pass 4 · first end-to-end vertical slice in feature branch.  
-**Not production-ready.** Cloud resources, real accounts, live CRM records and pupil/family data have not been created or imported.
+**Status as of 2026-12-15:** Pass27 technical foundation complete; Pass28 final acceptance candidate.  
+**Not production-ready / not deployed.** Runtime remains `demo`; no real accounts, CRM records or pupil/family personal data have been imported.
 
-## Implemented
+## Current implemented scope
 
-- Node.js 26 LTS + Fastify 5.
-- Better Auth 1.7.30 PostgreSQL integration; email/password sign-in, self-registration disabled, HttpOnly/SameSite=Lax session cookie, Secure in production, 8-hour expiry and explicit database-backed session validation (cookie cache disabled). A separate operator-only Better Auth Admin config is imported only by the local provisioning CLI; the HTTP runtime does not mount Admin plugin routes.
-- PostgreSQL 17 local Compose stack bootstrapped by the built-in `postgres` operator, plus separate non-superuser roles: `school_owner` for DDL/migrations/data maintenance under an explicit RLS operator policy, `school_auth` for Auth CRUD, `school_runtime` for school API without DDL, role mutation, superuser or RLS bypass.
-- Versioned API: health/readiness, public lead ingress, server identity, owner/admin CRM, RLS-scoped current-user families/pupils/groups/sessions/attendance, group member listing, and trainer attendance update.
-- Lead create + optional booking + audit entry in one PostgreSQL transaction; idempotency key and strict request whitelist.
-- Forced RLS for role assignments, leads, bookings and audit; transaction-local user/access context.
-- Static site adapters: `demo` remains local-only; `server` avoids localStorage, sends public leads to API and does not silently fall back when server fails.
-- Server workspace login/logout and owner/admin lead screen; server-derived role capability; CRM stages saved through API. Unsupported parent/trainer/student portals intentionally remain unavailable.
-- Terminal-only account provisioning with hidden password input, explicit operator confirmation, separate school roles, relationship link + audit transaction. The Auth Admin plugin is loaded only by the operator CLI/schema config, not by the public HTTP runtime.
-- Partial unique indexes for active roles, guardian links and trainer assignments.
-- PostgreSQL integration tests for family/pupil/trainer scoping and a dedicated GitHub Actions workflow.
+- Node.js 26 + Fastify 5 + Better Auth 1.7.30 + PostgreSQL 17.
+- Separate non-superuser database identities for owner/migrations, Better Auth and restricted runtime; FORCE RLS, narrow grants and transaction-local identity context.
+- Owner/admin CRUD and relationship management for families, pupils, groups, group memberships, sessions, family guardians, trainer assignments and student identities.
+- Server-derived parent/student/trainer scopes; assigned-trainer attendance operations; audited relationship and role revocation.
+- Public lead intake contract (currently disabled in committed runtime), protected CRM, booking lifecycle/capacity, membership lifecycle, append-only subscription/payment journal and reconciliation projections.
+- Invitation primitives and operator-assisted password recovery; external email delivery intentionally disabled.
+- Privacy-minimised notification outbox for booking events; worker/provider delivery intentionally disabled.
+- Synthetic staging Compose, fail-closed staging preflight and synthetic-only backup/restore CI.
+- Production Dockerfile/Compose template and configuration preflight; these are examples, not deployed infrastructure.
+- Liveness/readiness checks, operator health probe, incident/backup/secret-rotation/rollback runbooks.
+- Backend unit tests and PostgreSQL RLS integration tests run in GitHub Actions.
+
+## Current release gates
+
+- No production host, database, TLS/reverse proxy, secret manager, offsite backup/PITR, monitoring or alert provider configured.
+- No external notification/email provider or worker configured.
+- Legal texts, processing model, retention and provider contracts require owner/lawyer review.
+- Prices and schedule are not finally approved; public intake remains disabled.
+- Do not place real pupil/child/family/client personal data or secrets in GitHub, tests, fixtures or demo mode.
+- Production deployment, account provisioning, real-data import and public launch require explicit owner approval.
+
+## CI evidence
+
+Pass27 exact HEAD `53e8ba9a2f093078e88c1facd7ad448b89177511`:
+- Backend/RLS: https://github.com/voinsvetaru/s/actions/runs/49616484850 — SUCCESS.
+- Static/Site: https://github.com/voinsvetaru/s/actions/runs/49616469239 — SUCCESS.
+
+Pass28 exact candidate SHA and final CI links are recorded in the Pass28 audit and GitHub PR #22. CI success is not production certification.
 
 ## Local setup (Windows PowerShell)
 
