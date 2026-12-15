@@ -11,7 +11,7 @@ fi
 docker run --rm --network host \
   -e PGPASSWORD="$POSTGRES_PASSWORD" \
   postgres:17-alpine sh -eu <<'CONTAINER_SCRIPT'
-pg_dump --host 127.0.0.1 --username postgres --dbname voinsvetaru --format custom --no-owner --no-acl --file /tmp/school-staging.dump
+pg_dump --host 127.0.0.1 --username postgres --dbname voinsvetaru --format custom --file /tmp/school-staging.dump
 dropdb --if-exists --host 127.0.0.1 --username postgres voinsvetaru_restore_check
 createdb --host 127.0.0.1 --username postgres voinsvetaru_restore_check
 pg_restore --exit-on-error --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --no-owner --no-acl /tmp/school-staging.dump
@@ -51,6 +51,34 @@ if [ "$source_definers" != "$restored_definers" ]; then
   exit 1
 fi
 
+source_owners=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru --tuples-only --no-align --command "SELECT n.nspname || '.' || c.relname || ':' || pg_get_userbyid(c.relowner) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'school' AND c.relkind IN ('r','v','m','S') ORDER BY 1")
+restored_owners=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --tuples-only --no-align --command "SELECT n.nspname || '.' || c.relname || ':' || pg_get_userbyid(c.relowner) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'school' AND c.relkind IN ('r','v','m','S') ORDER BY 1")
+if [ "$source_owners" != "$restored_owners" ]; then
+  echo "Restored object ownership differs from source." >&2
+  exit 1
+fi
+
+source_grants=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru --tuples-only --no-align --command "SELECT table_name || ':' || grantee || ':' || privilege_type || ':' || is_grantable FROM information_schema.role_table_grants WHERE table_schema = 'school' ORDER BY 1")
+restored_grants=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --tuples-only --no-align --command "SELECT table_name || ':' || grantee || ':' || privilege_type || ':' || is_grantable FROM information_schema.role_table_grants WHERE table_schema = 'school' ORDER BY 1")
+if [ "$source_grants" != "$restored_grants" ]; then
+  echo "Restored table grants differ from source." >&2
+  exit 1
+fi
+
+source_column_grants=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru --tuples-only --no-align --command "SELECT table_name || ':' || column_name || ':' || grantee || ':' || privilege_type || ':' || is_grantable FROM information_schema.role_column_grants WHERE table_schema = 'school' ORDER BY 1")
+restored_column_grants=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --tuples-only --no-align --command "SELECT table_name || ':' || column_name || ':' || grantee || ':' || privilege_type || ':' || is_grantable FROM information_schema.role_column_grants WHERE table_schema = 'school' ORDER BY 1")
+if [ "$source_column_grants" != "$restored_column_grants" ]; then
+  echo "Restored column grants differ from source." >&2
+  exit 1
+fi
+
+source_roles=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru --tuples-only --no-align --command "SELECT rolname FROM pg_roles WHERE rolname IN ('school_owner','school_runtime','school_auth') ORDER BY 1")
+restored_roles=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --tuples-only --no-align --command "SELECT rolname FROM pg_roles WHERE rolname IN ('school_owner','school_runtime','school_auth') ORDER BY 1")
+if [ "$source_roles" != "$restored_roles" ]; then
+  echo "Required database role inventory differs after restore." >&2
+  exit 1
+fi
+
 source_migrations=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru --tuples-only --no-align --command "SELECT count(*)::text || ':' || COALESCE(max(filename), '') FROM school.schema_migrations")
 restored_migrations=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --tuples-only --no-align --command "SELECT count(*)::text || ':' || COALESCE(max(filename), '') FROM school.schema_migrations")
 if [ "$source_migrations" != "$restored_migrations" ]; then
@@ -58,5 +86,5 @@ if [ "$source_migrations" != "$restored_migrations" ]; then
   exit 1
 fi
 
-echo "PASS26_BACKUP_RESTORE_OK: synthetic PostgreSQL dump restored; table inventory, row counts, RLS flags/policies, SECURITY DEFINER inventory and migration ledger match."
+echo "PASS26_BACKUP_RESTORE_OK: synthetic PostgreSQL dump restored; table inventory, row counts, object ownership, table/column grants, role inventory, RLS flags/policies, SECURITY DEFINER inventory and migration ledger match."
 CONTAINER_SCRIPT
