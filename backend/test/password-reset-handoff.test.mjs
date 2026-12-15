@@ -62,7 +62,7 @@ test("authorized operator creates a one-time reset handoff and audit without sto
     ...h,
     input: baseInput,
     redirectTo: "https://voinsvetaru.github.io/s/reset-password.html",
-    getHandoffUrl: () => "https://auth.example.invalid/reset?token=synthetic-secret"
+    getHandoff: () => ({ url: "https://auth.example.invalid/reset-password", token: "synthetic-secret" })
   });
   assert.equal(result.issued, true);
   assert.equal(result.userId, "synthetic-target-123456");
@@ -84,7 +84,7 @@ test("non-owner/admin cannot issue a password reset handoff", async () => {
       ...h,
       input: baseInput,
       redirectTo: "https://voinsvetaru.github.io/s/reset-password.html",
-      getHandoffUrl: () => "https://auth.example.invalid/reset?token=synthetic-secret"
+      getHandoff: () => ({ url: "https://auth.example.invalid/reset-password", token: "synthetic-secret" })
     }),
     /owner\/admin/
   );
@@ -97,7 +97,7 @@ test("missing or inactive account yields no link and no audit", async () => {
     ...h,
     input: baseInput,
     redirectTo: "https://voinsvetaru.github.io/s/reset-password.html",
-    getHandoffUrl: () => null
+    getHandoff: () => null
   });
   assert.deepEqual(result, { issued: false });
   assert.equal(h.pool.calls.some((call) => call.sql.includes("school.account_recovery.handoff_created")), false);
