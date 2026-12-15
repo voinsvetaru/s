@@ -1,6 +1,6 @@
 # Backend foundation — «Воин Света»
 
-**Status as of 2026-12-15:** Pass27 technical foundation complete; Pass28 final acceptance candidate.  
+**Status as of 2026-12-15:** Pass28 technical acceptance complete on exact candidate SHA `af7cf9768219855b07d7f47998b3591ab1dec9ef`; production deployment is not authorized.  
 **Not production-ready / not deployed.** Runtime remains `demo`; no real accounts, CRM records or pupil/family personal data have been imported.
 
 ## Current implemented scope
@@ -352,3 +352,8 @@ The outbox stores only the recipient's internal user ID, event key, aggregate re
 - `npm run ops:health` checks both endpoints against `API_BASE_URL` (defaults to `BETTER_AUTH_URL`) with a five-second timeout.
 
 The synthetic-only backup/restore drill now preserves and compares table inventory, row counts, schema object ownership, table and column grants, required database roles, RLS enabled/forced flags, RLS policies, SECURITY DEFINER function inventory and migration ledger. This is stronger than a row-count-only restore check, but it still does not prove encrypted offsite backups, PITR, production RTO/RPO, alert delivery or incident response. See BZ `ops/` runbooks before any production deployment.
+
+
+## Pass28 final acceptance
+
+All exact-head PR checks passed on `af7cf9768219855b07d7f47998b3591ab1dec9ef`: Static/Site #49618113161, Backend/RLS #49618113244, Browser/Mobile/Accessibility #49618113247. Backend CI includes migrations, unit tests, PostgreSQL RLS integration, production Compose validation, image build, fail-closed staging and synthetic-only backup/restore. This does not provision production services or approve real-data use.
