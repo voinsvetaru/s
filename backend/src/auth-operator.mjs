@@ -1,11 +1,11 @@
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
 
-let passwordResetHandoffUrl = null;
+let passwordResetHandoff = null;
 
-export function consumePasswordResetHandoffUrl() {
-  const value = passwordResetHandoffUrl;
-  passwordResetHandoffUrl = null;
+export function consumePasswordResetHandoff() {
+  const value = passwordResetHandoff;
+  passwordResetHandoff = null;
   return value;
 }
 import pg from "pg";
@@ -45,7 +45,7 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     // Operator CLI captures the URL for a one-time, manually verified handoff.
     // No email is sent and the URL is never written to logs or the audit table.
-    sendResetPassword: async ({ url }) => { passwordResetHandoffUrl = String(url); }
+    sendResetPassword: async ({ url, token }) => { passwordResetHandoff = { url: String(url), token: String(token) }; }
   },
   session: {
     expiresIn: 60 * 60 * 8,
