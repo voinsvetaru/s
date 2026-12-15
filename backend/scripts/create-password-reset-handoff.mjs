@@ -3,7 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { pathToFileURL } from "node:url";
 import { config } from "../src/config.mjs";
-import { auth as operatorAuth, operatorPool, consumePasswordResetHandoffUrl } from "../src/auth-operator.mjs";
+import { auth as operatorAuth, operatorPool, consumePasswordResetHandoff } from "../src/auth-operator.mjs";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ACTOR_RE = /^[A-Za-z0-9_-]{8,128}$/;
@@ -45,8 +45,10 @@ export async function issuePasswordResetHandoff({ authApi, pool, input, getHando
     [data.email]
   );
   await authApi.requestPasswordReset({ body: { email: data.email, redirectTo: target } });
-  const resetUrl = getHandoffUrl();
-  if (!resetUrl || !account.rowCount) return { issued: false };
+  const handoff = getHandoff();
+  if (!handoff?.token || !account.rowCount) return { issued: false };
+  const resetUrl = new URL(target);
+  resetUrl.searchParams.set("token", handoff.token);
 
   const requestId = randomUUID();
   const client = await pool.connect();
@@ -64,7 +66,7 @@ export async function issuePasswordResetHandoff({ authApi, pool, input, getHando
   } finally {
     client.release();
   }
-  return { issued: true, userId: account.rows[0].id, resetUrl };
+  return { issued: true, userId: account.rows[0].id, resetUrl: resetUrl.toString() };
 }
 
 async function main() {
@@ -84,7 +86,7 @@ async function main() {
       authApi: operatorAuth.api,
       pool: operatorPool,
       input: { email, actorUserId, confirmation, trustedOrigins: config.trustedOrigins },
-      getHandoffUrl: consumePasswordResetHandoffUrl,
+      getHandoff: consumePasswordResetHandoff,
       redirectTo
     });
     if (!result.issued) {
