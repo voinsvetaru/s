@@ -60,3 +60,8 @@ Last reconciled: 2026-12-15. This file supersedes earlier Pass1–Pass5 status s
 ## Repository hygiene
 
 Never commit API keys, passwords, tokens, private account identifiers, actual pupil/child/family/client personal data or internal financial records. Use synthetic fixtures only. Keep provider, budget, legal and content decisions as TODO-OWNER until explicitly approved.
+
+
+## Pass28 final status — 2026-12-15
+
+Technical acceptance COMPLETE on `af7cf9768219855b07d7f47998b3591ab1dec9ef`. Exact-head PR checks: Static/Site #49618113161 SUCCESS; Backend/RLS #49618113244 SUCCESS; Browser/Mobile/Accessibility #49618113247 SUCCESS. App PR #22 remains Draft/unmerged; main unchanged. No planned implementation passes remain. Production/public launch remains NO-GO pending owner/provider/legal approvals, infrastructure and explicit release authorization.
