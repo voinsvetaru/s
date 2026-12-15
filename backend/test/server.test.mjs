@@ -28,7 +28,15 @@ function fakePool({ roles = [], rows = [] } = {}) {
     calls,
     get connectCount() { return connectCount; },
     async connect() { connectCount += 1; return client; },
-    async query() { return { rowCount: 1, rows: [{ ok: 1 }] }; },
+    async query(sql) {
+      if (String(sql).includes("SELECT session_user AS login_role")) {
+        return { rowCount: 1, rows: [{ login_role: "school_runtime", effective_role: "school_runtime" }] };
+      }
+      if (String(sql).includes("FROM school.schema_migrations")) {
+        return { rowCount: 1, rows: [{ migration_count: 23, latest_migration: "023-readiness-migration-metadata.sql" }] };
+      }
+      return { rowCount: 1, rows: [{ ok: 1 }] };
+    },
     async end() {}
   };
 }
@@ -249,6 +257,34 @@ test("database identity guard accepts only the intended login and effective role
 
   const changedRole = { async query() { return { rows: [{ login_role: "school_runtime", effective_role: "school_owner" }] }; } };
   await assert.rejects(assertDatabaseLoginRole(changedRole, "school_runtime", "DATABASE_URL"), /school_runtime/);
+});
+
+test("readiness requires the runtime role and reports migration state without exposing data", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/readyz" });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), {
+    ok: true,
+    database: "ready",
+    database_role: "school_runtime",
+    migrations: { count: 23, latest: "023-readiness-migration-metadata.sql" }
+  });
+  await app.close();
+});
+
+test("readiness fails closed when migration metadata is missing", async () => {
+  const pool = fakePool();
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (String(sql).includes("FROM school.schema_migrations")) return { rowCount: 1, rows: [{ migration_count: 0, latest_migration: null }] };
+    return originalQuery(sql);
+  };
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/readyz" });
+  assert.equal(response.statusCode, 503);
+  assert.deepEqual(response.json(), { ok: false, database: "unavailable" });
+  await app.close();
 });
 
 test("readiness fails closed when the runtime database login role is wrong", async () => {
