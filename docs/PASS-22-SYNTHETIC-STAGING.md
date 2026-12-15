@@ -24,6 +24,8 @@ Create a repeatable, production-like test environment without creating a paid cl
 - `docker-compose.staging.yml`: isolated DB port and volume overlay.
 - `.env.staging.example`: local-only template with explicit synthetic-only markers.
 - `scripts/verify-staging-config.mjs`: fail-closed preflight checks mode, loopback DB URLs, HMAC key length, Better Auth secret and disabled public intake.
+- `scripts/check-disposable-backup-restore.sh`: CI-only synthetic PostgreSQL custom-format dump/restore into a separate disposable database; checks restored table inventory and row counts.
+- CI executes Compose config validation, staging preflight, PostgreSQL integration tests, then the isolated backup/restore drill.
 - CI runs the same preflight with disposable values.
 
 ## Windows PowerShell quick start
