@@ -18,7 +18,8 @@
     "user:reconcile-report": "node scripts/report-unassigned-auth-accounts.mjs",
     "user:revoke-role": "node scripts/revoke-school-role.mjs",
     "identity:key:provision": "node scripts/provision-identity-context-key.mjs",
-    "staging:preflight": "node scripts/verify-staging-config.mjs"
+    "staging:preflight": "node scripts/verify-staging-config.mjs",
+    "staging:backup-restore": "sh scripts/check-disposable-backup-restore.sh"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.0",
