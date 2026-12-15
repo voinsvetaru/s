@@ -794,7 +794,8 @@ function renderAdminSchoolPanel(content, data) {
     makeAdminField("Группа", "group_id", "select", { required: true, options: groupOptions }),
     makeAdminField("Начало (МСК)", "starts_at", "datetime-local", { required: true, step: 900 }),
     makeAdminField("Окончание (МСК)", "ends_at", "datetime-local", { required: true, step: 900 }),
-    makeAdminField("Зал / место", "location_label", "text", { maxLength: 120 })
+    makeAdminField("Зал / место", "location_label", "text", { maxLength: 120 }),
+    makeAdminField("Вместимость (необязательно)", "capacity", "number", { min: 1, step: 1 })
   ]);
   grid.append(sessionForm);
 
@@ -911,6 +912,7 @@ async function submitAdminSchoolForm(form, api, message, content) {
       ends_at: dateTimeMoscow(value("ends_at"))
     };
     if (value("location_label")) body.location_label = value("location_label");
+    if (value("capacity")) body.capacity = Number(value("capacity"));
   } else {
     throw new Error("Неизвестная операция справочника.");
   }
