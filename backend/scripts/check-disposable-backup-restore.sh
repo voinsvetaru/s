@@ -14,7 +14,7 @@ docker run --rm --network host \
 pg_dump --host 127.0.0.1 --username postgres --dbname voinsvetaru --format custom --file /tmp/school-staging.dump
 dropdb --if-exists --host 127.0.0.1 --username postgres voinsvetaru_restore_check
 createdb --host 127.0.0.1 --username postgres voinsvetaru_restore_check
-pg_restore --exit-on-error --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --no-owner --no-acl /tmp/school-staging.dump
+pg_restore --exit-on-error --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check /tmp/school-staging.dump
 
 source_tables=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru --tuples-only --no-align --command "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname IN ('school','auth') ORDER BY 1")
 restored_tables=$(psql --host 127.0.0.1 --username postgres --dbname voinsvetaru_restore_check --tuples-only --no-align --command "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname IN ('school','auth') ORDER BY 1")
