@@ -82,12 +82,67 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     const confirmations = await Promise.all(bookingIds.map((id) =>
       app.inject({ method: "POST", url: "/api/v1/admin/session-bookings/" + id + "/confirm", payload: {} })
     ));
+    const requestedEvents = await ownerPool.query(
+      "SELECT count(*)::int AS total FROM school.notification_outbox " +
+      "WHERE aggregate_id = ANY($1::uuid[]) AND event_key = 'session_booking.requested'",
+      [bookingIds]
+    );
+    assert.equal(requestedEvents.rows[0].total, 2, "each new booking must enqueue one idempotent request event");
     const successCount = confirmations.filter((response) => response.statusCode === 200).length;
     const fullCount = confirmations.filter((response) =>
       response.statusCode === 409 && response.json().error.code === "SESSION_FULL"
     ).length;
     assert.equal(successCount, 1, "exactly one confirmation may consume the only seat; responses=" + JSON.stringify(confirmations.map((response) => ({ status: response.statusCode, body: response.body }))));
     assert.equal(fullCount, 1, "the competing confirmation must receive SESSION_FULL");
+
+    const unconfirmedId = bookingIds[confirmations.findIndex((response) => response.statusCode === 409)];
+    const cancelled = await app.inject({
+      method: "POST",
+      url: "/api/v1/me/session-bookings/" + unconfirmedId + "/cancel",
+      payload: {}
+    });
+    assert.equal(cancelled.statusCode, 200, cancelled.body);
+
+    const outboxRows = await ownerPool.query(
+      "SELECT event_key, recipient_user_id, aggregate_id FROM school.notification_outbox " +
+      "WHERE aggregate_id = ANY($1::uuid[]) ORDER BY event_key",
+      [bookingIds]
+    );
+    assert.equal(outboxRows.rows.filter((row) => row.event_key === "session_booking.requested").length, 2);
+    assert.equal(outboxRows.rows.filter((row) => row.event_key === "session_booking.confirmed").length, 1);
+    assert.equal(outboxRows.rows.filter((row) => row.event_key === "session_booking.cancelled").length, 1);
+    assert.ok(outboxRows.rows.every((row) => row.recipient_user_id === ownerId),
+      "outbox must address only the authenticated account, not store an email address");
+
+    const outboxColumns = await ownerPool.query(
+      "SELECT column_name FROM information_schema.columns " +
+      "WHERE table_schema = 'school' AND table_name = 'notification_outbox'"
+    );
+    const outboxColumnNames = outboxColumns.rows.map((row) => row.column_name);
+    for (const forbidden of ["recipient_email", "message_body", "payload", "token", "reset_url"]) {
+      assert.equal(outboxColumnNames.includes(forbidden), false, "outbox must not store " + forbidden);
+    }
+
+    const outboxClient = await runtimePool.connect();
+    try {
+      await outboxClient.query("BEGIN");
+      await setIdentityContext(outboxClient, outsiderId, randomUUID());
+      const hiddenOutbox = await outboxClient.query(
+        "SELECT notification_id FROM school.notification_outbox WHERE aggregate_id = ANY($1::uuid[])",
+        [bookingIds]
+      );
+      assert.equal(hiddenOutbox.rowCount, 0, "unrelated user must not read another account's notification outbox");
+      await outboxClient.query("COMMIT");
+    } catch (error) {
+      try { await outboxClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      outboxClient.release();
+    }
+
+    const adminOutbox = await app.inject({ method: "GET", url: "/api/v1/admin/notifications/outbox" });
+    assert.equal(adminOutbox.statusCode, 200, adminOutbox.body);
+    assert.ok(adminOutbox.json().items.some((row) => row.event_key === "session_booking.confirmed"));
 
     const ledgerPayload = {
       membership_id: membershipIds[0], pupil_id: pupilIds[0], entry_type: "payment",

@@ -315,3 +315,15 @@ The redirect URL's origin must be present in `TRUSTED_ORIGINS`. The operator CLI
 The audit event records only the actor ID, target Auth user ID, request ID and action; it never stores the email, token or reset URL. The reset page removes the token from the address bar immediately and submits it directly to Better Auth. Password reset revokes all existing sessions. A reset token is one-time and expires after 15 minutes.
 
 No email provider, real account, real reset token or external delivery is configured by this change. Production use remains blocked until the operator workflow and recovery channel are approved and tested with the actual production origin.
+
+## Provider-neutral notification outbox (Pass25)
+
+Booking lifecycle events are written to `school.notification_outbox` in the same database transaction as the booking change:
+
+- `session_booking.requested`
+- `session_booking.confirmed`
+- `session_booking.cancelled`
+
+The outbox stores only the recipient's internal user ID, event key, aggregate reference, idempotency key, queue state and delivery metadata. It does not store email addresses, message bodies, child/family names, invitation tokens or password-reset links. RLS limits recipient reads to their own events and owner/admin reads to the school queue.
+
+`notification-delivery.mjs` is a provider-neutral adapter. It is deliberately unconfigured and fails closed until the owner approves a provider, data-processing terms, hosting region and budget. No worker sends notifications in this pass; queued events remain pending for a later operations/integration step. Do not enable real delivery or insert real personal data in staging.

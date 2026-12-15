@@ -36,6 +36,16 @@ async function audit(client, identity, action, resourceType, resourceId, request
   );
 }
 
+async function enqueueNotification(client, { recipientUserId, eventKey, aggregateId, requestId }) {
+  const idempotencyKey = [requestId, eventKey, aggregateId, recipientUserId].join(":");
+  await client.query(
+    "INSERT INTO school.notification_outbox " +
+    "(recipient_user_id, event_key, aggregate_type, aggregate_id, idempotency_key) " +
+    "VALUES ($1, $2, 'session_booking', $3, $4) ON CONFLICT (idempotency_key) DO NOTHING",
+    [recipientUserId, eventKey, aggregateId, idempotencyKey]
+  );
+}
+
 function registerSchema(app) {
   app.addSchema({
     $id: "bookingLedgerUuid",
@@ -114,6 +124,12 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       }
       const item = result.rows[0];
       await audit(client, identity, "session_booking.requested", "session_booking", item.session_booking_id, request.id);
+      await enqueueNotification(client, {
+        recipientUserId: identity.id,
+        eventKey: "session_booking.requested",
+        aggregateId: item.session_booking_id,
+        requestId: request.id
+      });
       return reply.code(201).send({ item, duplicate: false });
     })
   );
@@ -136,7 +152,25 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       );
       if (!result.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Активная запись не найдена или недоступна.");
       await audit(client, identity, "session_booking.cancelled", "session_booking", result.rows[0].session_booking_id, request.id);
+      await enqueueNotification(client, {
+        recipientUserId: identity.id,
+        eventKey: "session_booking.cancelled",
+        aggregateId: result.rows[0].session_booking_id,
+        requestId: request.id
+      });
       return { cancelled: true };
+    })
+  );
+
+  app.get("/api/v1/admin/notifications/outbox", async (request) =>
+    withIdentity(request, dbPool, authInstance, async (client, _identity, roles) => {
+      if (!isAdmin(roles)) throw new BookingLedgerError(403, "FORBIDDEN", "Недостаточно прав.");
+      const result = await client.query(
+        "SELECT notification_id, recipient_user_id, event_key, aggregate_type, aggregate_id, " +
+        "status, attempt_count, available_at, last_error_code, created_at, sent_at " +
+        "FROM school.notification_outbox ORDER BY created_at DESC LIMIT 100"
+      );
+      return { items: result.rows };
     })
   );
 
@@ -183,7 +217,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       if (!session.rowCount) throw new BookingLedgerError(404, "NOT_FOUND", "Занятие не найдено.");
       if (session.rows[0].status !== "scheduled") throw new BookingLedgerError(409, "SESSION_CANCELLED", "Нельзя подтвердить запись на отменённое или завершённое занятие.");
       const booking = await client.query(
-        "SELECT sb.session_booking_id, sb.status, gm.status AS membership_status, gm.starts_on::text AS starts_on, gm.ends_on::text AS ends_on, " +
+        "SELECT sb.session_booking_id, sb.status, sb.requested_by_user_id, gm.status AS membership_status, gm.starts_on::text AS starts_on, gm.ends_on::text AS ends_on, " +
         "((gs.starts_at AT TIME ZONE 'Europe/Moscow')::date)::text AS session_date " +
         "FROM school.session_bookings sb " +
         "JOIN school.group_sessions gs ON gs.session_id = sb.session_id " +
@@ -220,6 +254,12 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
       );
       if (!saved.rowCount) throw new BookingLedgerError(409, "DUPLICATE_BOOKING", "Заявка уже обработана.");
       await audit(client, identity, "session_booking.confirmed", "session_booking", saved.rows[0].session_booking_id, request.id);
+      await enqueueNotification(client, {
+        recipientUserId: current.requested_by_user_id,
+        eventKey: "session_booking.confirmed",
+        aggregateId: saved.rows[0].session_booking_id,
+        requestId: request.id
+      });
       return { item: saved.rows[0], confirmed_count: confirmed + 1, capacity: session.rows[0].capacity };
     })
   );
