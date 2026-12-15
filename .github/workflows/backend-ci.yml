@@ -70,6 +70,8 @@ jobs:
           node-version: "26"
       - name: Install backend dependencies
         run: npm --prefix backend install --no-audit --no-fund
+      - name: Validate standalone staging Compose configuration
+        run: docker compose --env-file backend/.env.staging.example -f backend/docker-compose.staging.yml config --quiet
       - name: Verify fail-closed synthetic staging profile
         run: node backend/scripts/verify-staging-config.mjs
         env:
