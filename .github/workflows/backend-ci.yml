@@ -18,6 +18,7 @@ on:
       - pass-18-ledger-privacy-rls-2026-12-14
       - pass-19-auth-context-security-definer-2026-12-14
       - pass-20-signed-db-identity-2026-12-14
+      - pass-21-production-readiness-2026-12-15
     paths:
       - "backend/**"
       - "assets/js/**"
