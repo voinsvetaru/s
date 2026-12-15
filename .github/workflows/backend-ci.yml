@@ -19,6 +19,7 @@ on:
       - pass-19-auth-context-security-definer-2026-12-14
       - pass-20-signed-db-identity-2026-12-14
       - pass-21-production-readiness-2026-12-15
+      - pass-22-synthetic-staging-2026-12-15
     paths:
       - "backend/**"
       - "assets/js/**"
@@ -69,6 +70,21 @@ jobs:
           node-version: "26"
       - name: Install backend dependencies
         run: npm --prefix backend install --no-audit --no-fund
+      - name: Validate standalone staging Compose configuration
+        run: docker compose --env-file backend/.env.staging.example -f backend/docker-compose.staging.yml config --quiet
+      - name: Verify fail-closed synthetic staging profile
+        run: node backend/scripts/verify-staging-config.mjs
+        env:
+          STAGING_MODE: "true"
+          STAGING_DATA_CLASS: synthetic-only
+          NODE_ENV: test
+          PUBLIC_LEAD_INTAKE_ENABLED: "false"
+          DATABASE_URL: postgres://school_runtime:school-runtime-staging-only@127.0.0.1:55432/staging
+          AUTH_DATABASE_URL: postgres://school_auth:school-auth-staging-only@127.0.0.1:55432/staging
+          MIGRATION_DATABASE_URL: postgres://school_owner:school-owner-staging-only@127.0.0.1:55432/staging
+          BETTER_AUTH_URL: http://127.0.0.1:4011
+          BETTER_AUTH_SECRET: CI-ONLY-STAGING-SECRET-DO-NOT-USE-OUTSIDE-THIS-EPHEMERAL-JOB
+          IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
       - name: Create local-only database roles
         run: |
           PGPASSWORD="$POSTGRES_PASSWORD" psql --host 127.0.0.1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --file backend/db/init/001-local-roles.sql
@@ -88,5 +104,10 @@ jobs:
         run: npm --prefix backend run test
         env:
           RUN_POSTGRES_INTEGRATION: "true"
+      - name: Run synthetic-only PostgreSQL backup and restore drill
+        run: npm --prefix backend run staging:backup-restore
+        env:
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+          STAGING_DATA_CLASS: synthetic-only
       - name: Run static site and seed checks
         run: npm run check
