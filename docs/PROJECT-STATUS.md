@@ -1,62 +1,62 @@
-# Текущий статус реализации
+# Project status — «Воин Света»
 
-Снимок аудита: 11.12.2026. Рабочая ветка pass-5-multifunctional-site-2026-12-11, PR #1 OPEN / Draft / не merged. Проверенный application/data commit Pass 2: eab3fa59c4e6019df29d77348ed129b4cfba3444.
+Last reconciled: 2026-12-15. This file supersedes earlier Pass1–Pass5 status snapshots below the previous document history.
 
-## CI
+## Current release candidate
 
-- Push: success — https://github.com/voinsvetaru/s/actions/runs/48694140503
-- Pull request: success — https://github.com/voinsvetaru/s/actions/runs/48694146482
+- App branch: `pass-28-final-acceptance-2026-12-15`.
+- Umbrella Draft PR #22 targets `main`: https://github.com/voinsvetaru/s/pull/22.
+- Pass27 exact HEAD: `53e8ba9a2f093078e88c1facd7ad448b89177511`.
+- Pass27 Backend/RLS CI #49616484850 and Static/Site CI #49616469239: SUCCESS.
+- Pass28 is the final planned acceptance pass; exact-head CI and final diff review are required before closing it.
+- No PR merged, no production deployment, no GitHub Pages publication from this candidate.
 
-Документационные коммиты после этого audited code commit требуют повторной проверки актуального PR head. Live SHA всегда брать из GitHub.
+## Implemented technical foundation
 
-## Исправлено в Pass 1
+- Public multi-section school site and browser demo workspace.
+- Fastify/Better Auth/PostgreSQL backend with disabled self-signup and operator-controlled provisioning.
+- Separate database roles, FORCE RLS, narrow grants, relationship-scoped access and audit transactions.
+- Server-backed family/pupil/group/session/guardian/trainer/student identity management.
+- Family/student/trainer data surfaces and assigned-trainer attendance.
+- Booking lifecycle and session capacity.
+- Membership lifecycle and append-only financial journal with reversals/reconciliation.
+- Invitation primitives and operator-assisted password recovery; external email delivery remains disabled.
+- Privacy-minimised notification outbox; delivery worker/provider remains disabled.
+- Synthetic staging, fail-closed preflight, disposable PostgreSQL backup/restore checks.
+- Production Dockerfile/Compose templates, configuration preflight and operational runbooks.
 
-- Восстановлен ID изображения дуйлянь на главной.
-- Устранён повторный DOM ID editor-modal.
-- Исправлено precedence загрузки seed/default/localStorage; seed bookings больше не перезаписываются пустым defaults.
-- Добавлен видимый экран 404 для неизвестного публичного hash route.
-- Исправлен расчёт даты тренерского dashboard с часовым поясом Europe/Moscow.
-- Формы редактора приведены ближе к JSON Schema BD: media/product/schedule/trainer/program/FAQ/SEO поля и enum.
-- Lead payload согласован с lead schema: UUID, contact_name, source_channel, created_at, updated_at.
-- Публичный FAQ показывает только записи с public_status=published.
-- На главной явно помечено, что P1 цены воспроизводят старый сайт и требуют актуальной проверки.
-- Save failure теперь откатывает часть CRUD/settings/import state вместо ложного подтверждения.
-- BD source refs в s/data закреплены на конкретном существующем BZ knowledge-base commit.
-- Smoke-test расширен regression assertions.
+## Current operating mode and restrictions
 
-## Реализовано
+- Committed frontend runtime remains `mode: "demo"`.
+- Public lead intake is disabled; no real lead/pupil/family data may be placed in GitHub or demo records.
+- Prices and schedule are not finally approved. P2/P3/P4/P5 public content has historical/planning/unconfirmed labels; see `docs/PRODUCT-CONTENT-STATUS.md`.
+- No production provider, DB, host, TLS/reverse proxy, secret manager, PITR/offsite backup or monitoring is provisioned.
+- No external email/SMS/messenger delivery worker/provider is enabled.
+- Legal texts, processing model, retention, contracts, consents and provider agreements remain owner/lawyer review items in BZ `LEGAL-INFO/`.
+- Production launch, merge to main, public intake, paid resources, account provisioning and real data import require explicit owner approval.
 
-Публичные разделы школы и P1–P5, галерея, FAQ, контакты; workspace с CRUD, поиск, локальное хранение, импорт/экспорт JSON и демонстрационные ролевые представления; seed data и GitHub Actions проверки.
+## Pass history
 
-## Оставшиеся дефекты и ограничения
+| Pass | Scope | Status |
+|---|---|---|
+| 22 | Synthetic staging and operational security | Complete; Draft PR #16 |
+| 23 | Core CRM workflows and role portals | Complete; Draft PR #17 |
+| 24 | Identity and recovery | Complete; Draft PR #18 |
+| 25 | Integrations and notification outbox | Complete technical foundation; Draft PR #19 |
+| 26 | Operations and recovery | Complete synthetic CI/runbooks; Draft PR #20 |
+| 27 | Production templates and legal/owner decision gate | Complete technical gate; Draft PR #21 |
+| 28 | Final acceptance and controlled launch preparation | In progress; Draft umbrella PR #22 |
 
-- Нет production backend, общей БД, Auth, серверной авторизации, family/trainer access isolation или межустройственной синхронизации.
-- Public workspace и role preview являются открытой демонстрацией; нельзя вводить реальные записи/ПД.
-- Lead API endpoint не создан/не проверен; нет серверного anti-spam/rate limiting.
-- Import backup не выполняет полную schema/version validation.
-- Clean URLs, sitemap/canonical/structured data, crawler crawlability и Lighthouse не реализованы/не проверены; privacy/offer остаются draft без SPA routes. Hash-route metadata binding реализован.
-- Внешний image CDN и видео embeds не проверены на доступность в браузере.
-- Страницы продолжают содержать контакты/расписание/параметры старого сайта, требующие OWNER confirmation.
-- Фактический GitHub Pages Settings, deployment run и целевой URL не проверены.
-- Нет browser E2E, полного accessibility/security, import/export fault-injection или responsive visual QA.
+## Final acceptance requirements
 
-## Критерий продолжения
+1. Static/site CI on the exact Pass28 candidate SHA.
+2. Backend/RLS CI including migrations, unit tests, PostgreSQL integration and synthetic restore drill.
+3. Browser/mobile/accessibility QA on the integrated candidate.
+4. Review diff for secrets, personal data, unsafe defaults and accidental public intake.
+5. Confirm runtime remains demo and main/Pages remain unchanged.
+6. Record remaining owner/legal/provider decisions.
+7. End with a clear GO/NO-GO decision; successful CI does not authorize production deployment.
 
-Pass 1 и Pass 2 завершены. Следующий этап — Pass 3: backend/Auth/инфраструктура. Не переписывать MVP. Pass 5 нового цикла остаётся обязательным финальным QA, а не smoke-test.
+## Repository hygiene
 
-
-## Pass 2 data status
-
-Десять общих BD → s dataset files синхронизированы на BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97. Source commit и Git blob SHA каждой записи находятся в data/seed-manifest.json. npm run check включает drift verifier. Public CI не подключается к private BD и подтверждает approved snapshot, не latest live BD.
-
-
-## Pass 2 — completed
-
-Branch application/data HEAD: eab3fa59c4e6019df29d77348ed129b4cfba3444.
-- Push CI success: https://github.com/voinsvetaru/s/actions/runs/48694140503
-- Pull request CI success: https://github.com/voinsvetaru/s/actions/runs/48694146482
-- Ten shared seed files and manifest synced from BD commit ed00cc51c2c49955dc8781f7f4facd74bcf9ba97.
-- Added deterministic sync-seed CLI and CI snapshot drift check.
-- Added 12 current SPA SEO hash route bindings and master route record; dynamic page metadata uses SEO registry.
-- P1 public program cards are limited to approved records; P2 price table labelled as a legacy snapshot.
-- Clean URLs, sitemap/canonical, backend, real Auth, browser E2E, Lighthouse and production deployment remain unverified/not implemented.
+Never commit API keys, passwords, tokens, private account identifiers, actual pupil/child/family/client personal data or internal financial records. Use synthetic fixtures only. Keep provider, budget, legal and content decisions as TODO-OWNER until explicitly approved.
