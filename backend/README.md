@@ -284,3 +284,17 @@ The authenticated API no longer treats the caller-writable `app.user_id` GUC as 
 - Never expose `DATABASE_URL`, `MIGRATION_DATABASE_URL`, or `IDENTITY_CONTEXT_HMAC_KEY` to browsers, public artifacts, or untrusted agents.
 - CI provisions a deterministic test-only key in an ephemeral PostgreSQL instance. That value is not a production secret.
 - Pass 20 does not provision a production key, connect to production databases, merge this PR, or deploy the application.
+
+
+## Pass 21 — production-readiness hardening (audit stage)
+
+The application now fails startup unless the database pools authenticate with the intended login and effective roles:
+- `DATABASE_URL` must be `school_runtime`.
+- `AUTH_DATABASE_URL` must be `school_auth`.
+- The migration/operator identity `school_owner` must never be used by the HTTP API.
+
+`GET /readyz` verifies the live runtime pool role and returns 503 if the role is wrong. This is important because `school_owner` has explicit operator maintenance policies and must not be substituted for the restricted runtime identity.
+
+The API also adds anti-framing, Referrer-Policy and Permissions-Policy response headers. HSTS is emitted only when `NODE_ENV=production`; the production reverse proxy must terminate HTTPS correctly.
+
+These changes are defensive startup/runtime checks, not a production deployment. Production secret-manager integration, backup/restore, external rate-limit storage, TLS/reverse-proxy deployment, monitoring, dependency lockfile and provider setup remain open. See `docs/PASS-21-PRODUCTION-READINESS.md`.

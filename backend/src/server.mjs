@@ -17,6 +17,18 @@ class ApiError extends Error {
   }
 }
 
+export async function assertDatabaseLoginRole(pool, expectedRole, label) {
+  if (!pool || typeof pool.query !== "function") throw new Error(label + " database pool is required.");
+  const result = await pool.query(
+    "SELECT session_user AS login_role, current_user AS effective_role"
+  );
+  const row = result.rows?.[0];
+  if (!row || row.login_role !== expectedRole || row.effective_role !== expectedRole) {
+    throw new Error(label + " must authenticate and remain as " + expectedRole + ".");
+  }
+  return true;
+}
+
 function allowedOrigin(origin, origins) {
   return !origin || origins.includes(origin);
 }
@@ -107,6 +119,12 @@ export async function buildApp({
   app.addHook("onSend", async (request, reply, payload) => {
     reply.header("X-Request-Id", request.id);
     reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("X-Frame-Options", "DENY");
+    reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (config.nodeEnv === "production") {
+      reply.header("Strict-Transport-Security", "max-age=31536000");
+    }
     reply.header("Cache-Control", "no-store");
     return payload;
   });
@@ -141,8 +159,8 @@ export async function buildApp({
   app.get("/healthz", async () => ({ ok: true }));
   app.get("/readyz", async (_request, reply) => {
     try {
-      await dbPool.query("SELECT 1");
-      return { ok: true, database: "ready" };
+      await assertDatabaseLoginRole(dbPool, "school_runtime", "DATABASE_URL");
+      return { ok: true, database: "ready", database_role: "school_runtime" };
     } catch {
       return reply.code(503).send({ ok: false, database: "unavailable" });
     }
@@ -331,15 +349,23 @@ async function start() {
   assertProductionConfig();
   const dbPool = createPool(config.databaseUrl);
   const { auth, authPool } = await import("./auth.mjs");
-  const app = await buildApp({ dbPool, authInstance: auth, trustedOrigins: config.trustedOrigins, logger: true });
-  app.addHook("onClose", async () => {
-    await dbPool.end();
-    await authPool.end();
-  });
+  let app;
   try {
+    // The migration/operator role has broad maintenance policies. Fail startup if
+    // either application pool is accidentally wired to the wrong database identity.
+    await assertDatabaseLoginRole(dbPool, "school_runtime", "DATABASE_URL");
+    await assertDatabaseLoginRole(authPool, "school_auth", "AUTH_DATABASE_URL");
+    app = await buildApp({ dbPool, authInstance: auth, trustedOrigins: config.trustedOrigins, logger: true });
+    app.addHook("onClose", async () => {
+      await dbPool.end();
+      await authPool.end();
+    });
     await app.listen({ host: config.host, port: config.port });
   } catch (error) {
-    await app.close();
+    if (app) await app.close();
+    else {
+      await Promise.allSettled([dbPool.end(), authPool.end()]);
+    }
     process.exitCode = 1;
     throw error;
   }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildApp } from "../src/server.mjs";
+import { assertDatabaseLoginRole, buildApp } from "../src/server.mjs";
 
 function fakePool({ roles = [], rows = [] } = {}) {
   const calls = [];
@@ -237,5 +237,36 @@ test("health responses include no-store and nosniff security headers", async () 
   assert.equal(response.headers["cache-control"], "no-store");
   assert.equal(response.headers["x-content-type-options"], "nosniff");
   assert.ok(response.headers["x-request-id"]);
+  await app.close();
+});
+
+test("database identity guard accepts only the intended login and effective role", async () => {
+  const good = { async query() { return { rows: [{ login_role: "school_runtime", effective_role: "school_runtime" }] }; } };
+  assert.equal(await assertDatabaseLoginRole(good, "school_runtime", "DATABASE_URL"), true);
+
+  const wrongLogin = { async query() { return { rows: [{ login_role: "school_owner", effective_role: "school_owner" }] }; } };
+  await assert.rejects(assertDatabaseLoginRole(wrongLogin, "school_runtime", "DATABASE_URL"), /school_runtime/);
+
+  const changedRole = { async query() { return { rows: [{ login_role: "school_runtime", effective_role: "school_owner" }] }; } };
+  await assert.rejects(assertDatabaseLoginRole(changedRole, "school_runtime", "DATABASE_URL"), /school_runtime/);
+});
+
+test("readiness fails closed when the runtime database login role is wrong", async () => {
+  const pool = fakePool();
+  pool.query = async () => ({ rows: [{ login_role: "school_owner", effective_role: "school_owner" }] });
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/readyz" });
+  assert.equal(response.statusCode, 503);
+  assert.deepEqual(response.json(), { ok: false, database: "unavailable" });
+  await app.close();
+});
+
+test("security headers include anti-framing, referrer and permissions policies", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool, enableRateLimit: false });
+  const response = await app.inject({ method: "GET", url: "/healthz" });
+  assert.equal(response.headers["x-frame-options"], "DENY");
+  assert.equal(response.headers["referrer-policy"], "strict-origin-when-cross-origin");
+  assert.equal(response.headers["permissions-policy"], "camera=(), microphone=(), geolocation=()");
   await app.close();
 });
