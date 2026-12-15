@@ -455,6 +455,7 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
           starts_at: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
           ends_at: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
           location_label: { type: "string", maxLength: 120 },
+          capacity: { type: "integer", minimum: 1 },
           status: { type: "string", enum: ["scheduled", "cancelled", "completed"] }
         }
       }
@@ -471,10 +472,10 @@ export async function registerSchoolAccessRoutes(app, { dbPool, authInstance }) 
         throw new SchoolAccessError(400, "INVALID_SESSION_TIME", "Проверьте начало и окончание занятия.");
       }
       const result = await client.query(
-        "INSERT INTO school.group_sessions (group_id, starts_at, ends_at, location_label, status) " +
-        "VALUES ($1, $2, $3, $4, COALESCE($5, 'scheduled')) " +
-        "RETURNING session_id, group_id, starts_at, ends_at, location_label, status",
-        [request.body.group_id, request.body.starts_at, request.body.ends_at, request.body.location_label || null, request.body.status || null]
+        "INSERT INTO school.group_sessions (group_id, starts_at, ends_at, location_label, capacity, status) " +
+        "VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'scheduled')) " +
+        "RETURNING session_id, group_id, starts_at, ends_at, location_label, capacity, status",
+        [request.body.group_id, request.body.starts_at, request.body.ends_at, request.body.location_label || null, request.body.capacity ?? null, request.body.status || null]
       );
       const item = result.rows[0];
       await appendSchoolAdminAudit(client, identity, "school.group_session.created", "group_session", item.session_id, request.id);
