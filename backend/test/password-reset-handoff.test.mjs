@@ -66,7 +66,7 @@ test("authorized operator creates a one-time reset handoff and audit without sto
   });
   assert.equal(result.issued, true);
   assert.equal(result.userId, "synthetic-target-123456");
-  assert.equal(result.resetUrl, "https://auth.example.invalid/reset?token=synthetic-secret");
+  assert.equal(result.resetUrl, "https://voinsvetaru.github.io/s/reset-password.html?token=synthetic-secret");
   assert.deepEqual(h.authCalls[0].body, {
     email: "synthetic@example.invalid",
     redirectTo: "https://voinsvetaru.github.io/s/reset-password.html"
