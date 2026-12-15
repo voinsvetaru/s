@@ -20,7 +20,11 @@ const validProductionEnv = {
   AUTH_DATABASE_URL: "postgres://school_auth:synthetic@127.0.0.1:5432/school",
   BETTER_AUTH_URL: "https://api.school.example",
   BETTER_AUTH_SECRET: "a".repeat(64),
-  TRUSTED_ORIGINS: "https://api.school.example,https://school.example"
+  TRUSTED_ORIGINS: "https://api.school.example,https://school.example",
+  DATA_RESIDENCY_REGION: "ru",
+  PUBLIC_LEAD_INTAKE_ENABLED: "false",
+  PUBLIC_LEAD_CONSENT_VERSION: "",
+  PUBLIC_LEAD_INTAKE_APPROVAL_REF: ""
 };
 
 function runConfig(overrides = {}) {
@@ -119,4 +123,30 @@ test("production config rejects a Better Auth base URL that contains a path", ()
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /BETTER_AUTH_URL must be an exact origin/);
+});
+
+test("production config requires verified Russian data residency declaration", () => {
+  const result = runConfig({ DATA_RESIDENCY_REGION: "eu" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /DATA_RESIDENCY_REGION must be verified as ru/);
+});
+
+test("production config rejects public lead intake without approved consent and owner reference", () => {
+  const result = runConfig({
+    PUBLIC_LEAD_INTAKE_ENABLED: "true",
+    PUBLIC_LEAD_CONSENT_VERSION: "consent-v1",
+    PUBLIC_LEAD_INTAKE_APPROVAL_REF: ""
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /PUBLIC_LEAD_INTAKE_APPROVAL_REF/);
+});
+
+test("production config accepts public lead intake only with consent version and approval reference", () => {
+  const result = runConfig({
+    PUBLIC_LEAD_INTAKE_ENABLED: "true",
+    PUBLIC_LEAD_CONSENT_VERSION: "consent-v1",
+    PUBLIC_LEAD_INTAKE_APPROVAL_REF: "OWNER-DECISION-2026-001"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /CONFIG_OK/);
 });
