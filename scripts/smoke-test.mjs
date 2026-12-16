@@ -10,7 +10,7 @@ const required = [
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
-  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/auth-operator.mjs", "backend/src/school-access-routes.mjs", "backend/src/lead-contract.mjs", "backend/src/config.mjs", "backend/src/db.mjs", "backend/src/migrate.mjs", "backend/db/init/001-local-roles.sql", "backend/db/migrations/001-school-leads-and-access.sql", "backend/db/migrations/002-dedicated-operator-rls.sql", "backend/db/migrations/003-family-pupil-group-rls.sql", "backend/db/migrations/004-provisioning-uniqueness.sql", "backend/db/migrations/005-trainer-attendance-audit.sql", "backend/db/migrations/006-student-identity-unique.sql", "backend/db/migrations/007-trainer-attendance-insert.sql", "backend/db/migrations/008-admin-school-create.sql", "backend/db/migrations/009-admin-school-update.sql", "backend/db/migrations/010-admin-account-relationships.sql", "backend/db/migrations/019-auth-context-security-definer.sql", "backend/scripts/provision-school-user.mjs", "backend/test/provision-user.test.mjs", "backend/test/provision-user-postgres.test.mjs", "backend/test/admin-school-crud-postgres.test.mjs", "backend/test/admin-timezone.test.mjs", "backend/test/auth-session-postgres.test.mjs", "backend/test/school-access-routes.test.mjs", "backend/test/postgres-rls.test.mjs", "backend/test/family-group-rls.test.mjs", ".github/workflows/backend-ci.yml",
+  "data/media-assets.json", "data/seed-manifest.json", "backend/package.json", "backend/package-lock.json", "backend/src/server.mjs", "backend/src/auth.mjs", "backend/src/auth-operator.mjs", "backend/src/school-access-routes.mjs", "backend/src/lead-contract.mjs", "backend/src/config.mjs", "backend/src/db.mjs", "backend/src/migrate.mjs", "backend/db/init/001-local-roles.sql", "backend/db/migrations/001-school-leads-and-access.sql", "backend/db/migrations/002-dedicated-operator-rls.sql", "backend/db/migrations/003-family-pupil-group-rls.sql", "backend/db/migrations/004-provisioning-uniqueness.sql", "backend/db/migrations/005-trainer-attendance-audit.sql", "backend/db/migrations/006-student-identity-unique.sql", "backend/db/migrations/007-trainer-attendance-insert.sql", "backend/db/migrations/008-admin-school-create.sql", "backend/db/migrations/009-admin-school-update.sql", "backend/db/migrations/010-admin-account-relationships.sql", "backend/db/migrations/019-auth-context-security-definer.sql", "backend/scripts/provision-school-user.mjs", "backend/test/provision-user.test.mjs", "backend/test/provision-user-postgres.test.mjs", "backend/test/admin-school-crud-postgres.test.mjs", "backend/test/admin-timezone.test.mjs", "backend/test/auth-session-postgres.test.mjs", "backend/test/school-access-routes.test.mjs", "backend/test/postgres-rls.test.mjs", "backend/test/family-group-rls.test.mjs", ".github/workflows/backend-ci.yml",
   "assets/media-gallery.json", "package.json"
 ];
 for (const path of required) assert.ok(existsSync(new URL(path, root)), "Missing file: " + path);
@@ -25,6 +25,18 @@ const content = readJson("data/content-plan.json");
 const events = readJson("data/analytics-event-catalog.json");
 const mediaAssets = readJson("data/media-assets.json");
 const seedManifest = readJson("data/seed-manifest.json");
+const backendPackage = readJson("backend/package.json");
+const backendLock = readJson("backend/package-lock.json");
+assert.equal(backendLock.name, backendPackage.name, "Backend lockfile name must match package.json");
+assert.equal(backendLock.version, backendPackage.version, "Backend lockfile version must match package.json");
+assert.equal(backendLock.lockfileVersion, 3, "Backend lockfile must use npm lockfile v3");
+assert.deepEqual(backendLock.packages[""].dependencies, backendPackage.dependencies, "Backend runtime dependencies must match lockfile root metadata");
+assert.deepEqual(backendLock.packages[""].devDependencies, backendPackage.devDependencies, "Backend dev dependencies must match lockfile root metadata");
+assert.ok(readText("backend/Dockerfile").includes("npm ci --omit=dev"), "Production API image must install locked production dependencies");
+assert.ok(readText("backend/Dockerfile").includes("node:26-bookworm-slim@sha256:"), "Production API base image must be pinned by digest");
+assert.ok(readText("backend/docker-compose.staging.yml").includes("postgres:17-alpine@sha256:"), "Staging PostgreSQL image must be pinned by digest");
+assert.ok(readText(".github/workflows/backend-ci.yml").includes("npm --prefix backend ci"), "Backend CI must use npm ci");
+assert.ok(readText(".github/workflows/backend-ci.yml").includes("postgres:17-alpine@sha256:"), "CI PostgreSQL image must be pinned by digest");
 
 assert.equal(products.length, 5, "Expected five products");
 assert.deepEqual(products.map(row => row.product_id).sort(), ["P1","P2","P3","P4","P5"]);
