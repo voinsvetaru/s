@@ -6,7 +6,7 @@ const readText = path => readFileSync(new URL(path, root), "utf8");
 const readJson = path => JSON.parse(readText(path));
 
 const required = [
-  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/js/server-workspace.js", "assets/css/server-workspace.css", "assets/favicon.svg",
+  "index.html", "robots.txt", "sitemap.xml", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/js/server-workspace.js", "assets/css/server-workspace.css", "assets/favicon.svg",
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
