@@ -6,10 +6,11 @@
     "h1": "Школа ушу «Воин Света»",
     "title": "Школа ушу «Воин Света» — Солнечногорск",
     "description": "Традиционное ушу и кунг-фу для детей и взрослых. Бесплатная пробная тренировка.",
-    "index_status": "draft",
-    "content_status": "owner_review",
+    "index_status": "index",
+    "content_status": "published",
     "primary_keyword": "ушу Солнечногорск",
-    "hash_route": "#/home"
+    "hash_route": "#/home",
+    "notes": "Owner authorized public indexing. Only the canonical homepage is indexable in Pass46; all other routes remain draft/noindex until individually verified and published."
   },
   {
     "page_id": "about",

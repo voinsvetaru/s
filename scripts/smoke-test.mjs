@@ -6,7 +6,7 @@ const readText = path => readFileSync(new URL(path, root), "utf8");
 const readJson = path => JSON.parse(readText(path));
 
 const required = [
-  "index.html", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/js/server-workspace.js", "assets/css/server-workspace.css", "assets/favicon.svg",
+  "index.html", "robots.txt", "sitemap.xml", "assets/css/site.css", "assets/css/workspace.css", "assets/js/app.js", "assets/js/data-adapter.js", "assets/js/runtime-config.js", "assets/js/server-workspace.js", "assets/css/server-workspace.css", "assets/favicon.svg",
   "data/products.json", "data/pricing-options.json", "data/schedule-groups.json", "data/bookings.json",
   "data/trainers.json", "data/faq.json", "data/training-programs.json",
   "data/seo-pages.json", "data/content-plan.json", "data/analytics-event-catalog.json",
@@ -95,6 +95,10 @@ assert.ok(app.indexOf("...structuredClone(defaults)") < app.indexOf("bookings: s
 
 assert.match(html, /<html lang="ru">/);
 assert.match(html, /name="description"/);
+assert.match(html, /name="robots" content="index,follow"/);
+assert.match(html, /rel="canonical" href="https:\/\/voinsvetaru\.github\.io\/s\//);
+assert.ok(seo.some(page => page.page_id === "home" && page.index_status === "index" && page.content_status === "published"), "Owner-approved homepage must be indexable");
+assert.ok(seo.filter(page => page.page_id !== "home").every(page => page.index_status !== "index" || page.content_status !== "published"), "Other routes must remain non-indexable until individually approved");
 assert.match(html, /assets\/js\/runtime-config.js/);
 assert.match(html, /assets\/js\/app.js/);
 

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://voinsvetaru.github.io/s/sitemap.xml
