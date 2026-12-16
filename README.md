@@ -1,6 +1,6 @@
-> **CURRENT RELEASE OVERLAY — Pass35 / 16.12.2026.** The published static demo site is https://voinsvetaru.github.io/s/; repository `main` HEAD `147e10c7dbc4a60d7655ab387d612dda736f1dbe` (site PR #23). Pages deployment #49698423624 and post-merge site check #49698423652: SUCCESS.
+> **CURRENT RELEASE OVERLAY — Pass35 / 16.12.2026.** The published static demo site is https://voinsvetaru.github.io/s/; repository `main` remains the deployed static release. Pages deployment and post-merge site verification succeeded; see the current deployment history in GitHub Actions.
 >
-> Website documentation PR #24 is OPEN/DRAFT, README-only, exact HEAD `fcfc10c843403326d72276d3717d4941cf927d77`, 3 commits ahead / 0 behind; Static/Site #49708574367 and Browser/Mobile/Accessibility #49708574406 both SUCCESS. The earlier Pass34 overlay refs `588a950...` and run IDs #49708145710/#49708145606 are superseded historical checkpoints.
+> Website documentation PR #24 is OPEN / DRAFT and changes README.md only. Its exact branch HEAD, ahead count and CI run IDs are dynamic; consult the live PR and exact-HEAD Actions results before any action. The PR description carries the latest verified checkpoint. Earlier Pass34 SHA/run references below are historical only and must not be treated as current.
 >
 > Runtime remains `demo`; public lead intake is disabled; prices and timetable are not owner-approved; `noindex,nofollow` remains enabled. No production backend, CRM, real accounts, personal-data collection, paid resources or external delivery have been activated. No production readiness or legal approval is implied by CI.
 >
