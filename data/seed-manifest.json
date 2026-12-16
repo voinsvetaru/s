@@ -3,7 +3,7 @@
   "source": {
     "repository": "voinsvetaru/BD",
     "branch": "pass-3-data-models-2026-12-10",
-    "commit": "ed00cc51c2c49955dc8781f7f4facd74bcf9ba97"
+    "commit": "4d1afea0fe8e16bb5d5104ea2785c32093586a1d"
   },
   "files": [
     {
@@ -24,15 +24,15 @@
     },
     {
       "path": "data/pricing-options.json",
-      "git_blob_sha": "fa84ef41aeb77717c8dcf2617d0c0a5a89d48652"
+      "git_blob_sha": "fb1d50fa441c84daa663f53ff991682bc62987ee"
     },
     {
       "path": "data/products.json",
-      "git_blob_sha": "8379f6ec44c9c949be83588b8d7a2cb083e03d84"
+      "git_blob_sha": "7ddcd8aa624f15f24b65df608930427df5f5ec17"
     },
     {
       "path": "data/schedule-groups.json",
-      "git_blob_sha": "4e0410fcea0b849b24f2a1d9d965aa382083158d"
+      "git_blob_sha": "b085911b96181a327a7042281e114b6d3e2f4f18"
     },
     {
       "path": "data/seo-pages.json",
