@@ -1,3 +1,7 @@
+> **PASS43 CURRENT CONTENT STATUS — 16.12.2026.** Site PR #24 is merged. P1 prices (4,500 RUB/month for each of three directions), membership composition, two venues and general timetable are owner-confirmed and included in merged main. Exact group ages/levels, lesson duration/end time and monthly visit count remain unspecified. P2 pricing/terms still need receiving-school confirmation; P3 2027 is planning only; P4/P5 development only. Runtime remains DEMO; public intake disabled; API base empty; noindex,nofollow. No production backend, CRM or real-data intake is active. This block supersedes historical Pass40/Pass34 statements below that the P1 prices, timetable or Site PR #24 were unapproved/open.
+
+---
+
 > **OWNER DECISIONS — Pass42 / 16.12.2026.** Владелец подтвердил принадлежность двух телефонных номеров и e-mail главному тренеру/владельцу школы; подтвердил текущие P1 цены, состав, расписание и площадки. P1 seed обновлён: три текущих направления по 4 500 ₽/месяц; две площадки и общее расписание отмечены confirmed. Не добавлялись неизвестные продолжительность занятия, возраст/уровень каждой группы или время окончания.
 >
 > **Site PR #24 scope расширен:** кроме README и content-status, обновлены P1 data/products.json, data/pricing-options.json, data/schedule-groups.json и assets/js/app.js. Все изменения остаются в PR branch до merge. P2 price table остаётся архивной до письменного подтверждения принимающей школы; P3 2027 — approved for planning only; P4/P5 — approved for development only. No public order/payment/intake was enabled.
