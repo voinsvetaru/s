@@ -65,6 +65,9 @@ assert.ok(app.includes('state.trainingPrograms.filter(p => p.product_id === "P1"
 assert.ok(app.includes("АРХИВНЫЙ ПРАЙС ПРЕЖНЕЙ ВЕРСИИ САЙТА"), "P2 legacy price disclaimer must be present");
 assert.ok(app.includes('page.hash_route === "#/" + route'), "SEO registry must map SPA routes");
 assert.ok(app.includes('setMetaTag("name", "robots"'), "SEO route logic must update robots meta");
+assert.ok(app.includes("function setCanonicalUrl(url)"), "SEO route logic must manage canonical URLs on every SPA navigation");
+assert.ok(app.includes('setCanonicalUrl(isIndexable && route === "home" ? "https://voinsvetaru.github.io/s/" : null)'), "Only the approved homepage may restore the canonical URL");
+assert.ok(app.includes("setCanonicalUrl(null);"), "Private and non-indexable routes must remove canonical URLs");
 
 const html = readText("index.html");
 
