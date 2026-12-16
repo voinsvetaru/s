@@ -1,3 +1,12 @@
+> **OWNER DECISIONS — Pass42 / 16.12.2026.** Владелец подтвердил принадлежность двух телефонных номеров и e-mail главному тренеру/владельцу школы; подтвердил текущие P1 цены, состав, расписание и площадки. P1 seed обновлён: три текущих направления по 4 500 ₽/месяц; две площадки и общее расписание отмечены confirmed. Не добавлялись неизвестные продолжительность занятия, возраст/уровень каждой группы или время окончания.
+>
+> **Site PR #24 scope расширен:** кроме README и content-status, обновлены P1 data/products.json, data/pricing-options.json, data/schedule-groups.json и assets/js/app.js. Все изменения остаются в PR branch до merge. P2 price table остаётся архивной до письменного подтверждения принимающей школы; P3 2027 — approved for planning only; P4/P5 — approved for development only. No public order/payment/intake was enabled.
+>
+> Deployed main remains 147e10c7dbc4a60d7655ab387d612dda736f1dbe until PR #24 is merged and Pages deploy succeeds. Runtime remains demo, API base empty, public intake disabled, noindex,nofollow. No production provisioning or SEO indexing approval is implied.
+>
+> ---
+
+
 > **АКТУАЛЬНЫЙ RELEASE / CONTENT OVERLAY — Pass40 / 16.12.2026.**
 > Публичный сайт: https://voinsvetaru.github.io/s/ ; deployed `main` HEAD `147e10c7dbc4a60d7655ab387d612dda736f1dbe`. GitHub Pages deploy #49698423624 и post-merge check #49698423652 ранее завершились SUCCESS. Runtime остаётся `demo`, `apiBaseUrl=""`, `publicLeadIntakeEnabled=false`; `index.html` задаёт `noindex,nofollow`. Это статический публичный demo, не production CRM.
 >
