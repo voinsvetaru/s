@@ -179,7 +179,7 @@ test("public lead intake applies a five-attempt per ten-minute rate limit", asyn
   }
   assert.deepEqual(responses.slice(0, 5).map((response) => response.statusCode), [503, 503, 503, 503, 503]);
   assert.equal(responses[5].statusCode, 429);
-  assert.equal(responses[5].json().statusCode, 429);
+  assert.match(JSON.stringify(responses[5].json()), /rate limit|too many requests/i);
   assert.equal(pool.connectCount, 0);
   await app.close();
 });
