@@ -214,6 +214,23 @@ try {
     if (["home", "classes", "contacts"].includes(route)) await audit(desktop, "desktop/" + route);
   }
 
+  await desktop.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
+  const homeText = await desktop.locator("#app").innerText();
+  assert.match(homeText, /Стоимость уточняется/i, "Home must not publish P1 prices requiring owner confirmation");
+  assert.doesNotMatch(homeText, /4\\s?500\\s?₽/i, "Unapproved P1 price must not appear on home");
+
+  await desktop.goto(baseUrl + "/#/classes", { waitUntil: "domcontentloaded" });
+  const classesText = await desktop.locator("#app").innerText();
+  assert.match(classesText, /Стоимость уточняется/i, "Classes page must not publish unapproved P1 prices");
+  assert.doesNotMatch(classesText, /4\\s?500\\s?₽/i, "Unapproved P1 price must not appear on classes");
+  assert.match(classesText, /Площадка и время уточняются/i, "Classes page must show a neutral schedule status");
+  assert.doesNotMatch(classesText, /Рекинцо|Сургутский проезд|15:00|17:00/i, "Unconfirmed venue and schedule details must not appear publicly");
+
+  await desktop.goto(baseUrl + "/#/schedule", { waitUntil: "domcontentloaded" });
+  const scheduleText = await desktop.locator("#app").innerText();
+  assert.match(scheduleText, /Площадка и время уточняются/i, "Schedule page must show a neutral status until owner confirmation");
+  assert.doesNotMatch(scheduleText, /Рекинцо|Сургутский проезд|15:00|17:00/i, "Unconfirmed address and schedule details must be hidden");
+
   await desktop.goto(baseUrl + "/#/china", { waitUntil: "domcontentloaded" });
   const chinaText = await desktop.locator("#app").innerText();
   assert.match(chinaText, /исторический снимок|прежней версии сайта/i, "China prices must be clearly historical");
