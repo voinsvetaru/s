@@ -83,7 +83,7 @@ const masterStart = app.indexOf("function renderMaster()");
 assert.ok(homeStart >= 0 && masterStart > homeStart, "Home renderer must exist");
 const homeRenderer = app.slice(homeStart, masterStart);
 assert.ok(homeRenderer.includes('productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg")'), "Home duilian card must reference the verified source image");
-assert.ok(homeRenderer.includes("Исторические суммы не показываются как действующая стоимость до подтверждения владельцем"), "Home page must not publish unapproved P1 prices");
+assert.ok(homeRenderer.includes("Владелец подтвердил стоимость месячного абонемента — 4 500 ₽ за каждое из трёх направлений."), "Home page must reflect owner-confirmed P1 pricing");
 assert.ok(app.includes("owner_confirmation_required === false"), "P1 prices must render only after explicit owner confirmation");
 assert.ok(app.includes("function renderPublicScheduleCards") && app.includes('group.status === "confirmed" && group.owner_confirmation_required === false'), "Public schedule details must render only after confirmation");
 assert.ok(app.includes("Площадка и время уточняются"), "Unconfirmed schedule must show a neutral confirmation message");
