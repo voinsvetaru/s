@@ -1,3 +1,9 @@
+> **RELEASE UPDATE — 16.12.2026.** The static demo site is publicly deployed at https://voinsvetaru.github.io/s/ from `main` HEAD `9adc1c7acd69403e7203a00d2515c8e1dc079cb4`. Pages deploy #49692841287 (attempt 2) and post-merge site check #49692841311 are SUCCESS. Runtime remains demo; public lead intake and real data collection are disabled. The original document below is a content audit dated 12.12.2026; old statements that no deployment or merge occurred are historical.
+>
+> **P1 price/schedule clarification — 16.12.2026:** the deployed main currently displays old-source P1 amounts and schedule records with explicit caveats, but those values are not owner-approved. The current follow-up branch `fix/unconfirmed-pricing-schedule-visibility-2026-12-16` changes public rendering so P1 prices appear only when `owner_confirmation_required=false`, and schedule details appear only when status is `confirmed` and `owner_confirmation_required=false`. Until that PR is merged, the live site has not yet received this additional guard.
+>
+> ---
+>
 # Product content status — Pass 7
 
 Date: 2026-12-12  
