@@ -217,12 +217,12 @@ try {
   await desktop.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
   const homeText = await desktop.locator("#app").innerText();
   assert.match(homeText, /Стоимость уточняется/i, "Home must not publish P1 prices requiring owner confirmation");
-  assert.doesNotMatch(homeText, /4\\s?500\\s?₽/i, "Unapproved P1 price must not appear on home");
+  assert.doesNotMatch(homeText, /4\s?500\s?₽/i, "Unapproved P1 price must not appear on home");
 
   await desktop.goto(baseUrl + "/#/classes", { waitUntil: "domcontentloaded" });
   const classesText = await desktop.locator("#app").innerText();
   assert.match(classesText, /Стоимость уточняется/i, "Classes page must not publish unapproved P1 prices");
-  assert.doesNotMatch(classesText, /4\\s?500\\s?₽/i, "Unapproved P1 price must not appear on classes");
+  assert.doesNotMatch(classesText, /4\s?500\s?₽/i, "Unapproved P1 price must not appear on classes");
   assert.match(classesText, /Площадка и время уточняются/i, "Classes page must show a neutral schedule status");
   assert.doesNotMatch(classesText, /Рекинцо|Сургутский проезд|15:00|17:00/i, "Unconfirmed venue and schedule details must not appear publicly");
 
