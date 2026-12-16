@@ -12,10 +12,10 @@
       "Пятница"
     ],
     "start_time": "15:00",
-    "status": "needs_confirmation",
+    "status": "confirmed",
     "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
-    "owner_confirmation_required": true,
-    "notes": "Исходный текст указывает «вторник - пятница с 15.00», но не раскрывает отдельные группы, дни и точное время каждого занятия.",
+    "owner_confirmation_required": false,
+    "notes": "Владелец подтвердил текущую площадку и общее расписание. Конкретные группы, продолжительность занятия и время окончания в этой записи не указаны.",
     "timezone": "Europe/Moscow"
   },
   {
@@ -29,10 +29,10 @@
       "Четверг"
     ],
     "start_time": "17:00",
-    "status": "needs_confirmation",
+    "status": "confirmed",
     "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
-    "owner_confirmation_required": true,
-    "notes": "В базе адрес указан как д. Голубое, хотя заголовок раздела на старом сайте — «Зеленоград». Перед публикацией подтвердить точную географию и доступность площадки.",
+    "owner_confirmation_required": false,
+    "notes": "Владелец подтвердил площадку в д. Голубое и общее расписание. Конкретные группы, продолжительность занятия и время окончания в этой записи не указаны.",
     "timezone": "Europe/Moscow"
   }
 ]

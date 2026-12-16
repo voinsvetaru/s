@@ -8,7 +8,7 @@
     "billing_period": "per_month",
     "status": "current_site",
     "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
-    "owner_confirmation_required": true
+    "owner_confirmation_required": false
   },
   {
     "price_id": "p1-unarmed-monthly-current",
@@ -19,7 +19,7 @@
     "billing_period": "per_month",
     "status": "current_site",
     "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
-    "owner_confirmation_required": true
+    "owner_confirmation_required": false
   },
   {
     "price_id": "p1-duilian-monthly-current",
@@ -30,7 +30,7 @@
     "billing_period": "per_month",
     "status": "current_site",
     "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
-    "owner_confirmation_required": true
+    "owner_confirmation_required": false
   },
   {
     "price_id": "p1-start-proposed",

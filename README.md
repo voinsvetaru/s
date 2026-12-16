@@ -1,17 +1,36 @@
+> **OWNER DECISIONS — Pass42 / 16.12.2026.** Владелец подтвердил принадлежность двух телефонных номеров и e-mail главному тренеру/владельцу школы; подтвердил текущие P1 цены, состав, расписание и площадки. P1 seed обновлён: три текущих направления по 4 500 ₽/месяц; две площадки и общее расписание отмечены confirmed. Не добавлялись неизвестные продолжительность занятия, возраст/уровень каждой группы или время окончания.
+>
+> **Site PR #24 scope расширен:** кроме README и content-status, обновлены P1 data/products.json, data/pricing-options.json, data/schedule-groups.json и assets/js/app.js. Все изменения остаются в PR branch до merge. P2 price table остаётся архивной до письменного подтверждения принимающей школы; P3 2027 — approved for planning only; P4/P5 — approved for development only. No public order/payment/intake was enabled.
+>
+> Deployed main remains 147e10c7dbc4a60d7655ab387d612dda736f1dbe until PR #24 is merged and Pages deploy succeeds. Runtime remains demo, API base empty, public intake disabled, noindex,nofollow. No production provisioning or SEO indexing approval is implied.
+>
+> ---
+
+
+> **CURRENT RELEASE OVERLAY — Pass35 / 16.12.2026.** The published static demo site is https://voinsvetaru.github.io/s/; repository `main` remains the deployed static release. Pages deployment and post-merge site verification succeeded; see the current deployment history in GitHub Actions.
+>
+> Website documentation PR #24 is OPEN / DRAFT and changes README.md only. Its exact branch HEAD, ahead count and CI run IDs are dynamic; consult the live PR and exact-HEAD Actions results before any action. The PR description carries the latest verified checkpoint. Earlier Pass34 SHA/run references below are historical only and must not be treated as current.
+>
+> Runtime remains `demo`; public lead intake is disabled; prices and timetable are not owner-approved; `noindex,nofollow` remains enabled. No production backend, CRM, real accounts, personal-data collection, paid resources or external delivery have been activated. No production readiness or legal approval is implied by CI.
+>
+> ---
+>
 # Школа ушу «Воин Света» — сайт и рабочее пространство
 
 Целевой адрес: https://voinsvetaru.github.io/s/  
 Репозиторий: https://github.com/voinsvetaru/s
 
-## Релиз 16.12.2026 — публичный статический demo-сайт опубликован
+## Релиз 16.12.2026 — публичный статический demo-сайт опубликован (актуализация Pass34)
 
 Кодовая база прошла Pass22–27: синтетический staging, основные серверные CRM/API-сценарии, role-scoped access/RLS, membership/booking/ledger lifecycle, восстановление доступа, notification outbox, операционные runbooks и production deployment templates. Exact-head CI Pass27 успешен:
 - Backend/RLS: https://github.com/voinsvetaru/s/actions/runs/49616484850
 - Static/Site: https://github.com/voinsvetaru/s/actions/runs/49616469239
 
-Website PR #22 («Pass 28: final integrated acceptance candidate») объединён в `main` 16.12.2026. Main HEAD: `9adc1c7acd69403e7203a00d2515c8e1dc079cb4`. GitHub Pages workflow #49692841287 (attempt 2): build SUCCESS и deploy SUCCESS; post-merge Check school site #49692841311: SUCCESS. Более ранние Pass PR #1–21 остаются историческими Draft/stacked PR; не объединять их независимо без проверки зависимостей.
+Website PR #22 («Pass 28: final integrated acceptance candidate») объединён в `main` 16.12.2026. Этот SHA — исторический checkpoint; он superseded последующим site PR #23. Текущий deployed `main` HEAD: `147e10c7dbc4a60d7655ab387d612dda736f1dbe`. GitHub Pages workflow #49698423624 и post-merge Check school site #49698423652: SUCCESS. Website documentation PR #24 остаётся OPEN/DRAFT, README-only, HEAD `38fa19b89ea4b9fb2ef302342c2367f14ff61af1`, 1 ahead / 0 behind; checks #49704036932 и #49704036987 SUCCESS.
 
 **Production backend не развёрнут.** Публичный статический сайт опубликован, но committed runtime config остаётся `mode: "demo"`, а public lead intake выключен. Не вводить реальные данные детей, семей, учеников или клиентов в demo workspace, GitHub issues, PR, тестовые fixtures или seed-файлы.
+
+**Pass34 release boundary:** committed runtime config `mode: demo`, `apiBaseUrl` empty, `publicLeadIntakeEnabled: false`; `index.html` has `noindex,nofollow`. No production backend, CRM, live forms, paid infrastructure or real personal-data intake is activated. Prices and timetable remain unapproved.
 
 ## Публичный сайт и контент
 
