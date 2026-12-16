@@ -245,3 +245,9 @@ assert.ok(runtimeConfig.includes('publicLeadConsentVersion: ""'), "No unapproved
 assert.ok(leadContract.includes('required: ["contact_name", "product_id", "consent_accepted", "consent_version"]'), "Lead contract must require explicit consent evidence");
 assert.ok(leadContract.includes("expectedConsentVersion") && leadContract.includes("landingPath"), "Lead contract must validate consent version and attribution path");
 assert.ok(leadMigration.includes("consent_at IS NOT NULL") && leadMigration.includes("consent_version IS NOT NULL"), "Database RLS must enforce consent evidence on public lead writes");
+
+assert.ok(app.includes("function setPrivateRouteMetadata()"), "Workspace routes must use an explicit private SEO policy");
+assert.ok(app.includes('setMetaTag("name", "robots", "noindex,nofollow")'), "Workspace routes must be noindex,nofollow");
+assert.ok(app.includes('document.head.querySelector(\'link[rel="canonical"]\')?.remove()'), "Workspace routes must not publish a localhost or public canonical URL");
+assert.ok(app.includes("if (workspaceRoute) setPrivateRouteMetadata();"), "All workspace entry modes must apply private SEO metadata");
+assert.ok(app.indexOf("...saved,") < app.indexOf("seoPages: structuredClone(seed.seoPages || [])"), "Local browser state must not override repository SEO publication state");
