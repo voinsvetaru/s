@@ -87,6 +87,10 @@ function setMetaTag(attribute, key, value) {
   }
   node.setAttribute("content", value);
 }
+function setPrivateRouteMetadata() {
+  setMetaTag("name", "robots", "noindex,nofollow");
+  document.head.querySelector('link[rel="canonical"]')?.remove();
+}
 const safeJson = value => JSON.stringify(value, null, 2);
 
 async function loadSeedData() {
@@ -119,6 +123,8 @@ function loadState() {
     contentPlan: structuredClone(seed.contentPlan || []),
     analyticsEvents: structuredClone(seed.analyticsEvents || []),
     ...saved,
+    // SEO publication state is repository-controlled; browser-local edits must never enable indexing.
+    seoPages: structuredClone(seed.seoPages || []),
     settings: { ...defaults.settings, ...(saved.settings || {}) }
   };
 }
@@ -1031,6 +1037,7 @@ async function submitLead(form) {
 function navigate() {
   const route = currentRoute();
   const workspaceRoute = route.startsWith("workspace/") ? route.split("/")[1] : route === "workspace" ? "dashboard" : null;
+  if (workspaceRoute) setPrivateRouteMetadata();
   if (workspaceRoute && dataAdapter.isServerMode) {
     mountServerWorkspace($("#app"), runtimeConfig);
     document.title = "Защищённое рабочее пространство — Воин Света";
