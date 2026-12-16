@@ -1,8 +1,9 @@
-> **CURRENT RELEASE OVERLAY — 16.12.2026.** The current published static demo site is at https://voinsvetaru.github.io/s/; repository `main` HEAD `147e10c7dbc4a60d7655ab387d612dda736f1dbe` (site PR #23). Pages deployment #49698423624 and post-merge site check #49698423652: SUCCESS. Browser/Mobile/Accessibility #49698156420 and Backend/RLS #49698156418: SUCCESS. Runtime remains `demo`; public lead intake is disabled; prices and timetable are not owner-approved; `noindex,nofollow` remains enabled. No production backend, CRM, real accounts, personal-data collection, paid resources or external delivery have been activated.
+> **CURRENT RELEASE OVERLAY — Pass34 / 16.12.2026.** The current published static demo site is at https://voinsvetaru.github.io/s/; repository `main` HEAD `147e10c7dbc4a60d7655ab387d612dda736f1dbe` (site PR #23). Pages deployment #49698423624 and post-merge site check #49698423652: SUCCESS. Website documentation PR #24 is OPEN/DRAFT, README-only, current HEAD `588a9501205e06405c094a7e08bb18075053fff9`, 2 commits / 2 ahead / 0 behind; Static/Site #49708145710 and Browser/Mobile/Accessibility #49708145606: SUCCESS. Runtime remains `demo`; public lead intake is disabled; prices and timetable are not owner-approved; `noindex,nofollow` remains enabled. No production backend, CRM, real accounts, personal-data collection, paid resources or external delivery have been activated.
 >
 > The release history below records the earlier first publication attempt and its SHA `9adc1c7...`; it is historical and superseded by site PR #23. Do not use the earlier SHA as current.
 >
 > ---
+>
 >
 # Школа ушу «Воин Света» — сайт и рабочее пространство
 
