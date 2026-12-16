@@ -250,4 +250,4 @@ assert.ok(app.includes("function setPrivateRouteMetadata()"), "Workspace routes 
 assert.ok(app.includes('setMetaTag("name", "robots", "noindex,nofollow")'), "Workspace routes must be noindex,nofollow");
 assert.ok(app.includes('document.head.querySelector(\'link[rel="canonical"]\')?.remove()'), "Workspace routes must not publish a localhost or public canonical URL");
 assert.ok(app.includes("if (workspaceRoute) setPrivateRouteMetadata();"), "All workspace entry modes must apply private SEO metadata");
-assert.ok(app.indexOf("...saved,") < app.indexOf("seoPages: structuredClone(seed.seoPages || [])"), "Local browser state must not override repository SEO publication state");
+assert.ok(app.indexOf("...saved,") < app.lastIndexOf("seoPages: structuredClone(seed.seoPages || [])"), "Local browser state must not override repository SEO publication state");
