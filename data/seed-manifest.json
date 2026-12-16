@@ -2,8 +2,8 @@
   "manifest_version": 1,
   "source": {
     "repository": "voinsvetaru/BD",
-    "branch": "pass-3-data-models-2026-12-10",
-    "commit": "4d1afea0fe8e16bb5d5104ea2785c32093586a1d"
+    "branch": "main",
+    "commit": "0fc07fe2cfe62ecca90d80b60f4f8cc18544ed36"
   },
   "files": [
     {
@@ -36,7 +36,7 @@
     },
     {
       "path": "data/seo-pages.json",
-      "git_blob_sha": "490f72597f961dfc90653a949ac2234f93d4a245"
+      "git_blob_sha": "5e5192c6f8bd9d0dc260a88a4d8dcb297d1cd84b"
     },
     {
       "path": "data/trainers.json",
