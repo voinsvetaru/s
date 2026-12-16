@@ -1,0 +1,314 @@
+[
+  {
+    "price_id": "p1-weapons-monthly-current",
+    "product_id": "P1",
+    "name": "Техника с оружием — месячный абонемент",
+    "amount": 4500,
+    "currency": "RUB",
+    "billing_period": "per_month",
+    "status": "current_site",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p1-unarmed-monthly-current",
+    "product_id": "P1",
+    "name": "Техника без оружия — месячный абонемент",
+    "amount": 4500,
+    "currency": "RUB",
+    "billing_period": "per_month",
+    "status": "current_site",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p1-duilian-monthly-current",
+    "product_id": "P1",
+    "name": "Дуйлянь — месячный абонемент",
+    "amount": 4500,
+    "currency": "RUB",
+    "billing_period": "per_month",
+    "status": "current_site",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p1-start-proposed",
+    "product_id": "P1",
+    "name": "Старт — 4 занятия (гипотеза)",
+    "amount": 4000,
+    "currency": "RUB",
+    "duration_days": 30,
+    "billing_period": "per_month",
+    "status": "proposed",
+    "included": [
+      "4 посещений — предложение для теста, не подтверждённый тариф."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p1-regular-proposed",
+    "product_id": "P1",
+    "name": "Регуляр — 8 занятий (гипотеза)",
+    "amount": 6500,
+    "currency": "RUB",
+    "duration_days": 30,
+    "billing_period": "per_month",
+    "status": "proposed",
+    "included": [
+      "8 посещений — предложение для теста, не подтверждённый тариф."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p1-intensive-proposed",
+    "product_id": "P1",
+    "name": "Интенсив — 12 занятий (гипотеза)",
+    "amount": 8000,
+    "currency": "RUB",
+    "duration_days": 30,
+    "billing_period": "per_month",
+    "status": "proposed",
+    "included": [
+      "12 посещений — предложение для теста, не подтверждённый тариф."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p1-single-proposed",
+    "product_id": "P1",
+    "name": "Разовое групповое занятие (гипотеза)",
+    "amount": 1000,
+    "currency": "RUB",
+    "billing_period": "per_session",
+    "status": "proposed",
+    "included": [
+      "1 посещений — предложение для теста, не подтверждённый тариф."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-5d-current",
+    "product_id": "P2",
+    "name": "Китай — 5 дней",
+    "amount": 1800,
+    "currency": "CNY",
+    "duration_days": 5,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-7d-current",
+    "product_id": "P2",
+    "name": "Китай — 7 дней",
+    "amount": 2400,
+    "currency": "CNY",
+    "duration_days": 7,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-14d-current",
+    "product_id": "P2",
+    "name": "Китай — 14 дней",
+    "amount": 3600,
+    "currency": "CNY",
+    "duration_days": 14,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-21d-current",
+    "product_id": "P2",
+    "name": "Китай — 21 день",
+    "amount": 5000,
+    "currency": "CNY",
+    "duration_days": 21,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-1m-current",
+    "product_id": "P2",
+    "name": "Китай — 1 месяц",
+    "amount": 6000,
+    "currency": "CNY",
+    "duration_days": 30,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-2m-current",
+    "product_id": "P2",
+    "name": "Китай — 2 месяца",
+    "amount": 12000,
+    "currency": "CNY",
+    "duration_days": 60,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-3m-current",
+    "product_id": "P2",
+    "name": "Китай — 3 месяца",
+    "amount": 16200,
+    "currency": "CNY",
+    "duration_days": 90,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-6m-current",
+    "product_id": "P2",
+    "name": "Китай — 6 месяцев",
+    "amount": 28800,
+    "currency": "CNY",
+    "duration_days": 180,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p2-10m-current",
+    "product_id": "P2",
+    "name": "Китай — 10 месяцев",
+    "amount": 36000,
+    "currency": "CNY",
+    "duration_days": 300,
+    "billing_period": "per_program",
+    "status": "current_site",
+    "included": [
+      "Тренировки",
+      "Трёхразовое питание",
+      "Спальное место",
+      "Wi-Fi — по сведениям действующего сайта; подтвердить на даты заезда."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p3-standard-2026-history",
+    "product_id": "P3",
+    "name": "Зарница 2026 — стандартное размещение (историческая цена)",
+    "amount": 35000,
+    "currency": "RUB",
+    "duration_days": 14,
+    "billing_period": "per_program",
+    "status": "historical",
+    "included": [
+      "Питание",
+      "Проживание",
+      "Программа — согласно странице Зарница 2026."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": false
+  },
+  {
+    "price_id": "p3-comfort-2026-history",
+    "product_id": "P3",
+    "name": "Зарница 2026 — номер с удобствами (историческая цена)",
+    "amount": 45000,
+    "currency": "RUB",
+    "duration_days": 14,
+    "billing_period": "per_program",
+    "status": "historical",
+    "included": [
+      "Питание",
+      "Проживание",
+      "Программа — согласно странице Зарница 2026."
+    ],
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+    "owner_confirmation_required": false
+  },
+  {
+    "price_id": "p3-standard-2027-proposed",
+    "product_id": "P3",
+    "name": "Зарница 2027 — Стандарт (ценовая гипотеза)",
+    "amount": 49900,
+    "currency": "RUB",
+    "duration_days": 14,
+    "billing_period": "per_program",
+    "status": "proposed",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/camp-2027.md",
+    "owner_confirmation_required": true
+  },
+  {
+    "price_id": "p3-comfort-2027-proposed",
+    "product_id": "P3",
+    "name": "Зарница 2027 — Комфорт (ценовая гипотеза)",
+    "amount": 59900,
+    "currency": "RUB",
+    "duration_days": 14,
+    "billing_period": "per_program",
+    "status": "proposed",
+    "source_ref": "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/camp-2027.md",
+    "owner_confirmation_required": true
+  }
+]

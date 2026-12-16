@@ -1,0 +1,128 @@
+name: Backend and RLS CI
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "assets/js/**"
+      - "index.html"
+      - "scripts/smoke-test.mjs"
+      - "package.json"
+  push:
+    branches:
+      - pass-5-multifunctional-site-2026-12-11
+      - pass-8-booking-ledger-2026-12-12
+      - pass-15-ledger-replay-2026-12-14
+      - pass-16-ledger-projection-2026-12-14
+      - pass-17-ledger-integrity-2026-12-14
+      - pass-18-ledger-privacy-rls-2026-12-14
+      - pass-19-auth-context-security-definer-2026-12-14
+      - pass-20-signed-db-identity-2026-12-14
+      - pass-21-production-readiness-2026-12-15
+      - pass-22-synthetic-staging-2026-12-15
+      - pass-27-production-legal-gate-2026-12-15
+      - pass-28-final-acceptance-2026-12-15
+    paths:
+      - "backend/**"
+      - "assets/js/**"
+      - "index.html"
+      - "scripts/smoke-test.mjs"
+      - "package.json"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: voinsvetaru
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres-dev-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d voinsvetaru"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      POSTGRES_DB: voinsvetaru
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-dev-only
+      MIGRATION_DATABASE_URL: postgres://school_owner:school-owner-dev-only@127.0.0.1:5432/voinsvetaru
+      DATABASE_URL: postgres://school_runtime:school-runtime-dev-only@127.0.0.1:5432/voinsvetaru
+      AUTH_DATABASE_URL: postgres://school_auth:school-auth-dev-only@127.0.0.1:5432/voinsvetaru
+      BETTER_AUTH_URL: http://127.0.0.1:4010
+      BETTER_AUTH_SECRET: CI-ONLY-SECRET-DO-NOT-USE-OUTSIDE-THIS-EPHEMERAL-JOB
+      TRUSTED_ORIGINS: http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:4010
+      IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Install backend dependencies
+        run: npm --prefix backend install --no-audit --no-fund
+      - name: Validate standalone staging Compose configuration
+        run: docker compose --env-file backend/.env.staging.example -f backend/docker-compose.staging.yml config --quiet
+      - name: Validate production Compose template with synthetic placeholders
+        run: docker compose -f backend/docker-compose.production.example.yml config --quiet
+        env:
+          DATABASE_URL: postgres://school_runtime:synthetic@db.example.invalid:5432/voinsvetaru?sslmode=verify-full
+          AUTH_DATABASE_URL: postgres://school_auth:synthetic@db.example.invalid:5432/voinsvetaru?sslmode=verify-full
+          BETTER_AUTH_URL: https://api.example.invalid
+          BETTER_AUTH_SECRET: CI-ONLY-SECRET-DO-NOT-USE-OUTSIDE-THIS-EPHEMERAL-JOB
+          TRUSTED_ORIGINS: https://api.example.invalid,https://example.invalid
+          IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+          DATA_RESIDENCY_REGION: ru
+      - name: Build hardened production API image
+        run: docker build --pull --file backend/Dockerfile --tag voinsvetaru-school-api:ci backend
+      - name: Verify fail-closed synthetic staging profile
+        run: node backend/scripts/verify-staging-config.mjs
+        env:
+          STAGING_MODE: "true"
+          STAGING_DATA_CLASS: synthetic-only
+          NODE_ENV: test
+          PUBLIC_LEAD_INTAKE_ENABLED: "false"
+          DATABASE_URL: postgres://school_runtime:school-runtime-staging-only@127.0.0.1:55432/staging
+          AUTH_DATABASE_URL: postgres://school_auth:school-auth-staging-only@127.0.0.1:55432/staging
+          MIGRATION_DATABASE_URL: postgres://school_owner:school-owner-staging-only@127.0.0.1:55432/staging
+          BETTER_AUTH_URL: http://127.0.0.1:4011
+          BETTER_AUTH_SECRET: CI-ONLY-STAGING-SECRET-DO-NOT-USE-OUTSIDE-THIS-EPHEMERAL-JOB
+          IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+      - name: Create local-only database roles
+        run: |
+          PGPASSWORD="$POSTGRES_PASSWORD" psql --host 127.0.0.1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --file backend/db/init/001-local-roles.sql
+      - name: Verify pgcrypto HMAC capability as school_owner
+        run: node backend/scripts/check-pgcrypto-capability.mjs
+      - name: Apply school database migrations
+        run: npm --prefix backend run db:migrate
+      - name: Provision isolated identity-context key
+        run: node backend/scripts/provision-identity-context-key.mjs
+      - name: Apply Better Auth schema to isolated CI database
+        run: npm --prefix backend run auth:migrate -- --yes
+        env:
+          AUTH_DATABASE_URL: ${{ env.MIGRATION_DATABASE_URL }}
+      - name: Run backend syntax and unit tests
+        run: npm --prefix backend run check
+      - name: Run PostgreSQL RLS integration tests
+        run: npm --prefix backend run test
+        env:
+          RUN_POSTGRES_INTEGRATION: "true"
+      - name: Run synthetic-only PostgreSQL backup and restore drill
+        run: npm --prefix backend run staging:backup-restore
+        env:
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+          STAGING_DATA_CLASS: synthetic-only
+      - name: Run static site and seed checks
+        run: npm run check

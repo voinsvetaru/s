@@ -1,0 +1,119 @@
+[
+  {
+    "product_id": "P1",
+    "name": "Очные занятия и абонементы",
+    "slug": "abonementy",
+    "category": "in_person_training",
+    "lifecycle_status": "confirmed",
+    "public_status": "draft",
+    "audience": "Дети и взрослые; возрастные и уровневые группы уточняются по выбранной программе.",
+    "description": "Традиционное ушу/кунг-фу: техника с оружием и без оружия, дуйлянь, основы цигун и акробатические элементы.",
+    "currency": "RUB",
+    "price_amount": 4500,
+    "pricing_model": "fixed",
+    "price_period": "month",
+    "price_option_ids": [
+      "p1-weapons-monthly-current",
+      "p1-unarmed-monthly-current",
+      "p1-duilian-monthly-current",
+      "p1-start-proposed",
+      "p1-regular-proposed",
+      "p1-intensive-proposed",
+      "p1-single-proposed"
+    ],
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "product_id": "P2",
+    "name": "Обучение кунг-фу в Китае",
+    "slug": "kitai",
+    "category": "china_training",
+    "lifecycle_status": "confirmed",
+    "public_status": "draft",
+    "audience": "Для учеников разных уровней; программа подбирается под выбранный срок и запрос.",
+    "description": "Краткосрочные и длительные программы в школе мастера Ши Янчена. Доступные сроки на текущем сайте — от 5 дней до 10 месяцев.",
+    "currency": "CNY",
+    "pricing_model": "quote",
+    "price_period": "quote",
+    "price_option_ids": [
+      "p2-5d-current",
+      "p2-7d-current",
+      "p2-14d-current",
+      "p2-21d-current",
+      "p2-1m-current",
+      "p2-2m-current",
+      "p2-3m-current",
+      "p2-6m-current",
+      "p2-10m-current"
+    ],
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/china-programs.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "product_id": "P3",
+    "name": "Детская программа «Зарница»",
+    "slug": "zarnitsa",
+    "category": "children_camp",
+    "lifecycle_status": "proposed",
+    "public_status": "draft",
+    "audience": "В базе текущего сайта указана возрастная группа 9–14 лет; в карточке сезона можно указать параметры конкретной программы.",
+    "description": "Летняя программа в Конаково: ушу, кино, ремёсла, природа и командные активности. Для сезона 2027 формируются календарь, программа и варианты размещения.",
+    "currency": "RUB",
+    "pricing_model": "quote",
+    "price_period": "quote",
+    "price_option_ids": [
+      "p3-standard-2026-history",
+      "p3-comfort-2026-history",
+      "p3-standard-2027-proposed",
+      "p3-comfort-2027-proposed"
+    ],
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/camp-2027.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "product_id": "P4",
+    "name": "Мерч школы",
+    "slug": "merch",
+    "category": "merchandise",
+    "lifecycle_status": "proposed",
+    "public_status": "draft",
+    "audience": "Ученики, родители и сторонники школы.",
+    "description": "Каталог фирменных товаров с моделями, фотографиями, материалами, размерами, ценами и вариантами получения.",
+    "currency": "none",
+    "pricing_model": "none",
+    "price_period": "none",
+    "price_option_ids": [],
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/MASTER-CONTEXT-v2.1-OWNER-UPDATE.md"
+    ],
+    "owner_confirmation_required": true
+  },
+  {
+    "product_id": "P5",
+    "name": "Индивидуальные занятия и выезд тренера",
+    "slug": "individual",
+    "category": "private_training",
+    "lifecycle_status": "proposed",
+    "public_status": "draft",
+    "audience": "Частные ученики и семьи.",
+    "description": "Индивидуальный формат занятий с вариантами расписания, длительности, направлений и выезда тренера.",
+    "currency": "none",
+    "pricing_model": "quote",
+    "price_period": "quote",
+    "price_option_ids": [],
+    "source_refs": [
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/MASTER-CONTEXT-v2.1-OWNER-UPDATE.md"
+    ],
+    "owner_confirmation_required": true
+  }
+]

@@ -1,0 +1,49 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: voinsvetaru-school-api:release
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4010"
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for school_runtime}
+      AUTH_DATABASE_URL: ${AUTH_DATABASE_URL:?Set AUTH_DATABASE_URL for school_auth}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set the exact public API HTTPS origin}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set a unique production secret}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:?Set exact HTTPS API and site origins}
+      IDENTITY_CONTEXT_HMAC_KEY: ${IDENTITY_CONTEXT_HMAC_KEY:?Set the 32-byte base64 HMAC key}
+      DATA_RESIDENCY_REGION: ${DATA_RESIDENCY_REGION:-unknown}
+      PUBLIC_LEAD_INTAKE_ENABLED: ${PUBLIC_LEAD_INTAKE_ENABLED:-false}
+      PUBLIC_LEAD_CONSENT_VERSION: ${PUBLIC_LEAD_CONSENT_VERSION:-}
+      PUBLIC_LEAD_INTAKE_APPROVAL_REF: ${PUBLIC_LEAD_INTAKE_APPROVAL_REF:-}
+    ports:
+      - "127.0.0.1:4010:4010"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 512m
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4010/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

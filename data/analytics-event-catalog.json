@@ -1,0 +1,87 @@
+[
+  {
+    "event_name": "page_view",
+    "purpose": "Просмотр страницы",
+    "required_properties": [
+      "page_path"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "cta_click",
+    "purpose": "Нажатие на кнопку записи или связи",
+    "required_properties": [
+      "cta_id",
+      "page_path"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "lead_submit",
+    "purpose": "Отправка формы",
+    "required_properties": [
+      "product_id",
+      "form_id"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "trial_booked",
+    "purpose": "Запись на пробную тренировку",
+    "required_properties": [
+      "product_id",
+      "source_channel"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "trial_attended",
+    "purpose": "Посещение пробной тренировки",
+    "required_properties": [
+      "product_id"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "consultation_booked",
+    "purpose": "Запись на консультацию",
+    "required_properties": [
+      "product_id"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "payment_received",
+    "purpose": "Событие оплаты",
+    "required_properties": [
+      "product_id",
+      "value_amount",
+      "currency"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "subscription_renewed",
+    "purpose": "Продление абонемента",
+    "required_properties": [
+      "product_id"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "camp_application",
+    "purpose": "Обращение по программе «Зарница»",
+    "required_properties": [
+      "product_id"
+    ],
+    "data_policy_status": "not_decided"
+  },
+  {
+    "event_name": "china_application",
+    "purpose": "Обращение по программе Китая",
+    "required_properties": [
+      "product_id"
+    ],
+    "data_policy_status": "not_decided"
+  }
+]
