@@ -233,21 +233,21 @@ function renderHome() {
   const p = currentPrices("P1");
   const priceByName = id => {
     const item = p.find(value => value.price_id === id);
-    return item ? currency(item.amount, item.currency) + " / месяц" : "Уточнить";
+    return item && item.owner_confirmation_required === false ? currency(item.amount, item.currency) + " / месяц" : "Стоимость уточняется";
   };
   return '<section class="hero"><div class="container hero-grid"><div><div class="eyebrow">ТРАДИЦИОННАЯ ШКОЛА ШАОЛИНЬСКОГО КУНГ-ФУ</div>' +
     '<h1>Традиция<br><em>в движении.</em></h1><p class="hero-lead">Школа ушу «Воин Света». Техника с оружием и без оружия, дуйлянь, элементы акробатики и цигун. Занятия для детей и взрослых, новичков и продолжающих.</p>' +
     '<div class="hero-buttons"><a class="site-btn site-btn-gold" href="#/contacts?product=P1">Бесплатная пробная тренировка ↗</a><a class="site-btn site-btn-outline" href="#/classes">Изучить направления</a></div>' +
-    '<div class="hero-facts"><span>6 ступеней обучения</span><span>Солнечногорск · Голубое</span><span>Летняя «Зарница»</span></div></div>' +
+    '<div class="hero-facts"><span>6 ступеней обучения</span><span>Солнечногорск</span><span>Летняя «Зарница»</span></div></div>' +
     '<div class="hero-visual"><img src="' + image("05428da3-ab98-4528-98f8-6f9e730280b0.jpg") + '" alt="Практика ушу" fetchpriority="high"><div class="hero-sticker"><b>Воин Света</b><small>Осваивай технику шаг за шагом</small></div></div></div></section>' +
     '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПРАКТИКА И НАПРАВЛЕНИЯ</span><h2>Найди свой путь<br>в ушу</h2></div><p>Три направления очных занятий. Познакомьтесь со школой и форматом на бесплатной пробной тренировке.</p></div>' +
     '<div class="site-cards">' +
     productCard("Техника с оружием", "Традиционные виды оружия и работа над точностью движений.", priceByName("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
     productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", priceByName("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
     productCard("Дуйлянь — парная работа", "Парная практика и согласованность действий.", priceByName("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg") +
-    '</div><p class="source-note">Цены воспроизводят опубликованный ранее прайс старого сайта. Актуальность суммы и состав месячного абонемента уточняются у школы.</p></div></section>' +
+    '</div><p class="source-note">Текущие тарифы и состав месячного абонемента уточняются у школы. Исторические суммы не показываются как действующая стоимость до подтверждения владельцем.</p></div></section>' +
     '<section class="site-section section-paper"><div class="container two-col"><div class="photo-feature"><img src="' + image("cbd414a4-a9c6-4af9-a6f0-1d9724e4768a.jpg") + '" alt="Школа мастера Ши Янчена" loading="lazy"></div><div><span class="eyebrow">КИТАЙ · ШКОЛА МАСТЕРА ШИ ЯНЧЕНА</span><h2>Погружение<br>в практику</h2><p>Краткосрочные и длительные программы обучения в Китае. В базе сайта указаны сроки от пяти дней до десяти месяцев и стоимость в юанях.</p><ul class="feature-list"><li>Программы от 5 дней</li><li>Длительные курсы до 10 месяцев</li><li>Консультация по срокам и составу программы</li></ul><a class="site-btn site-btn-primary" href="#/china">Программы в Китае →</a></div></div></section>' +
-    '<section class="site-section site-dark"><div class="container stat-grid"><div><strong>6</strong><span>ступеней обучения</span></div><div><strong>3</strong><span>направления очных занятий</span></div><div><strong>2018</strong><span>год начала смен в Конаково</span></div><div><strong>2</strong><span>площадки в базе расписания</span></div></div></section>' +
+    '<section class="site-section site-dark"><div class="container stat-grid"><div><strong>6</strong><span>ступеней обучения</span></div><div><strong>3</strong><span>направления очных занятий</span></div><div><strong>2018</strong><span>год начала смен в Конаково</span></div><div><strong>—</strong><span>площадки уточняются</span></div></div></section>' +
     '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">СИСТЕМА ОБУЧЕНИЯ</span><h2>Ступень за ступенью</h2></div><p>На текущем сайте описаны шесть ступеней. После каждой предусмотрена внутренняя аттестация.</p></div>' +
     '<div class="steps-grid">' + [1,2,3,4,5,6].map(n => '<div class="step-card"><b>0' + n + '</b><span>Ступень обучения</span><small>Техника · форма · практика</small></div>').join("") + '</div></div></section>' +
     '<section class="site-section section-paper"><div class="container two-col"><div><span class="eyebrow">ЛЕТНЯЯ ПРОГРАММА</span><h2>«Зарница»</h2><p>Ушу, кино, ремёсла, природа и командные активности. Новый модуль поможет управлять сезонами, заявками и вариантами размещения.</p><a class="site-btn site-btn-primary" href="#/camp">О программе «Зарница» →</a></div><img class="rounded-photo" src="' + image("0fc55937-5f6a-4236-96f5-40de1c1423eb.jpg") + '" alt="Летняя программа" loading="lazy"></div></section>' +
@@ -291,13 +291,23 @@ function renderAbout() {
     '</div></div></section>';
 }
 
+function renderPublicScheduleCards() {
+  return state.scheduleGroups.map(group => {
+    const ownerConfirmed = group.status === "confirmed" && group.owner_confirmation_required === false;
+    if (!ownerConfirmed) {
+      return '<article class="site-card"><div class="site-card-body"><span class="eyebrow">РАСПИСАНИЕ</span><h3>Площадка и время уточняются</h3><p>Адрес, дни и время из прежней базы пока не подтверждены владельцем или тренером. Перед визитом уточните детали у школы.</p>' + statusPill(group.status) + '<p><a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=P1">Уточнить расписание</a></p></div></article>';
+    }
+    return '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(group.city) + '</span><h3>' + escapeHtml(group.venue) + '</h3><p>' + escapeHtml(group.address) + '</p><p><b>' + escapeHtml((group.days || []).join(", ")) + '</b><br>С ' + escapeHtml(group.start_time) + '</p><p class="small-muted">' + escapeHtml(group.notes || "") + '</p>' + statusPill(group.status) + '<p><a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=P1">Уточнить расписание</a></p></div></article>';
+  }).join("");
+}
+
 function renderClasses() {
   const entries = currentPrices("P1");
   const byId = id => entries.find(p => p.price_id === id);
-  const price = id => byId(id) ? currency(byId(id).amount, byId(id).currency) + " / месяц" : "Уточнить";
+  const price = id => byId(id) && byId(id).owner_confirmation_required === false ? currency(byId(id).amount, byId(id).currency) + " / месяц" : "Стоимость уточняется";
   const publicPrograms = state.trainingPrograms.filter(p => p.product_id === "P1" && p.status === "approved");
   return pageHero("P1 · ОЧНЫЕ ТРЕНИРОВКИ", "Ушу для детей<br>и взрослых", "Три направления практики, система шести ступеней и бесплатная пробная тренировка.") +
-    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Суммы перенесены с прежней версии сайта и не подтверждают актуальную стоимость. Количество посещений в месячном абонементе в источнике не указано.</p></div><div class="site-cards">' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Текущая стоимость и количество посещений в абонементе требуют подтверждения владельца; до этого цены не публикуются.</p></div><div class="site-cards">' +
     productCard("Техника с оружием", "Традиционные виды оружия ушу и работа над точностью движений.", price("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
     productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", price("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
     productCard("Дуйлянь — парная работа", "Парная практика и согласованность движений.", price("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg") +
@@ -305,15 +315,15 @@ function renderClasses() {
     '<section class="site-section section-paper"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПРОГРАММЫ</span><h2>Учебная последовательность</h2></div><p>Учебные программы в базе BD являются настраиваемыми проектными модулями и могут редактироваться.</p></div><div class="site-cards">' +
     (publicPrograms.length ? publicPrograms.map(p => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(p.level || "Программа") + '</span><h3>' + escapeHtml(p.name) + '</h3><p>' + escapeHtml(p.objective) + '</p><ul>' + (p.modules || []).slice(0,4).map(m => "<li>" + escapeHtml(m) + "</li>").join("") + '</ul></div></article>').join("") : '<p class="source-note">Публичные учебные программы пока не утверждены. Содержание занятий можно уточнить у тренера.</p>') +
     '</div></div></section>' +
-    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПЛОЩАДКИ</span><h2>Где проходят тренировки</h2></div><p>Расписание перенесено из базы сайта; точное соответствие групп и дней ещё требует подтверждения.</p></div><div class="site-cards">' +
-    state.scheduleGroups.map(group => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(group.city) + '</span><h3>' + escapeHtml(group.venue) + '</h3><p>' + escapeHtml(group.address) + '</p><p><b>' + escapeHtml((group.days || []).join(", ")) + '</b><br>Начало: ' + escapeHtml(group.start_time) + '</p>' + statusPill(group.status) + '</div></article>').join("") +
-    '</div><div class="source-note">Владелец или тренер может корректировать площадки, дни и время в рабочем пространстве → Расписание.</div></div></section>';
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ПЛОЩАДКИ</span><h2>Где проходят тренировки</h2></div><p>Площадки, адреса, дни и время публикуются после подтверждения владельцем или тренером.</p></div><div class="site-cards">' +
+    renderPublicScheduleCards() +
+    '</div><div class="source-note">Неподтверждённые адреса, дни и время не публикуются. После подтверждения владельцем или тренером они появятся здесь.</div></div></section>';
 }
 
 function renderSchedule() {
-  return pageHero("РАСПИСАНИЕ", "Площадки и время<br>занятий", "Опубликованные в базе площадки и дни тренировок. Наличие группы и актуальное время лучше согласовать перед визитом.") +
+  return pageHero("РАСПИСАНИЕ", "Площадки и время<br>занятий", "Площадки, адреса и расписание публикуются после подтверждения владельцем или тренером. Перед визитом уточните детали у школы.") +
     '<section class="site-section"><div class="container"><div class="site-cards">' +
-    state.scheduleGroups.map(group => '<article class="site-card"><div class="site-card-body"><span class="eyebrow">' + escapeHtml(group.city) + '</span><h3>' + escapeHtml(group.venue) + '</h3><p>' + escapeHtml(group.address) + '</p><p><b>' + escapeHtml((group.days || []).join(", ")) + '</b><br>С ' + escapeHtml(group.start_time) + '</p><p class="small-muted">' + escapeHtml(group.notes || "") + '</p>' + statusPill(group.status) + '<p><a class="site-btn site-btn-primary site-btn-compact" href="#/contacts?product=P1">Уточнить расписание</a></p></div></article>').join("") +
+    renderPublicScheduleCards() +
     '</div></div></section>';
 }
 
