@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
         env:
           POSTGRES_DB: voinsvetaru
           POSTGRES_USER: postgres
@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: "26"
       - name: Install backend dependencies
-        run: npm --prefix backend install --no-audit --no-fund
+        run: npm --prefix backend ci --no-audit --no-fund
       - name: Validate standalone staging Compose configuration
         run: docker compose --env-file backend/.env.staging.example -f backend/docker-compose.staging.yml config --quiet
       - name: Validate production Compose template with synthetic placeholders
