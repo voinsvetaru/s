@@ -214,7 +214,27 @@ try {
     if (["home", "classes", "contacts"].includes(route)) await audit(desktop, "desktop/" + route);
   }
 
+  // SEO metadata must remain correct while navigating between SPA routes.
   await desktop.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
+  await desktop.locator("#app h1").first().waitFor({ state: "visible" });
+  assert.equal(await desktop.locator('meta[name="robots"]').getAttribute("content"), "index,follow");
+  assert.equal(await desktop.locator('link[rel="canonical"]').getAttribute("href"), "https://voinsvetaru.github.io/s/");
+
+  await desktop.goto(baseUrl + "/#/schedule", { waitUntil: "domcontentloaded" });
+  await desktop.locator("#app h1").first().waitFor({ state: "visible" });
+  assert.equal(await desktop.locator('meta[name="robots"]').getAttribute("content"), "noindex,nofollow");
+  assert.equal(await desktop.locator('link[rel="canonical"]').count(), 0, "Draft schedule must not have a canonical URL");
+
+  await desktop.goto(baseUrl + "/#/workspace/dashboard", { waitUntil: "domcontentloaded" });
+  await desktop.locator("#workspace-shell").waitFor({ state: "visible" });
+  assert.equal(await desktop.locator('meta[name="robots"]').getAttribute("content"), "noindex,nofollow");
+  assert.equal(await desktop.locator('link[rel="canonical"]').count(), 0, "Workspace must not have a canonical URL");
+
+  await desktop.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
+  await desktop.locator("#app h1").first().waitFor({ state: "visible" });
+  assert.equal(await desktop.locator('meta[name="robots"]').getAttribute("content"), "index,follow");
+  assert.equal(await desktop.locator('link[rel="canonical"]').getAttribute("href"), "https://voinsvetaru.github.io/s/", "Canonical must be restored after leaving the private workspace");
+
   await desktop.getByText(/4\s?500\s?₽/i).first().waitFor({ state: "visible" });
   const homeText = await desktop.locator("#app").innerText();
   assert.match(homeText, /4\s?500\s?₽/i, "Home must display owner-confirmed P1 monthly prices");

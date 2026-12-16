@@ -87,9 +87,22 @@ function setMetaTag(attribute, key, value) {
   }
   node.setAttribute("content", value);
 }
+function setCanonicalUrl(url) {
+  let node = document.head.querySelector('link[rel="canonical"]');
+  if (!url) {
+    node?.remove();
+    return;
+  }
+  if (!node) {
+    node = document.createElement("link");
+    node.setAttribute("rel", "canonical");
+    document.head.append(node);
+  }
+  node.setAttribute("href", url);
+}
 function setPrivateRouteMetadata() {
   setMetaTag("name", "robots", "noindex,nofollow");
-  document.head.querySelector('link[rel="canonical"]')?.remove();
+  setCanonicalUrl(null);
 }
 const safeJson = value => JSON.stringify(value, null, 2);
 
@@ -474,6 +487,7 @@ function renderPublic(route) {
   setMetaTag("property", "og:title", pageTitle);
   setMetaTag("property", "og:description", pageDescription);
   setMetaTag("name", "robots", isIndexable ? "index,follow" : "noindex,nofollow");
+  setCanonicalUrl(isIndexable && route === "home" ? "https://voinsvetaru.github.io/s/" : null);
 }
 
 const moduleDefinitions = {

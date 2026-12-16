@@ -65,6 +65,9 @@ assert.ok(app.includes('state.trainingPrograms.filter(p => p.product_id === "P1"
 assert.ok(app.includes("АРХИВНЫЙ ПРАЙС ПРЕЖНЕЙ ВЕРСИИ САЙТА"), "P2 legacy price disclaimer must be present");
 assert.ok(app.includes('page.hash_route === "#/" + route'), "SEO registry must map SPA routes");
 assert.ok(app.includes('setMetaTag("name", "robots"'), "SEO route logic must update robots meta");
+assert.ok(app.includes("function setCanonicalUrl(url)"), "SEO route logic must manage canonical URLs on every SPA navigation");
+assert.ok(app.includes('setCanonicalUrl(isIndexable && route === "home" ? "https://voinsvetaru.github.io/s/" : null)'), "Only the approved homepage may restore the canonical URL");
+assert.ok(app.includes("setCanonicalUrl(null);"), "Private and non-indexable routes must remove canonical URLs");
 
 const html = readText("index.html");
 
@@ -248,6 +251,6 @@ assert.ok(leadMigration.includes("consent_at IS NOT NULL") && leadMigration.incl
 
 assert.ok(app.includes("function setPrivateRouteMetadata()"), "Workspace routes must use an explicit private SEO policy");
 assert.ok(app.includes('setMetaTag("name", "robots", "noindex,nofollow")'), "Workspace routes must be noindex,nofollow");
-assert.ok(app.includes('document.head.querySelector(\'link[rel="canonical"]\')?.remove()'), "Workspace routes must not publish a localhost or public canonical URL");
+assert.ok(app.includes("setCanonicalUrl(null);"), "Workspace routes must remove canonical URLs");
 assert.ok(app.includes("if (workspaceRoute) setPrivateRouteMetadata();"), "All workspace entry modes must apply private SEO metadata");
 assert.ok(app.indexOf("...saved,") < app.lastIndexOf("seoPages: structuredClone(seed.seoPages || [])"), "Local browser state must not override repository SEO publication state");
