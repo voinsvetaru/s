@@ -3,15 +3,15 @@
 Целевой адрес: https://voinsvetaru.github.io/s/  
 Репозиторий: https://github.com/voinsvetaru/s
 
-## Статус на 15.12.2026 — Pass28 technical acceptance complete
+## Релиз 16.12.2026 — публичный статический demo-сайт опубликован
 
 Кодовая база прошла Pass22–27: синтетический staging, основные серверные CRM/API-сценарии, role-scoped access/RLS, membership/booking/ledger lifecycle, восстановление доступа, notification outbox, операционные runbooks и production deployment templates. Exact-head CI Pass27 успешен:
 - Backend/RLS: https://github.com/voinsvetaru/s/actions/runs/49616484850
 - Static/Site: https://github.com/voinsvetaru/s/actions/runs/49616469239
 
-Текущая финальная ветка: `pass-28-final-acceptance-2026-12-15`. Все предыдущие этапы остаются в отдельных Draft PR; интеграционный PR Pass28 в `main` создаётся как Draft для проверки полного release candidate. Никакие PR не объединены. `main` и GitHub Pages не изменялись.
+Website PR #22 («Pass 28: final integrated acceptance candidate») объединён в `main` 16.12.2026. Main HEAD: `9adc1c7acd69403e7203a00d2515c8e1dc079cb4`. GitHub Pages workflow #49692841287 (attempt 2): build SUCCESS и deploy SUCCESS; post-merge Check school site #49692841311: SUCCESS. Более ранние Pass PR #1–21 остаются историческими Draft/stacked PR; не объединять их независимо без проверки зависимостей.
 
-**Production не развёрнут.** Committed runtime config остаётся `mode: "demo"`. Не вводить реальные данные детей, семей, учеников или клиентов в demo workspace, GitHub issues, PR, тестовые fixtures или seed-файлы.
+**Production backend не развёрнут.** Публичный статический сайт опубликован, но committed runtime config остаётся `mode: "demo"`, а public lead intake выключен. Не вводить реальные данные детей, семей, учеников или клиентов в demo workspace, GitHub issues, PR, тестовые fixtures или seed-файлы.
 
 ## Публичный сайт и контент
 
@@ -49,11 +49,11 @@ Backend: Fastify + Better Auth + PostgreSQL. Реализованы сервер
 
 ## Publication and release
 
-GitHub Pages workflow is configured for `main` and manual dispatch, but this project has not been publicly deployed from the current release candidate. Do not merge to `main`, switch runtime to `server`, enable public lead intake, create paid infrastructure, connect external providers or publish on behalf of the school without explicit owner approval.
+GitHub Pages deployment из `main` завершён успешно 16.12.2026. Это публикация статического demo-сайта, не production backend/CRM. Не переключать runtime в `server`, не включать public lead intake, не создавать платную инфраструктуру и не подключать внешних провайдеров без отдельного разрешения владельца.
 
-Pass28 is the final acceptance and release-readiness pass. Its Draft PR is an integration candidate, not a production release.
+Pass28 technical acceptance завершён; его интеграционный PR #22 объединён в `main` и опубликован как статический demo-сайт. Это не разрешение на production deployment или сбор реальных заявок.
 
 
 ## Итог Pass28 — 15.12.2026
 
-Exact candidate SHA: `af7cf9768219855b07d7f47998b3591ab1dec9ef`. All exact-head PR workflows passed: [Static/Site #49618113161](https://github.com/voinsvetaru/s/actions/runs/49618113161), [Backend/RLS #49618113244](https://github.com/voinsvetaru/s/actions/runs/49618113244), [Browser/Mobile/Accessibility #49618113247](https://github.com/voinsvetaru/s/actions/runs/49618113247). Pass28 technical acceptance is complete; app PR #22 remains Draft/unmerged. Main and Pages remain unchanged. Production launch is not authorized and still depends on owner/provider/legal decisions listed above.
+Exact candidate SHA: `af7cf9768219855b07d7f47998b3591ab1dec9ef`. All exact-head PR workflows passed: [Static/Site #49618113161](https://github.com/voinsvetaru/s/actions/runs/49618113161), [Backend/RLS #49618113244](https://github.com/voinsvetaru/s/actions/runs/49618113244), [Browser/Mobile/Accessibility #49618113247](https://github.com/voinsvetaru/s/actions/runs/49618113247). Pass28 technical acceptance is complete; app PR #22 merged into `main` and Pages deployment verified on 16.12.2026. Production backend, real accounts, CRM and public lead intake remain disabled pending separate owner/provider/legal decisions listed above.
