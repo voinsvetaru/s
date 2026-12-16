@@ -5,7 +5,7 @@
     "slug": "abonementy",
     "category": "in_person_training",
     "lifecycle_status": "confirmed",
-    "public_status": "draft",
+    "public_status": "published",
     "audience": "Дети и взрослые; возрастные и уровневые группы уточняются по выбранной программе.",
     "description": "Традиционное ушу/кунг-фу: техника с оружием и без оружия, дуйлянь, основы цигун и акробатические элементы.",
     "currency": "RUB",
@@ -23,9 +23,10 @@
     ],
     "source_refs": [
       "https://github.com/voinsvetaru/BZ/blob/bd5df46b99f2c1fb14050ee0dff7e793f8b2053d/yan_chen_shaolin_site_knowledge_base.md",
-      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md"
+      "https://github.com/voinsvetaru/BZ/blob/0d41569fc336a1dbeeb41ed9778322ebd7365806/research/pricing-policy.md",
+      "https://github.com/voinsvetaru/BZ/blob/pass-27-production-legal-gate-2026-12-15/journal/owner-decisions-2026-12-16.md"
     ],
-    "owner_confirmation_required": true
+    "owner_confirmation_required": false
   },
   {
     "product_id": "P2",
