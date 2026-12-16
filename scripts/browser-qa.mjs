@@ -215,25 +215,25 @@ try {
   }
 
   await desktop.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
-  await desktop.getByText(/4\\s?500\\s?₽/i).first().waitFor({ state: "visible" });
+  await desktop.getByText(/4\s?500\s?₽/i).first().waitFor({ state: "visible" });
   const homeText = await desktop.locator("#app").innerText();
-  assert.match(homeText, /4\\s?500\\s?₽/i, "Home must display owner-confirmed P1 monthly prices");
+  assert.match(homeText, /4\s?500\s?₽/i, "Home must display owner-confirmed P1 monthly prices");
   assert.doesNotMatch(homeText, /Стоимость уточняется/i, "Confirmed P1 prices must not remain in the pending state");
 
   await desktop.goto(baseUrl + "/#/classes", { waitUntil: "domcontentloaded" });
-  await desktop.getByText(/4\\s?500\\s?₽/i).first().waitFor({ state: "visible" });
+  await desktop.getByText(/4\s?500\s?₽/i).first().waitFor({ state: "visible" });
   const classesText = await desktop.locator("#app").innerText();
-  assert.match(classesText, /4\\s?500\\s?₽/i, "Classes page must display owner-confirmed P1 prices");
-  assert.match(classesText, /Рекинцо, д\\. 32, стр\\. 5/i, "Confirmed Solnechnogorsk venue must render");
-  assert.match(classesText, /Сургутский проезд, д\\. 1, корп\\. 1/i, "Confirmed Goluboe venue must render");
+  assert.match(classesText, /4\s?500\s?₽/i, "Classes page must display owner-confirmed P1 prices");
+  assert.match(classesText, /Рекинцо, д\. 32, стр\\. 5/i, "Confirmed Solnechnogorsk venue must render");
+  assert.match(classesText, /Сургутский проезд, д\\. 1, корп\. 1/i, "Confirmed Goluboe venue must render");
   assert.match(classesText, /Вторник, Среда, Четверг, Пятница/i, "Confirmed general schedule must render");
   assert.match(classesText, /15:00|17:00/i, "Confirmed start times must render");
   assert.doesNotMatch(classesText, /Площадка и время уточняются/i, "Confirmed schedule must not remain in the pending state");
 
   await desktop.goto(baseUrl + "/#/schedule", { waitUntil: "domcontentloaded" });
   const scheduleText = await desktop.locator("#app").innerText();
-  assert.match(scheduleText, /Рекинцо, д\\. 32, стр\\. 5/i, "Confirmed Solnechnogorsk venue must render on schedule page");
-  assert.match(scheduleText, /Сургутский проезд, д\\. 1, корп\\. 1/i, "Confirmed Goluboe venue must render on schedule page");
+  assert.match(scheduleText, /Рекинцо, д\. 32, стр\\. 5/i, "Confirmed Solnechnogorsk venue must render on schedule page");
+  assert.match(scheduleText, /Сургутский проезд, д\\. 1, корп\. 1/i, "Confirmed Goluboe venue must render on schedule page");
   assert.match(scheduleText, /Понедельник, Четверг/i, "Confirmed Goluboe schedule must render");
   assert.doesNotMatch(scheduleText, /Площадка и время уточняются/i, "Confirmed schedule must not remain in the pending state");
 
