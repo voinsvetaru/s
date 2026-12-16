@@ -67,8 +67,8 @@ jobs:
       TRUSTED_ORIGINS: http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:4010
       IDENTITY_CONTEXT_HMAC_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26"
       - name: Install backend dependencies
