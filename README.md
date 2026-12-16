@@ -1,3 +1,12 @@
+> **OWNER DECISIONS — Pass42 / 16.12.2026.** Владелец подтвердил принадлежность двух телефонных номеров и e-mail главному тренеру/владельцу школы; подтвердил текущие P1 цены, состав, расписание и площадки. P1 seed обновлён: три текущих направления по 4 500 ₽/месяц; две площадки и общее расписание отмечены confirmed. Не добавлялись неизвестные продолжительность занятия, возраст/уровень каждой группы или время окончания.
+>
+> **Site PR #24 scope расширен:** кроме README и content-status, обновлены P1 data/products.json, data/pricing-options.json, data/schedule-groups.json и assets/js/app.js. Все изменения остаются в PR branch до merge. P2 price table остаётся архивной до письменного подтверждения принимающей школы; P3 2027 — approved for planning only; P4/P5 — approved for development only. No public order/payment/intake was enabled.
+>
+> Deployed main remains 147e10c7dbc4a60d7655ab387d612dda736f1dbe until PR #24 is merged and Pages deploy succeeds. Runtime remains demo, API base empty, public intake disabled, noindex,nofollow. No production provisioning or SEO indexing approval is implied.
+>
+> ---
+
+
 > **CURRENT RELEASE OVERLAY — Pass35 / 16.12.2026.** The published static demo site is https://voinsvetaru.github.io/s/; repository `main` remains the deployed static release. Pages deployment and post-merge site verification succeeded; see the current deployment history in GitHub Actions.
 >
 > Website documentation PR #24 is OPEN / DRAFT and changes README.md only. Its exact branch HEAD, ahead count and CI run IDs are dynamic; consult the live PR and exact-HEAD Actions results before any action. The PR description carries the latest verified checkpoint. Earlier Pass34 SHA/run references below are historical only and must not be treated as current.
