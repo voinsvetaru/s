@@ -95,6 +95,10 @@ assert.ok(app.indexOf("...structuredClone(defaults)") < app.indexOf("bookings: s
 
 assert.match(html, /<html lang="ru">/);
 assert.match(html, /name="description"/);
+assert.match(html, /name="robots" content="index,follow"/);
+assert.match(html, /rel="canonical" href="https:\/\/voinsvetaru\.github\.io\/s\//);
+assert.ok(seo.some(page => page.page_id === "home" && page.index_status === "index" && page.content_status === "published"), "Owner-approved homepage must be indexable");
+assert.ok(seo.filter(page => page.page_id !== "home").every(page => page.index_status !== "index" || page.content_status !== "published"), "Other routes must remain non-indexable until individually approved");
 assert.match(html, /assets\/js\/runtime-config.js/);
 assert.match(html, /assets\/js\/app.js/);
 
