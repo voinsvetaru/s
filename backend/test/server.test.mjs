@@ -163,6 +163,27 @@ test("honeypot requests are accepted without database writes", async () => {
   await app.close();
 });
 
+test("public lead intake applies a five-attempt per ten-minute rate limit", async () => {
+  const pool = fakePool();
+  const app = await buildApp({ dbPool: pool });
+  const payload = {
+    contact_name: "Synthetic Rate Limit",
+    phone: "+7 900 000-00-00",
+    product_id: "P1",
+    consent_accepted: true,
+    consent_version: "consent-test-v1"
+  };
+  const responses = [];
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    responses.push(await app.inject({ method: "POST", url: "/api/v1/public/leads", payload }));
+  }
+  assert.deepEqual(responses.slice(0, 5).map((response) => response.statusCode), [503, 503, 503, 503, 503]);
+  assert.equal(responses[5].statusCode, 429);
+  assert.equal(responses[5].json().statusCode, 429);
+  assert.equal(pool.connectCount, 0);
+  await app.close();
+});
+
 test("private endpoints deny anonymous requests", async () => {
   const pool = fakePool();
   const app = await buildApp({ dbPool: pool, enableRateLimit: false });
@@ -244,6 +265,8 @@ test("health responses include no-store and nosniff security headers", async () 
   assert.equal(response.statusCode, 200);
   assert.equal(response.headers["cache-control"], "no-store");
   assert.equal(response.headers["x-content-type-options"], "nosniff");
+  assert.equal(response.headers["content-security-policy"], "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  assert.equal(response.headers["x-frame-options"], "DENY");
   assert.ok(response.headers["x-request-id"]);
   await app.close();
 });
