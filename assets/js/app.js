@@ -307,7 +307,7 @@ function renderClasses() {
   const price = id => byId(id) && byId(id).owner_confirmation_required === false ? currency(byId(id).amount, byId(id).currency) + " / месяц" : "Стоимость уточняется";
   const publicPrograms = state.trainingPrograms.filter(p => p.product_id === "P1" && p.status === "approved");
   return pageHero("P1 · ОЧНЫЕ ТРЕНИРОВКИ", "Ушу для детей<br>и взрослых", "Три направления практики, система шести ступеней и бесплатная пробная тренировка.") +
-    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Текущая стоимость и количество посещений в абонементе требуют подтверждения владельца; до этого цены не публикуются.</p></div><div class="site-cards">' +
+    '<section class="site-section"><div class="container"><div class="section-heading"><div><span class="eyebrow">ТРИ НАПРАВЛЕНИЯ</span><h2>Выбери формат<br>занятий</h2></div><p>Владелец подтвердил стоимость месячного абонемента — 4 500 ₽ за каждое из трёх направлений. Общее расписание площадок приведено ниже.</p></div><div class="site-cards">' +
     productCard("Техника с оружием", "Традиционные виды оружия ушу и работа над точностью движений.", price("p1-weapons-monthly-current"), "3ffe9c73-9487-469c-b476-a4d6583ba6ea.jpg") +
     productCard("Техника без оружия", "Стойки, перемещения, формы и последовательности шаолиньского ушу.", price("p1-unarmed-monthly-current"), "9ac66680-13d0-4ee1-9c17-771208e5689c.jpg") +
     productCard("Дуйлянь — парная работа", "Парная практика и согласованность движений.", price("p1-duilian-monthly-current"), "e7234933-0480-488a-aa7a-039065d6c4b2.jpg") +
@@ -321,7 +321,7 @@ function renderClasses() {
 }
 
 function renderSchedule() {
-  return pageHero("РАСПИСАНИЕ", "Площадки и время<br>занятий", "Площадки, адреса и расписание публикуются после подтверждения владельцем или тренером. Перед визитом уточните детали у школы.") +
+  return pageHero("РАСПИСАНИЕ", "Площадки и время<br>занятий", "Площадки и общее расписание подтверждены владельцем. Перед визитом уточните, какая группа занимается в выбранное время.") +
     '<section class="site-section"><div class="container"><div class="site-cards">' +
     renderPublicScheduleCards() +
     '</div></div></section>';
@@ -420,11 +420,11 @@ function renderFaq() {
 function renderContacts() {
   const product = routeQuery().get("product") || "P1";
   return pageHero("КОНТАКТЫ И ЗАПИСЬ", "Начни с разговора", "Свяжись со школой или подготовь обращение по интересующему направлению.") +
-    '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">СВЯЗАТЬСЯ СО ШКОЛОЙ</span><h2>Мы на связи</h2><p>В базе текущего сайта указаны два телефонных номера и e-mail. Их назначение можно изменить в настройках.</p>' +
+    '<section class="site-section"><div class="container contact-panel"><div><span class="eyebrow">СВЯЗАТЬСЯ СО ШКОЛОЙ</span><h2>Мы на связи</h2><p>Оба телефонных номера и e-mail принадлежат главному тренеру и владельцу школы ушу.</p>' +
     '<div class="contact-lines"><p><small>Телефон в шапке старого сайта</small><a href="tel:' + escapeHtml(state.settings.phoneMain) + '">' + escapeHtml(state.settings.phoneMain) + '</a></p>' +
     '<p><small>Телефон для записи / «Зарница»</small><a href="tel:' + escapeHtml(state.settings.phoneBooking) + '">' + escapeHtml(state.settings.phoneBooking) + '</a></p>' +
     '<p><small>E-mail</small><a href="mailto:' + escapeHtml(state.settings.email) + '">' + escapeHtml(state.settings.email) + '</a></p></div>' +
-    '<div class="source-note">Номера различаются в исходной базе. Перед публикацией владелец может определить основной контакт.</div></div><div>' + leadForm(product) + '</div></div></section>';
+    '<div class="source-note">Оба номера и e-mail подтверждены владельцем как контакты главного тренера и владельца школы.</div></div><div>' + leadForm(product) + '</div></div></section>';
 }
 
 
