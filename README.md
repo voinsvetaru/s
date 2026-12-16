@@ -9,15 +9,17 @@
 Целевой адрес: https://voinsvetaru.github.io/s/  
 Репозиторий: https://github.com/voinsvetaru/s
 
-## Релиз 16.12.2026 — публичный статический demo-сайт опубликован
+## Релиз 16.12.2026 — публичный статический demo-сайт опубликован (актуализация Pass34)
 
 Кодовая база прошла Pass22–27: синтетический staging, основные серверные CRM/API-сценарии, role-scoped access/RLS, membership/booking/ledger lifecycle, восстановление доступа, notification outbox, операционные runbooks и production deployment templates. Exact-head CI Pass27 успешен:
 - Backend/RLS: https://github.com/voinsvetaru/s/actions/runs/49616484850
 - Static/Site: https://github.com/voinsvetaru/s/actions/runs/49616469239
 
-Website PR #22 («Pass 28: final integrated acceptance candidate») объединён в `main` 16.12.2026. Main HEAD: `9adc1c7acd69403e7203a00d2515c8e1dc079cb4`. GitHub Pages workflow #49692841287 (attempt 2): build SUCCESS и deploy SUCCESS; post-merge Check school site #49692841311: SUCCESS. Более ранние Pass PR #1–21 остаются историческими Draft/stacked PR; не объединять их независимо без проверки зависимостей.
+Website PR #22 («Pass 28: final integrated acceptance candidate») объединён в `main` 16.12.2026. Этот SHA — исторический checkpoint; он superseded последующим site PR #23. Текущий deployed `main` HEAD: `147e10c7dbc4a60d7655ab387d612dda736f1dbe`. GitHub Pages workflow #49698423624 и post-merge Check school site #49698423652: SUCCESS. Website documentation PR #24 остаётся OPEN/DRAFT, README-only, HEAD `38fa19b89ea4b9fb2ef302342c2367f14ff61af1`, 1 ahead / 0 behind; checks #49704036932 и #49704036987 SUCCESS.
 
 **Production backend не развёрнут.** Публичный статический сайт опубликован, но committed runtime config остаётся `mode: "demo"`, а public lead intake выключен. Не вводить реальные данные детей, семей, учеников или клиентов в demo workspace, GitHub issues, PR, тестовые fixtures или seed-файлы.
+
+**Pass34 release boundary:** committed runtime config `mode: demo`, `apiBaseUrl` empty, `publicLeadIntakeEnabled: false`; `index.html` has `noindex,nofollow`. No production backend, CRM, live forms, paid infrastructure or real personal-data intake is activated. Prices and timetable remain unapproved.
 
 ## Публичный сайт и контент
 
