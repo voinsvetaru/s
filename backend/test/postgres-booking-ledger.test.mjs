@@ -21,12 +21,13 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   const outsiderId = "synthetic-pass8-outsider-" + randomUUID();
   const trainerId = "synthetic-pass8-trainer-" + randomUUID();
   const parentId = "synthetic-pass8-parent-" + randomUUID();
+  const studentId = "synthetic-pass62-student-" + randomUUID();
   let app;
   let ledgerEntryId;
   try {
     await ownerPool.query(
-      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci'), ($4, 'parent', 'school', 'pass8-ci')",
-      [ownerId, outsiderId, trainerId, parentId]
+      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci'), ($4, 'parent', 'school', 'pass8-ci'), ($5, 'student', 'school', 'pass62-ci')",
+      [ownerId, outsiderId, trainerId, parentId, studentId]
     );
     const authInstance = { api: { async getSession() {
       return { user: { id: ownerId, name: "Synthetic Pass 8 owner", email: "pass8@example.invalid" } };
@@ -65,6 +66,10 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     await ownerPool.query(
       "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES ($1, $2, 'parent')",
       [familyId, parentId]
+    );
+    await ownerPool.query(
+      "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
+      [studentId, pupilIds[1]]
     );
 
     const trainerAssignment = await app.inject({
@@ -115,8 +120,58 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     };
     assert.equal(await visibleBookingCount(parentId), 1,
       "a linked guardian may see only the pupil in their family");
+    assert.equal(await visibleBookingCount(studentId), 1,
+      "a directly linked student identity may see only its own pupil booking");
+    assert.equal(await visibleBookingCount(trainerId), 2,
+      "an assigned trainer may see bookings for pupils in the assigned group");
     assert.equal(await visibleBookingCount(outsiderId), 0,
       "an unrelated authenticated user must not read bookings just because the pupil has a family link");
+
+    // Revoke each relationship at the database layer and prove the booking RLS
+    // policy removes access immediately, without relying on route-level filtering.
+    await ownerPool.query(
+      "UPDATE school.family_guardians SET revoked_at = now() WHERE family_id = $1 AND guardian_user_id = $2",
+      [familyId, parentId]
+    );
+    assert.equal(await visibleBookingCount(parentId), 0,
+      "revoked guardian must immediately lose booking visibility");
+    await ownerPool.query(
+      "UPDATE school.family_guardians SET revoked_at = NULL WHERE family_id = $1 AND guardian_user_id = $2",
+      [familyId, parentId]
+    );
+
+    await ownerPool.query(
+      "UPDATE school.family_pupils SET revoked_at = now() WHERE family_id = $1 AND pupil_id = $2",
+      [familyId, pupilIds[0]]
+    );
+    assert.equal(await visibleBookingCount(parentId), 0,
+      "revoked family-pupil link must immediately remove guardian booking visibility");
+    await ownerPool.query(
+      "UPDATE school.family_pupils SET revoked_at = NULL WHERE family_id = $1 AND pupil_id = $2",
+      [familyId, pupilIds[0]]
+    );
+
+    await ownerPool.query(
+      "UPDATE school.group_trainer_assignments SET revoked_at = now() WHERE group_id = $1 AND trainer_user_id = $2",
+      [groupId, trainerId]
+    );
+    assert.equal(await visibleBookingCount(trainerId), 0,
+      "revoked trainer assignment must immediately remove booking visibility");
+    await ownerPool.query(
+      "UPDATE school.group_trainer_assignments SET revoked_at = NULL WHERE group_id = $1 AND trainer_user_id = $2",
+      [groupId, trainerId]
+    );
+
+    await ownerPool.query(
+      "UPDATE school.student_identity_links SET revoked_at = now() WHERE user_id = $1 AND pupil_id = $2",
+      [studentId, pupilIds[1]]
+    );
+    assert.equal(await visibleBookingCount(studentId), 0,
+      "revoked student identity link must immediately remove booking visibility");
+    await ownerPool.query(
+      "UPDATE school.student_identity_links SET revoked_at = NULL WHERE user_id = $1 AND pupil_id = $2",
+      [studentId, pupilIds[1]]
+    );
 
     const confirmations = await Promise.all(bookingIds.map((id) =>
       app.inject({ method: "POST", url: "/api/v1/admin/session-bookings/" + id + "/confirm", payload: {} })
@@ -404,7 +459,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     }
   } finally {
     if (app) await app.close();
-    await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId, trainerId]]);
+    await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId, trainerId, parentId, studentId]]);
     await runtimePool.end();
     await ownerPool.end();
   }
