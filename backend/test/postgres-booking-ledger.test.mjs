@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
 import { setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 const { Pool } = pg;
@@ -12,6 +13,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   skip: !enabled,
   timeout: 60_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must use school_runtime");
   assert.ok(process.env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL must use school_owner");
   const options = { max: 4, connectionTimeoutMillis: 5_000, statement_timeout: 10_000 };
