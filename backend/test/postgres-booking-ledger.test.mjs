@@ -129,6 +129,32 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     assert.equal(await visibleBookingCount(outsiderId), 0,
       "an unrelated authenticated user must not read bookings just because the pupil has a family link");
 
+    // RLS must also prevent an unrelated authenticated user from creating
+    // a booking for a pupil merely because that pupil belongs to some family.
+    const unauthorizedInsertClient = await runtimePool.connect();
+    try {
+      await unauthorizedInsertClient.query("BEGIN");
+      await setIdentityContext(unauthorizedInsertClient, outsiderId, randomUUID());
+      await unauthorizedInsertClient.query("SAVEPOINT unauthorized_booking_insert");
+      await assert.rejects(
+        unauthorizedInsertClient.query(
+          "INSERT INTO school.session_bookings " +
+          "(session_id, pupil_id, membership_id, status, requested_by_user_id, idempotency_key) " +
+          "VALUES ($1, $2, $3, 'requested', $4, $5)",
+          [sessionId, pupilIds[0], membershipId, outsiderId, randomUUID()]
+        ),
+        (error) => error.code === "42501",
+        "an unrelated authenticated user must not create a booking for another family's pupil"
+      );
+      await unauthorizedInsertClient.query("ROLLBACK TO SAVEPOINT unauthorized_booking_insert");
+      await unauthorizedInsertClient.query("COMMIT");
+    } catch (error) {
+      try { await unauthorizedInsertClient.query("ROLLBACK"); } catch { /* Preserve originating failure. */ }
+      throw error;
+    } finally {
+      unauthorizedInsertClient.release();
+    }
+
     // Revoke each relationship at the database layer and prove the booking RLS
     // policy removes access immediately, without relying on route-level filtering.
     await ownerPool.query(
