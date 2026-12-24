@@ -113,7 +113,7 @@ jobs:
         run: npm --prefix backend run auth:migrate -- --yes
         env:
           AUTH_DATABASE_URL: ${{ env.MIGRATION_DATABASE_URL }}
-      - name: Run backend syntax and unit tests
+      - name: Run backend syntax checks
         run: npm --prefix backend run check
       - name: Run PostgreSQL RLS integration tests
         run: npm --prefix backend run test

@@ -23,6 +23,7 @@ function authAs(userId) {
 }
 
 test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", { skip: !enabled, timeout: 45_000 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   const mark = (message) => process.stdout.write("[family-rls] " + message + "\n");
   assert.ok(process.env.DATABASE_URL);
   assert.ok(process.env.MIGRATION_DATABASE_URL);
