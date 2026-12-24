@@ -141,7 +141,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
           "INSERT INTO school.session_bookings " +
           "(session_id, pupil_id, membership_id, status, requested_by_user_id, idempotency_key) " +
           "VALUES ($1, $2, $3, 'requested', $4, $5)",
-          [sessionId, pupilIds[0], membershipId, outsiderId, randomUUID()]
+          [sessionId, pupilIds[0], membershipIds[0], outsiderId, randomUUID()]
         ),
         (error) => error.code === "42501",
         "an unrelated authenticated user must not create a booking for another family's pupil"
