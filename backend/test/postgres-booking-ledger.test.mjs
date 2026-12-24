@@ -459,6 +459,8 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     }
   } finally {
     if (app) await app.close();
+    // Remove the additional Pass 62 identity fixture before deleting its role.
+    await ownerPool.query("DELETE FROM school.student_identity_links WHERE user_id = $1", [studentId]);
     await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId, trainerId, parentId, studentId]]);
     await runtimePool.end();
     await ownerPool.end();
