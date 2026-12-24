@@ -20,7 +20,8 @@ function parseDatabaseUrl(value, variableName) {
 
 export function assertDisposablePostgresIntegrationEnv(env = process.env) {
   assert.equal(env.RUN_POSTGRES_INTEGRATION, "true", "PostgreSQL integration tests require RUN_POSTGRES_INTEGRATION=true.");
-  const githubActions = env.GITHUB_ACTIONS === "true" && env.CI === "true";
+  const githubActions = env.GITHUB_ACTIONS === "true" && env.CI === "true" &&
+    /^\\d+$/.test(env.GITHUB_RUN_ID || "") && env.GITHUB_REPOSITORY === "voinsvetaru/s";
   const explicitOptIn = env.ALLOW_DISPOSABLE_POSTGRES_INTEGRATION === "true";
   assert.ok(githubActions || explicitOptIn,
     "PostgreSQL integration tests are disabled outside GitHub Actions unless ALLOW_DISPOSABLE_POSTGRES_INTEGRATION=true is explicitly set.");
