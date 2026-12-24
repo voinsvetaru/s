@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
 import { setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
