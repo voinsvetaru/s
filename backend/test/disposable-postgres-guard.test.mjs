@@ -6,6 +6,8 @@ const safeEnv = {
   RUN_POSTGRES_INTEGRATION: "true",
   GITHUB_ACTIONS: "true",
   CI: "true",
+  GITHUB_RUN_ID: "51641112567",
+  GITHUB_REPOSITORY: "voinsvetaru/s",
   DATABASE_URL: "postgres://school_runtime:synthetic@127.0.0.1:5432/voinsvetaru",
   MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@127.0.0.1:5432/voinsvetaru"
 };
