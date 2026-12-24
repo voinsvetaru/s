@@ -18,6 +18,14 @@ test("disposable PostgreSQL guard accepts the isolated GitHub Actions service da
   });
 });
 
+
+test("disposable PostgreSQL guard rejects an incomplete GitHub Actions identity", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    GITHUB_RUN_ID: "not-a-numeric-run-id"
+  }), /disabled outside GitHub Actions/);
+});
+
 test("disposable PostgreSQL guard rejects remote database hosts", () => {
   assert.throws(() => assertDisposablePostgresIntegrationEnv({
     ...safeEnv,
