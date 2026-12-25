@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const DEFAULT_GITHUB_REPOSITORIES = ["voinsvetaru/s", "AGISI2026/s"];
 
 function parseDatabaseUrl(value, variableName) {
   assert.ok(value, variableName + " is required for PostgreSQL integration tests.");
@@ -12,19 +13,28 @@ function parseDatabaseUrl(value, variableName) {
   }
   assert.ok(["postgres:", "postgresql:"].includes(parsed.protocol), variableName + " must use PostgreSQL.");
   assert.ok(LOOPBACK_HOSTS.has(parsed.hostname), variableName + " must point to a loopback host; remote databases are forbidden.");
-  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+  const database = decodeURIComponent(parsed.pathname.replace(/^\\//, ""));
   assert.ok(database, variableName + " must include a database name.");
   assert.ok(!/(^|[_-])(prod|production|live)([_-]|$)/i.test(database), variableName + " points to a production-like database name.");
   return { host: parsed.hostname, port: parsed.port || "5432", database, username: decodeURIComponent(parsed.username) };
 }
 
+function allowedGithubRepositories(env) {
+  const configured = env.DISPOSABLE_POSTGRES_ALLOWED_REPOSITORIES;
+  const entries = configured === undefined
+    ? DEFAULT_GITHUB_REPOSITORIES
+    : configured.split(",");
+  return new Set(entries.map((entry) => entry.trim()).filter(Boolean));
+}
+
 export function assertDisposablePostgresIntegrationEnv(env = process.env) {
   assert.equal(env.RUN_POSTGRES_INTEGRATION, "true", "PostgreSQL integration tests require RUN_POSTGRES_INTEGRATION=true.");
   const githubActions = env.GITHUB_ACTIONS === "true" && env.CI === "true" &&
-    /^\d+$/.test(env.GITHUB_RUN_ID || "") && env.GITHUB_REPOSITORY === "voinsvetaru/s";
+    /^\\d+$/.test(env.GITHUB_RUN_ID || "") &&
+    allowedGithubRepositories(env).has(env.GITHUB_REPOSITORY);
   const explicitOptIn = env.ALLOW_DISPOSABLE_POSTGRES_INTEGRATION === "true";
   assert.ok(githubActions || explicitOptIn,
-    "PostgreSQL integration tests are disabled outside GitHub Actions unless ALLOW_DISPOSABLE_POSTGRES_INTEGRATION=true is explicitly set.");
+    "PostgreSQL integration tests are disabled outside an explicitly allowed GitHub Actions repository unless ALLOW_DISPOSABLE_POSTGRES_INTEGRATION=true is explicitly set.");
 
   const runtime = parseDatabaseUrl(env.DATABASE_URL, "DATABASE_URL");
   const owner = parseDatabaseUrl(env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL");
