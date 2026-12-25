@@ -69,6 +69,7 @@ test("local opt-in still requires a clearly named disposable database and correc
   assert.deepEqual(assertDisposablePostgresIntegrationEnv({
     ...local,
     DATABASE_URL: "postgres://school_runtime:synthetic@localhost:5432/school_test",
+    AUTH_DATABASE_URL: "postgres://school_auth:synthetic@localhost:5432/school_test",
     MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@localhost:5432/school_test"
   }), { host: "localhost", port: "5432", database: "school_test" });
 });
