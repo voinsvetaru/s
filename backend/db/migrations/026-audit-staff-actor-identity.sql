@@ -2,7 +2,7 @@
 -- Public lead audit inserts remain governed by the separate audit_public_insert policy.
 DROP POLICY IF EXISTS audit_staff_insert ON school.audit_events;
 CREATE POLICY audit_staff_insert ON school.audit_events
-  FOR INSERT TO school_runtime
+  FOR INSERT
   WITH CHECK (
     actor_user_id = school.current_user_id()
     AND EXISTS (
