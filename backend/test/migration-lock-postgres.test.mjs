@@ -74,10 +74,13 @@ test("migration runner waits for the cross-process advisory lock and proceeds af
 
     const result = await Promise.race([
       childClosed,
-      new Promise((_, reject) => setTimeout(
-        () => reject(new Error("Migration runner did not finish after the advisory lock was released")),
-        15_000
-      ))
+      new Promise((_, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error("Migration runner did not finish after the advisory lock was released")),
+          15_000
+        );
+        timeout.unref();
+      })
     ]);
     assert.equal(result.code, 0, "Migration runner must exit successfully after lock release. " + childError);
     assert.match(childOutput, /Database migrations are up to date\./);
