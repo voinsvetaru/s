@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function parseDatabaseUrl(value, variableName) {
   assert.ok(value, variableName + " is required for PostgreSQL integration tests.");
