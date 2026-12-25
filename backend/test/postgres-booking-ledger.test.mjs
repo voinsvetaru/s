@@ -20,12 +20,13 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   const ownerId = "synthetic-pass8-owner-" + randomUUID();
   const outsiderId = "synthetic-pass8-outsider-" + randomUUID();
   const trainerId = "synthetic-pass8-trainer-" + randomUUID();
+  const parentId = "synthetic-pass8-parent-" + randomUUID();
   let app;
   let ledgerEntryId;
   try {
     await ownerPool.query(
-      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci')",
-      [ownerId, outsiderId, trainerId]
+      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci'), ($4, 'parent', 'school', 'pass8-ci')",
+      [ownerId, outsiderId, trainerId, parentId]
     );
     const authInstance = { api: { async getSession() {
       return { user: { id: ownerId, name: "Synthetic Pass 8 owner", email: "pass8@example.invalid" } };
@@ -50,6 +51,21 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       assert.equal(membershipResponse.statusCode, 201, membershipResponse.body);
       membershipIds.push(membershipResponse.json().item.group_membership_id);
     }
+
+    // A real family relation exists for pupil A; unrelated identities must not inherit access.
+    const familyId = randomUUID();
+    await ownerPool.query(
+      "INSERT INTO school.families (family_id, family_label, status) VALUES ($1, 'Synthetic Pass 60 privacy family', 'active')",
+      [familyId]
+    );
+    await ownerPool.query(
+      "INSERT INTO school.family_pupils (family_id, pupil_id, relationship_label) VALUES ($1, $2, 'child')",
+      [familyId, pupilIds[0]]
+    );
+    await ownerPool.query(
+      "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES ($1, $2, 'parent')",
+      [familyId, parentId]
+    );
 
     const trainerAssignment = await app.inject({
       method: "POST", url: "/api/v1/admin/group-trainer-assignments",
@@ -78,6 +94,29 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       assert.equal(response.statusCode, 201, response.body);
       bookingIds.push(response.json().item.session_booking_id);
     }
+
+    const visibleBookingCount = async (userId) => {
+      const client = await runtimePool.connect();
+      try {
+        await client.query("BEGIN");
+        await setIdentityContext(client, userId, randomUUID());
+        const visible = await client.query(
+          "SELECT session_booking_id FROM school.session_bookings WHERE session_id = $1",
+          [sessionId]
+        );
+        await client.query("COMMIT");
+        return visible.rowCount;
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+    assert.equal(await visibleBookingCount(parentId), 1,
+      "a linked guardian may see only the pupil in their family");
+    assert.equal(await visibleBookingCount(outsiderId), 0,
+      "an unrelated authenticated user must not read bookings just because the pupil has a family link");
 
     const confirmations = await Promise.all(bookingIds.map((id) =>
       app.inject({ method: "POST", url: "/api/v1/admin/session-bookings/" + id + "/confirm", payload: {} })
