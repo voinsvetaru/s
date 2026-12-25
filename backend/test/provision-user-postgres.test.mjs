@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
 import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { provisionSchoolUser } from "../scripts/provision-school-user.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
 test("operator provisioning creates an Auth user and atomic school family link", { skip: !enabled, timeout: 45_000 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   const suffix = randomUUID();
   const actorEmail = "operator-" + suffix + "@example.invalid";
   const parentEmail = "parent-" + suffix + "@example.invalid";
