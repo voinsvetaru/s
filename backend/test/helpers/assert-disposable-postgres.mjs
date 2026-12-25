@@ -28,11 +28,16 @@ export function assertDisposablePostgresIntegrationEnv(env = process.env) {
 
   const runtime = parseDatabaseUrl(env.DATABASE_URL, "DATABASE_URL");
   const owner = parseDatabaseUrl(env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL");
+  const auth = parseDatabaseUrl(env.AUTH_DATABASE_URL, "AUTH_DATABASE_URL");
   assert.equal(runtime.host, owner.host, "Runtime and migration URLs must target the same disposable loopback PostgreSQL instance.");
   assert.equal(runtime.port, owner.port, "Runtime and migration URLs must target the same PostgreSQL port.");
   assert.equal(runtime.database, owner.database, "Runtime and migration URLs must target the same disposable database.");
+  assert.equal(runtime.host, auth.host, "Runtime and Auth URLs must target the same disposable PostgreSQL instance.");
+  assert.equal(runtime.port, auth.port, "Runtime and Auth URLs must target the same PostgreSQL port.");
+  assert.equal(runtime.database, auth.database, "Runtime and Auth URLs must target the same disposable database.");
   assert.equal(runtime.username, "school_runtime", "DATABASE_URL must use the restricted school_runtime role.");
   assert.equal(owner.username, "school_owner", "MIGRATION_DATABASE_URL must use school_owner.");
+  assert.equal(auth.username, "school_auth", "AUTH_DATABASE_URL must use the restricted school_auth role.");
   if (!githubActions) {
     assert.ok(/(^|[_-])(test|testing|ci|disposable)([_-]|$)/i.test(runtime.database),
       "Local opt-in is allowed only for a clearly named test/CI/disposable database.");
