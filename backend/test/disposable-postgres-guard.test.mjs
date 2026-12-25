@@ -96,3 +96,38 @@ test("disposable PostgreSQL guard requires the restricted school_auth role", () 
     AUTH_DATABASE_URL: "postgres://postgres:secret@127.0.0.1:5432/voinsvetaru"
   }), /school_auth/);
 });
+
+test("disposable PostgreSQL guard accepts IPv6 loopback URLs", () => {
+  const ipv6 = {
+    ...safeEnv,
+    DATABASE_URL: "postgres://school_runtime:synthetic@[::1]:5432/voinsvetaru",
+    AUTH_DATABASE_URL: "postgres://school_auth:synthetic@[::1]:5432/voinsvetaru",
+    MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@[::1]:5432/voinsvetaru"
+  };
+  assert.deepEqual(assertDisposablePostgresIntegrationEnv(ipv6), {
+    host: "[::1]", port: "5432", database: "voinsvetaru"
+  });
+});
+
+test("disposable PostgreSQL guard rejects runtime and migration target mismatches", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@localhost:5432/voinsvetaru"
+  }), /same disposable loopback PostgreSQL instance/);
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@127.0.0.1:5433/voinsvetaru"
+  }), /same PostgreSQL port/);
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@127.0.0.1:5432/other_test"
+  }), /same disposable database/);
+});
+
+test("disposable PostgreSQL guard requires the restricted migration role", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    MIGRATION_DATABASE_URL: "postgres://postgres:secret@127.0.0.1:5432/voinsvetaru"
+  }), /school_owner/);
+});
+
