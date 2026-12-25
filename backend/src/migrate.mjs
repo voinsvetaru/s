@@ -11,10 +11,14 @@ if (!connectionString) throw new Error("MIGRATION_DATABASE_URL is required.");
 
 const migrationsDir = fileURLToPath(new URL("../db/migrations/", import.meta.url));
 const pool = new Pool({ connectionString, max: 1, application_name: "voinsvetaru-migrations" });
-const client = await pool.connect();
+let client;
 let lockAcquired = false;
+let primaryError = null;
 
 try {
+  // Connect inside the cleanup scope so pool.end() also runs if connect rejects.
+  client = await pool.connect();
+
   // Session-level lock serializes separate migrator processes, not just queries
   // within this process. Keep this exact client checked out until unlock.
   await client.query("SELECT pg_advisory_lock(1936028275, 1)");
@@ -45,11 +49,31 @@ try {
     }
   }
   process.stdout.write("Database migrations are up to date.\n");
+} catch (error) {
+  primaryError = error;
+  throw error;
 } finally {
-  try {
-    if (lockAcquired) await client.query("SELECT pg_advisory_unlock(1936028275, 1)");
-  } finally {
-    client.release();
-    await pool.end();
+  let cleanupError = null;
+  if (client) {
+    try {
+      if (lockAcquired) await client.query("SELECT pg_advisory_unlock(1936028275, 1)");
+    } catch (error) {
+      cleanupError = error;
+    } finally {
+      // Destroy a connection whose unlock failed; PostgreSQL releases its
+      // session advisory lock when that connection closes.
+      try {
+        client.release(cleanupError || undefined);
+      } catch (error) {
+        cleanupError ||= error;
+      }
+    }
   }
+  try {
+    await pool.end();
+  } catch (error) {
+    cleanupError ||= error;
+  }
+  // Cleanup must never hide the original migration/connect failure.
+  if (!primaryError && cleanupError) throw cleanupError;
 }
