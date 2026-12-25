@@ -62,7 +62,11 @@ try {
     } finally {
       // Destroy a connection whose unlock failed; PostgreSQL releases its
       // session advisory lock when that connection closes.
-      client.release(cleanupError || undefined);
+      try {
+        client.release(cleanupError || undefined);
+      } catch (error) {
+        cleanupError ||= error;
+      }
     }
   }
   try {
