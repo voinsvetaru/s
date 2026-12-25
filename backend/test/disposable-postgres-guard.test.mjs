@@ -56,6 +56,7 @@ test("local opt-in still requires a clearly named disposable database and correc
     CI: "false",
     ALLOW_DISPOSABLE_POSTGRES_INTEGRATION: "true",
     DATABASE_URL: "postgres://school_runtime:synthetic@localhost:5432/school_dev",
+    AUTH_DATABASE_URL: "postgres://school_auth:synthetic@localhost:5432/school_dev",
     MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@localhost:5432/school_dev"
   };
   assert.throws(() => assertDisposablePostgresIntegrationEnv(local), /test\/CI\/disposable/);
