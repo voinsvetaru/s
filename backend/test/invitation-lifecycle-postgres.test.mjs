@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
 import { createPool, setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
@@ -11,6 +12,7 @@ test("invitation acceptance atomically grants role, relationship and audit; toke
   skip: !enabled,
   timeout: 45_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(config.databaseUrl, "DATABASE_URL must be configured");
   assert.ok(config.migrationDatabaseUrl, "MIGRATION_DATABASE_URL must be configured");
 
