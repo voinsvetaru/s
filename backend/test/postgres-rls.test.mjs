@@ -113,6 +113,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     await client.query("ROLLBACK TO SAVEPOINT audit_actor_mismatch");
     await client.query("RELEASE SAVEPOINT audit_actor_mismatch");
 
+    await client.query("SELECT set_config('app.access_mode', 'public_lead', true)");
     await client.query("SAVEPOINT audit_public_scope");
     await assert.rejects(
       client.query(
