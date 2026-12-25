@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
 import { createPool, setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -25,6 +26,7 @@ test("owner/admin school directory creation is audited and denied to parent", {
   skip: !enabled,
   timeout: 45_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(process.env.DATABASE_URL);
   assert.ok(process.env.MIGRATION_DATABASE_URL);
   const runtimePool = createPool(process.env.DATABASE_URL, { max: 3 });
