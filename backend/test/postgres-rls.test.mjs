@@ -99,8 +99,7 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     assert.equal(ownerRead.rowCount, 1, "Owner must read the synthetic lead");
     await client.query("UPDATE school.leads SET stage = 'contacted' WHERE lead_id = $1", [leadId]);
     await client.query("SAVEPOINT audit_actor_mismatch");
-    // The permissive public-lead policy must not become an alternate path for
-    // inserting an attributed audit row from an authenticated transaction.
+    // The public policy must not be an alternate path for attributed staff events.
     await client.query("SELECT set_config('app.access_mode', 'public_lead', true)");
     await assert.rejects(
       client.query(
@@ -113,6 +112,20 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     );
     await client.query("ROLLBACK TO SAVEPOINT audit_actor_mismatch");
     await client.query("RELEASE SAVEPOINT audit_actor_mismatch");
+
+    await client.query("SAVEPOINT audit_public_scope");
+    await assert.rejects(
+      client.query(
+        "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
+        "VALUES (NULL, 'admin.secret_exported', 'system', $1, $2, 'success')",
+        [leadId, randomUUID()]
+      ),
+      (error) => error.code === "42501",
+      "Public lead mode must not authorize arbitrary unattributed audit events"
+    );
+    await client.query("ROLLBACK TO SAVEPOINT audit_public_scope");
+    await client.query("RELEASE SAVEPOINT audit_public_scope");
+
     await client.query(
       "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
       "VALUES ($1, 'lead.stage_changed', 'lead', $2, $3, 'success')",
