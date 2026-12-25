@@ -13,18 +13,43 @@ const safeEnv = {
   MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@127.0.0.1:5432/voinsvetaru"
 };
 
-test("disposable PostgreSQL guard accepts the isolated GitHub Actions service database", () => {
+test("disposable PostgreSQL guard accepts the isolated source repository Actions database", () => {
   assert.deepEqual(assertDisposablePostgresIntegrationEnv(safeEnv), {
     host: "127.0.0.1", port: "5432", database: "voinsvetaru"
   });
 });
 
+test("disposable PostgreSQL guard accepts the explicitly named AGISI2026 fork", () => {
+  assert.deepEqual(assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    GITHUB_REPOSITORY: "AGISI2026/s"
+  }), {
+    host: "127.0.0.1", port: "5432", database: "voinsvetaru"
+  });
+});
+
+test("disposable PostgreSQL guard rejects an unapproved GitHub repository", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    GITHUB_REPOSITORY: "untrusted-owner/s"
+  }), /explicitly allowed GitHub Actions repository/);
+});
+
+test("disposable PostgreSQL guard supports an explicit repository allowlist override", () => {
+  assert.deepEqual(assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    GITHUB_REPOSITORY: "custom-owner/s",
+    DISPOSABLE_POSTGRES_ALLOWED_REPOSITORIES: "custom-owner/s,another-owner/s"
+  }), {
+    host: "127.0.0.1", port: "5432", database: "voinsvetaru"
+  });
+});
 
 test("disposable PostgreSQL guard rejects an incomplete GitHub Actions identity", () => {
   assert.throws(() => assertDisposablePostgresIntegrationEnv({
     ...safeEnv,
     GITHUB_RUN_ID: "not-a-numeric-run-id"
-  }), /disabled outside GitHub Actions/);
+  }), /disabled outside an explicitly allowed GitHub Actions repository/);
 });
 
 test("disposable PostgreSQL guard rejects remote database hosts", () => {
@@ -46,7 +71,7 @@ test("disposable PostgreSQL guard rejects production-like database names", () =>
 test("disposable PostgreSQL guard requires an explicit local opt-in", () => {
   assert.throws(() => assertDisposablePostgresIntegrationEnv({
     ...safeEnv, GITHUB_ACTIONS: "false", CI: "false"
-  }), /disabled outside GitHub Actions/);
+  }), /disabled outside an explicitly allowed GitHub Actions repository/);
 });
 
 test("local opt-in still requires a clearly named disposable database and correct roles", () => {
@@ -129,7 +154,6 @@ test("disposable PostgreSQL guard rejects runtime and migration target mismatche
 test("disposable PostgreSQL guard requires the restricted migration role", () => {
   assert.throws(() => assertDisposablePostgresIntegrationEnv({
     ...safeEnv,
-    MIGRATION_DATABASE_URL: "postgres://postgres:secret@127.0.0.1:5432/voinsvetaru"
+    MIGRATION_DATABASE_URL: "postgres://postgres:synthetic@127.0.0.1:5432/voinsvetaru"
   }), /school_owner/);
 });
-
