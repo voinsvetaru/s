@@ -72,6 +72,19 @@ async function appFor(options) {
   return { ...h, app };
 }
 
+test("member ledger read requests only columns granted to the runtime role", async () => {
+  const { app, calls } = await appFor({ role: "parent" });
+  const response = await app.inject({
+    method: "GET",
+    url: "/api/v1/me/membership-ledger"
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  const query = calls.find((call) => call.sql.includes("FROM school.membership_ledger_entries ORDER BY effective_at DESC"));
+  assert.ok(query, "member ledger query must execute");
+  assert.doesNotMatch(query.sql, /external_reference|description|idempotency_key|created_by_user_id/);
+  await app.close();
+});
+
 test("booking request is authenticated, idempotent-keyed and audited", async () => {
   const { app, calls } = await appFor({});
   const response = await app.inject({

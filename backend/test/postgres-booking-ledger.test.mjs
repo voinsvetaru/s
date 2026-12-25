@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
 import { setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 const { Pool } = pg;
@@ -12,6 +13,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   skip: !enabled,
   timeout: 60_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must use school_runtime");
   assert.ok(process.env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL must use school_owner");
   const options = { max: 4, connectionTimeoutMillis: 5_000, statement_timeout: 10_000 };
@@ -21,12 +23,14 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   const outsiderId = "synthetic-pass8-outsider-" + randomUUID();
   const trainerId = "synthetic-pass8-trainer-" + randomUUID();
   const parentId = "synthetic-pass8-parent-" + randomUUID();
+  const studentId = "synthetic-pass62-student-" + randomUUID();
   let app;
+  let outsiderApp;
   let ledgerEntryId;
   try {
     await ownerPool.query(
-      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci'), ($4, 'parent', 'school', 'pass8-ci')",
-      [ownerId, outsiderId, trainerId, parentId]
+      "INSERT INTO school.user_role_assignments (user_id, role, scope_type, granted_by) VALUES ($1, 'owner', 'school', 'pass8-ci'), ($2, 'student', 'school', 'pass8-ci'), ($3, 'trainer', 'school', 'pass8-ci'), ($4, 'parent', 'school', 'pass8-ci'), ($5, 'student', 'school', 'pass62-ci')",
+      [ownerId, outsiderId, trainerId, parentId, studentId]
     );
     const authInstance = { api: { async getSession() {
       return { user: { id: ownerId, name: "Synthetic Pass 8 owner", email: "pass8@example.invalid" } };
@@ -65,6 +69,10 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     await ownerPool.query(
       "INSERT INTO school.family_guardians (family_id, guardian_user_id, relationship_label) VALUES ($1, $2, 'parent')",
       [familyId, parentId]
+    );
+    await ownerPool.query(
+      "INSERT INTO school.student_identity_links (user_id, pupil_id) VALUES ($1, $2)",
+      [studentId, pupilIds[1]]
     );
 
     const trainerAssignment = await app.inject({
@@ -115,8 +123,84 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
     };
     assert.equal(await visibleBookingCount(parentId), 1,
       "a linked guardian may see only the pupil in their family");
+    assert.equal(await visibleBookingCount(studentId), 1,
+      "a directly linked student identity may see only its own pupil booking");
+    assert.equal(await visibleBookingCount(trainerId), 2,
+      "an assigned trainer may see bookings for pupils in the assigned group");
     assert.equal(await visibleBookingCount(outsiderId), 0,
       "an unrelated authenticated user must not read bookings just because the pupil has a family link");
+
+    // RLS must also prevent an unrelated authenticated user from creating
+    // a booking for a pupil merely because that pupil belongs to some family.
+    const unauthorizedInsertClient = await runtimePool.connect();
+    try {
+      await unauthorizedInsertClient.query("BEGIN");
+      await setIdentityContext(unauthorizedInsertClient, outsiderId, randomUUID());
+      await unauthorizedInsertClient.query("SAVEPOINT unauthorized_booking_insert");
+      await assert.rejects(
+        unauthorizedInsertClient.query(
+          "INSERT INTO school.session_bookings " +
+          "(session_id, pupil_id, membership_id, status, requested_by_user_id, idempotency_key) " +
+          "VALUES ($1, $2, $3, 'requested', $4, $5)",
+          [sessionId, pupilIds[0], membershipIds[0], outsiderId, randomUUID()]
+        ),
+        (error) => error.code === "42501",
+        "an unrelated authenticated user must not create a booking for another family's pupil"
+      );
+      await unauthorizedInsertClient.query("ROLLBACK TO SAVEPOINT unauthorized_booking_insert");
+      await unauthorizedInsertClient.query("COMMIT");
+    } catch (error) {
+      try { await unauthorizedInsertClient.query("ROLLBACK"); } catch { /* Preserve originating failure. */ }
+      throw error;
+    } finally {
+      unauthorizedInsertClient.release();
+    }
+
+    // Revoke each relationship at the database layer and prove the booking RLS
+    // policy removes access immediately, without relying on route-level filtering.
+    await ownerPool.query(
+      "UPDATE school.family_guardians SET revoked_at = now() WHERE family_id = $1 AND guardian_user_id = $2",
+      [familyId, parentId]
+    );
+    assert.equal(await visibleBookingCount(parentId), 0,
+      "revoked guardian must immediately lose booking visibility");
+    await ownerPool.query(
+      "UPDATE school.family_guardians SET revoked_at = NULL WHERE family_id = $1 AND guardian_user_id = $2",
+      [familyId, parentId]
+    );
+
+    await ownerPool.query(
+      "UPDATE school.family_pupils SET revoked_at = now() WHERE family_id = $1 AND pupil_id = $2",
+      [familyId, pupilIds[0]]
+    );
+    assert.equal(await visibleBookingCount(parentId), 0,
+      "revoked family-pupil link must immediately remove guardian booking visibility");
+    await ownerPool.query(
+      "UPDATE school.family_pupils SET revoked_at = NULL WHERE family_id = $1 AND pupil_id = $2",
+      [familyId, pupilIds[0]]
+    );
+
+    await ownerPool.query(
+      "UPDATE school.group_trainer_assignments SET revoked_at = now() WHERE group_id = $1 AND trainer_user_id = $2",
+      [groupId, trainerId]
+    );
+    assert.equal(await visibleBookingCount(trainerId), 0,
+      "revoked trainer assignment must immediately remove booking visibility");
+    await ownerPool.query(
+      "UPDATE school.group_trainer_assignments SET revoked_at = NULL WHERE group_id = $1 AND trainer_user_id = $2",
+      [groupId, trainerId]
+    );
+
+    await ownerPool.query(
+      "UPDATE school.student_identity_links SET revoked_at = now() WHERE user_id = $1 AND pupil_id = $2",
+      [studentId, pupilIds[1]]
+    );
+    assert.equal(await visibleBookingCount(studentId), 0,
+      "revoked student identity link must immediately remove booking visibility");
+    await ownerPool.query(
+      "UPDATE school.student_identity_links SET revoked_at = NULL WHERE user_id = $1 AND pupil_id = $2",
+      [studentId, pupilIds[1]]
+    );
 
     const confirmations = await Promise.all(bookingIds.map((id) =>
       app.inject({ method: "POST", url: "/api/v1/admin/session-bookings/" + id + "/confirm", payload: {} })
@@ -141,6 +225,61 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       payload: {}
     });
     assert.equal(cancelled.statusCode, 200, cancelled.body);
+
+    // A non-admin identity must not cancel another user's confirmed booking.
+    outsiderApp = await buildApp({
+      dbPool: runtimePool,
+      authInstance: { api: { async getSession() {
+        return { user: { id: outsiderId, name: "Synthetic non-admin", email: "outsider@example.invalid" } };
+      } } },
+      enableRateLimit: false
+    });
+    const confirmedId = bookingIds[confirmations.findIndex((response) => response.statusCode === 200)];
+    const deniedAdminCancel = await outsiderApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/session-bookings/" + confirmedId + "/cancel",
+      payload: {}
+    });
+    assert.equal(deniedAdminCancel.statusCode, 403, deniedAdminCancel.body);
+
+    // The owner may cancel the confirmed booking; status and audit event must
+    // be committed together under the same signed identity transaction.
+    const adminCancelled = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/session-bookings/" + confirmedId + "/cancel",
+      payload: {}
+    });
+    assert.equal(adminCancelled.statusCode, 200, adminCancelled.body);
+    assert.equal(adminCancelled.json().cancelled, true);
+
+    const adminAuditClient = await runtimePool.connect();
+    try {
+      await adminAuditClient.query("BEGIN");
+      await setIdentityContext(adminAuditClient, ownerId, randomUUID());
+      const adminAudit = await adminAuditClient.query(
+        "SELECT actor_user_id, action, resource_type, resource_id, outcome " +
+        "FROM school.audit_events WHERE resource_id = $1 AND action = 'session_booking.admin_cancelled'",
+        [confirmedId]
+      );
+      assert.equal(adminAudit.rowCount, 1, "admin cancellation must append exactly one audit event");
+      assert.equal(adminAudit.rows[0].actor_user_id, ownerId);
+      assert.equal(adminAudit.rows[0].action, "session_booking.admin_cancelled");
+      assert.equal(adminAudit.rows[0].resource_type, "session_booking");
+      assert.equal(adminAudit.rows[0].resource_id, confirmedId);
+      assert.equal(adminAudit.rows[0].outcome, "success");
+      const adminCancelledBooking = await adminAuditClient.query(
+        "SELECT status, cancelled_at FROM school.session_bookings WHERE session_booking_id = $1",
+        [confirmedId]
+      );
+      assert.equal(adminCancelledBooking.rows[0].status, "cancelled");
+      assert.ok(adminCancelledBooking.rows[0].cancelled_at);
+      await adminAuditClient.query("COMMIT");
+    } catch (error) {
+      try { await adminAuditClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      adminAuditClient.release();
+    }
 
     const outboxRows = await ownerPool.query(
       "SELECT event_key, recipient_user_id, aggregate_id FROM school.notification_outbox " +
@@ -403,8 +542,11 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       client.release();
     }
   } finally {
+    if (outsiderApp) await outsiderApp.close();
     if (app) await app.close();
-    await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId, trainerId]]);
+    // Remove the additional Pass 62 identity fixture before deleting its role.
+    await ownerPool.query("DELETE FROM school.student_identity_links WHERE user_id = $1", [studentId]);
+    await ownerPool.query("DELETE FROM school.user_role_assignments WHERE user_id = ANY($1::text[])", [[ownerId, outsiderId, trainerId, parentId, studentId]]);
     await runtimePool.end();
     await ownerPool.end();
   }

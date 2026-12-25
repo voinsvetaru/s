@@ -326,7 +326,7 @@ export async function registerBookingLedgerRoutes(app, { dbPool, authInstance })
     withIdentity(request, dbPool, authInstance, async (client) => {
       const result = await client.query(
         "SELECT ledger_entry_id, membership_id, pupil_id, entry_type, amount_minor, currency, effective_at, " +
-        "external_reference, reverses_entry_id, description, created_at " +
+        "reverses_entry_id, created_at " +
         "FROM school.membership_ledger_entries ORDER BY effective_at DESC LIMIT 300"
       );
       return { items: result.rows };

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
 import { setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -22,6 +23,7 @@ function authAs(userId) {
 }
 
 test("PostgreSQL RLS isolates family, pupil, student and trainer group scopes", { skip: !enabled, timeout: 45_000 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   const mark = (message) => process.stdout.write("[family-rls] " + message + "\n");
   assert.ok(process.env.DATABASE_URL);
   assert.ok(process.env.MIGRATION_DATABASE_URL);
