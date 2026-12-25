@@ -6,6 +6,7 @@ import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
 import { createPool } from "../src/db.mjs";
 import { buildApp } from "../src/server.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
@@ -13,6 +14,7 @@ test("same-origin HTTP sign-in, HttpOnly session, sign-out and database expiry",
   skip: !enabled,
   timeout: 45_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(config.databaseUrl, "DATABASE_URL must be configured");
   assert.ok(config.betterAuthUrl, "BETTER_AUTH_URL must be configured");
   assert.ok(config.trustedOrigins.includes(new URL(config.betterAuthUrl).origin),
