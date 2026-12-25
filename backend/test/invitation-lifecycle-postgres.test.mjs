@@ -88,7 +88,7 @@ test("invitation acceptance atomically grants role, relationship and audit; toke
       "SELECT ui.accepted_at, ui.accepted_by_user_id, " +
       "(SELECT count(*)::int FROM school.user_role_assignments ura WHERE ura.user_id = $2 AND ura.role = 'parent' AND ura.scope_type = 'school' AND ura.revoked_at IS NULL) AS role_count, " +
       "(SELECT count(*)::int FROM school.family_guardians fg WHERE fg.family_id = $3 AND fg.guardian_user_id = $2 AND fg.revoked_at IS NULL) AS guardian_count, " +
-      "(SELECT count(*)::int FROM school.audit_events ae WHERE ae.resource_id = ui.invitation_id AND ae.action = 'school.invitation.accepted') AS audit_count " +
+      "(SELECT count(*)::int FROM school.audit_events ae WHERE ae.resource_id = ui.invitation_id AND ae.action = 'school.invitation.accepted' AND ae.actor_user_id = $2) AS audit_count " +
       "FROM school.user_invitations ui WHERE ui.invitation_id = $1",
       [invitationId, inviteeId, familyId]
     );
