@@ -13,7 +13,7 @@ function parseDatabaseUrl(value, variableName) {
   }
   assert.ok(["postgres:", "postgresql:"].includes(parsed.protocol), variableName + " must use PostgreSQL.");
   assert.ok(LOOPBACK_HOSTS.has(parsed.hostname), variableName + " must point to a loopback host; remote databases are forbidden.");
-  const database = decodeURIComponent(parsed.pathname.replace(/^\\//, ""));
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   assert.ok(database, variableName + " must include a database name.");
   assert.ok(!/(^|[_-])(prod|production|live)([_-]|$)/i.test(database), variableName + " points to a production-like database name.");
   return { host: parsed.hostname, port: parsed.port || "5432", database, username: decodeURIComponent(parsed.username) };
@@ -30,7 +30,7 @@ function allowedGithubRepositories(env) {
 export function assertDisposablePostgresIntegrationEnv(env = process.env) {
   assert.equal(env.RUN_POSTGRES_INTEGRATION, "true", "PostgreSQL integration tests require RUN_POSTGRES_INTEGRATION=true.");
   const githubActions = env.GITHUB_ACTIONS === "true" && env.CI === "true" &&
-    /^\\d+$/.test(env.GITHUB_RUN_ID || "") &&
+    /^\d+$/.test(env.GITHUB_RUN_ID || "") &&
     allowedGithubRepositories(env).has(env.GITHUB_REPOSITORY);
   const explicitOptIn = env.ALLOW_DISPOSABLE_POSTGRES_INTEGRATION === "true";
   assert.ok(githubActions || explicitOptIn,
