@@ -6,6 +6,7 @@ import { auth as operatorAuth, operatorPool, consumePasswordResetHandoff } from 
 import { config } from "../src/config.mjs";
 import { createPool } from "../src/db.mjs";
 import { buildApp } from "../src/server.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
@@ -13,6 +14,7 @@ test("password reset is one-time, uses the approved redirect and revokes all ses
   skip: !enabled,
   timeout: 45_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(config.databaseUrl);
   assert.ok(config.betterAuthUrl);
   const origin = new URL(config.betterAuthUrl).origin;
