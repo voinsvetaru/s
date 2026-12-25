@@ -9,6 +9,7 @@ const safeEnv = {
   GITHUB_RUN_ID: "51641112567",
   GITHUB_REPOSITORY: "voinsvetaru/s",
   DATABASE_URL: "postgres://school_runtime:synthetic@127.0.0.1:5432/voinsvetaru",
+  AUTH_DATABASE_URL: "postgres://school_auth:synthetic@127.0.0.1:5432/voinsvetaru",
   MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@127.0.0.1:5432/voinsvetaru"
 };
 
@@ -68,4 +69,29 @@ test("local opt-in still requires a clearly named disposable database and correc
     DATABASE_URL: "postgres://school_runtime:synthetic@localhost:5432/school_test",
     MIGRATION_DATABASE_URL: "postgres://school_owner:synthetic@localhost:5432/school_test"
   }), { host: "localhost", port: "5432", database: "school_test" });
+});
+
+test("disposable PostgreSQL guard rejects a remote Auth database even when runtime and migration DBs are local", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    AUTH_DATABASE_URL: "postgres://school_auth:secret@auth.example.com:5432/voinsvetaru"
+  }), /loopback host/);
+});
+
+test("disposable PostgreSQL guard requires Auth DB to target the same disposable instance", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    AUTH_DATABASE_URL: "postgres://school_auth:secret@127.0.0.1:5433/voinsvetaru"
+  }), /same PostgreSQL port/);
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    AUTH_DATABASE_URL: "postgres://school_auth:secret@127.0.0.1:5432/other_test"
+  }), /same disposable database/);
+});
+
+test("disposable PostgreSQL guard requires the restricted school_auth role", () => {
+  assert.throws(() => assertDisposablePostgresIntegrationEnv({
+    ...safeEnv,
+    AUTH_DATABASE_URL: "postgres://postgres:secret@127.0.0.1:5432/voinsvetaru"
+  }), /school_auth/);
 });
