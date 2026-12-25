@@ -98,6 +98,18 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     const ownerRead = await client.query("SELECT lead_id FROM school.leads WHERE lead_id = $1", [leadId]);
     assert.equal(ownerRead.rowCount, 1, "Owner must read the synthetic lead");
     await client.query("UPDATE school.leads SET stage = 'contacted' WHERE lead_id = $1", [leadId]);
+    await client.query("SAVEPOINT audit_actor_mismatch");
+    await assert.rejects(
+      client.query(
+        "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
+        "VALUES ($1, 'lead.stage_changed', 'lead', $2, $3, 'success')",
+        [parentId, leadId, randomUUID()]
+      ),
+      (error) => error.code === "42501",
+      "Staff audit policy must reject an actor_user_id different from the signed principal"
+    );
+    await client.query("ROLLBACK TO SAVEPOINT audit_actor_mismatch");
+    await client.query("RELEASE SAVEPOINT audit_actor_mismatch");
     await client.query(
       "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
       "VALUES ($1, 'lead.stage_changed', 'lead', $2, $3, 'success')",
