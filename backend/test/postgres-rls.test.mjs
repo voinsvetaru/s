@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
 test("PostgreSQL RLS isolates synthetic parent and owner access and resets transaction context", { skip: !enabled, timeout: 45_000 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   const mark = (message) => process.stdout.write("[rls-integration] " + message + "\n");
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must point to school_runtime");
   assert.ok(process.env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL must point to school_owner");
