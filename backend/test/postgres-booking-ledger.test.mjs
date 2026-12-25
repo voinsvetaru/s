@@ -25,6 +25,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
   const parentId = "synthetic-pass8-parent-" + randomUUID();
   const studentId = "synthetic-pass62-student-" + randomUUID();
   let app;
+  let outsiderApp;
   let ledgerEntryId;
   try {
     await ownerPool.query(
@@ -224,6 +225,61 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       payload: {}
     });
     assert.equal(cancelled.statusCode, 200, cancelled.body);
+
+    // A non-admin identity must not cancel another user's confirmed booking.
+    outsiderApp = await buildApp({
+      dbPool: runtimePool,
+      authInstance: { api: { async getSession() {
+        return { user: { id: outsiderId, name: "Synthetic non-admin", email: "outsider@example.invalid" } };
+      } } },
+      enableRateLimit: false
+    });
+    const confirmedId = bookingIds[confirmations.findIndex((response) => response.statusCode === 200)];
+    const deniedAdminCancel = await outsiderApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/session-bookings/" + confirmedId + "/cancel",
+      payload: {}
+    });
+    assert.equal(deniedAdminCancel.statusCode, 403, deniedAdminCancel.body);
+
+    // The owner may cancel the confirmed booking; status and audit event must
+    // be committed together under the same signed identity transaction.
+    const adminCancelled = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/session-bookings/" + confirmedId + "/cancel",
+      payload: {}
+    });
+    assert.equal(adminCancelled.statusCode, 200, adminCancelled.body);
+    assert.equal(adminCancelled.json().cancelled, true);
+
+    const adminAuditClient = await runtimePool.connect();
+    try {
+      await adminAuditClient.query("BEGIN");
+      await setIdentityContext(adminAuditClient, ownerId, randomUUID());
+      const adminAudit = await adminAuditClient.query(
+        "SELECT actor_user_id, action, resource_type, resource_id, outcome " +
+        "FROM school.audit_events WHERE resource_id = $1 AND action = 'session_booking.admin_cancelled'",
+        [confirmedId]
+      );
+      assert.equal(adminAudit.rowCount, 1, "admin cancellation must append exactly one audit event");
+      assert.equal(adminAudit.rows[0].actor_user_id, ownerId);
+      assert.equal(adminAudit.rows[0].action, "session_booking.admin_cancelled");
+      assert.equal(adminAudit.rows[0].resource_type, "session_booking");
+      assert.equal(adminAudit.rows[0].resource_id, confirmedId);
+      assert.equal(adminAudit.rows[0].outcome, "success");
+      const adminCancelledBooking = await adminAuditClient.query(
+        "SELECT status, cancelled_at FROM school.session_bookings WHERE session_booking_id = $1",
+        [confirmedId]
+      );
+      assert.equal(adminCancelledBooking.rows[0].status, "cancelled");
+      assert.ok(adminCancelledBooking.rows[0].cancelled_at);
+      await adminAuditClient.query("COMMIT");
+    } catch (error) {
+      try { await adminAuditClient.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally {
+      adminAuditClient.release();
+    }
 
     const outboxRows = await ownerPool.query(
       "SELECT event_key, recipient_user_id, aggregate_id FROM school.notification_outbox " +
@@ -486,6 +542,7 @@ test("PostgreSQL booking capacity serializes concurrent confirmations and ledger
       client.release();
     }
   } finally {
+    if (outsiderApp) await outsiderApp.close();
     if (app) await app.close();
     // Remove the additional Pass 62 identity fixture before deleting its role.
     await ownerPool.query("DELETE FROM school.student_identity_links WHERE user_id = $1", [studentId]);
