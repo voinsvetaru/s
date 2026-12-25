@@ -22,7 +22,7 @@ try {
 
   await client.query("CREATE SCHEMA IF NOT EXISTS school");
   await client.query("CREATE TABLE IF NOT EXISTS school.schema_migrations (filename text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
-  const files = (await readdir(migrationsDir)).filter((name) => /^\\d+[-_].+\\.sql$/.test(name)).sort();
+  const files = (await readdir(migrationsDir)).filter((name) => /^\d+[-_].+\.sql$/.test(name)).sort();
   for (const filename of files) {
     const sql = await readFile(join(migrationsDir, filename), "utf8");
     const checksum = createHash("sha256").update(sql).digest("hex");
@@ -38,13 +38,13 @@ try {
       await client.query(sql);
       await client.query("INSERT INTO school.schema_migrations (filename, sha256) VALUES ($1, $2)", [filename, checksum]);
       await client.query("COMMIT");
-      process.stdout.write("Applied " + filename + "\\n");
+      process.stdout.write("Applied " + filename + "\n");
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch { /* Preserve original migration error. */ }
       throw error;
     }
   }
-  process.stdout.write("Database migrations are up to date.\\n");
+  process.stdout.write("Database migrations are up to date.\n");
 } finally {
   try {
     if (lockAcquired) await client.query("SELECT pg_advisory_unlock(1936028275, 1)");
