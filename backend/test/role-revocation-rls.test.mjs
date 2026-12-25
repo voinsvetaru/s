@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildApp } from "../src/server.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -24,6 +25,7 @@ test("revoking a school role immediately disables still-active relationship acce
   skip: !enabled,
   timeout: 45_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(process.env.DATABASE_URL);
   assert.ok(process.env.MIGRATION_DATABASE_URL);
 

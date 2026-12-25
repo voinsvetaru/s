@@ -5,6 +5,7 @@ import { auth as operatorAuth, operatorPool } from "../src/auth-operator.mjs";
 import { config } from "../src/config.mjs";
 import { createPool, setIdentityContext } from "../src/db.mjs";
 import { buildApp } from "../src/server.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
 
@@ -39,6 +40,7 @@ test("membership lifecycle, historical RLS and provisional ledger reconciliation
   skip: !enabled,
   timeout: 45_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(config.databaseUrl, "DATABASE_URL must be configured");
   const suffix = randomUUID();
   const ownerEmail = "membership-owner-" + suffix + "@example.invalid";

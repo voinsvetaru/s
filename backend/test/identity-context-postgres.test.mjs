@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import pg from "pg";
 import { setIdentityContext } from "../src/db.mjs";
+import { assertDisposablePostgresIntegrationEnv } from "./helpers/assert-disposable-postgres.mjs";
 
 const { Pool } = pg;
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "true";
@@ -23,6 +24,7 @@ test("signed database identity rejects forged, tampered, expired and replayed co
   skip: !enabled,
   timeout: 30_000
 }, async () => {
+  assertDisposablePostgresIntegrationEnv();
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must use school_runtime");
   assert.ok(process.env.MIGRATION_DATABASE_URL, "MIGRATION_DATABASE_URL must use school_owner");
   const options = { max: 1, connectionTimeoutMillis: 5_000, statement_timeout: 8_000 };
