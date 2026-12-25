@@ -99,6 +99,9 @@ test("PostgreSQL RLS isolates synthetic parent and owner access and resets trans
     assert.equal(ownerRead.rowCount, 1, "Owner must read the synthetic lead");
     await client.query("UPDATE school.leads SET stage = 'contacted' WHERE lead_id = $1", [leadId]);
     await client.query("SAVEPOINT audit_actor_mismatch");
+    // The permissive public-lead policy must not become an alternate path for
+    // inserting an attributed audit row from an authenticated transaction.
+    await client.query("SELECT set_config('app.access_mode', 'public_lead', true)");
     await assert.rejects(
       client.query(
         "INSERT INTO school.audit_events (actor_user_id, action, resource_type, resource_id, request_id, outcome) " +
