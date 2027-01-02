@@ -1,4 +1,4 @@
-> **PASS43 STATUS OVERRIDE — 16.12.2026.** Production remains NOT deployed. Backend foundation is implemented (Node.js 26, Fastify 5, Better Auth 1.7.30, PostgreSQL 17, RLS and controlled provisioning CLI), but no production host/database/domain/secrets manager/monitoring/backup restore/email delivery/CRM has been configured. Runtime remains DEMO, public intake disabled, noindex,nofollow. P1 current prices, membership composition, venues and general timetable have since been confirmed by owner and are in the merged site release; exact per-group ages/levels, lesson duration/end time and monthly visits remain unspecified. This update supersedes the stale statements below that P1 prices/timetable remain unapproved. No real personal data or accounts are active.
+> **PASS43 STATUS OVERRIDE — 16.12.2026.** Production remains NOT deployed. Backend foundation is implemented (Node.js 26, Fastify 5, Better Auth 1.7.30, PostgreSQL 17, RLS and controlled provisioning CLI), but no production host/database/domain/secrets manager/monitoring/backup restore/email delivery/CRM has been configured. Runtime remains DEMO; public intake is disabled. The canonical homepage is owner-approved for indexing (`index,follow`). P1 current in-person training is owner-confirmed at 4,500 RUB/month; the two recorded venues and general timetable are owner-confirmed in BD main (2026-12-16 owner decision). These facts do not authorize payments, production activation or intake. Exact per-group ages/levels, lesson duration/end time and monthly visit count remain unspecified. No real personal data or accounts are active.
 
 ---
 
@@ -26,7 +26,7 @@
 - No production host, database, TLS/reverse proxy, secret manager, offsite backup/PITR, monitoring or alert provider configured.
 - No external notification/email provider or worker configured.
 - Legal texts, processing model, retention and provider contracts require owner/lawyer review.
-- Prices and schedule are not finally approved; public intake remains disabled.
+- P1 current prices, membership composition, two venues and general timetable are owner-confirmed in BZ/BD; do not label them provisional. Exact per-group ages/levels, lesson duration/end time and monthly visit count remain unspecified. Public intake remains disabled.
 - Do not place real pupil/child/family/client personal data or secrets in GitHub, tests, fixtures or demo mode.
 - Production deployment, account provisioning, real-data import and public launch require explicit owner approval.
 
